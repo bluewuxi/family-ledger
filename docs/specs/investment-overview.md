@@ -46,7 +46,9 @@ Changes to these daily-change calculation and chart contracts require an explici
 
 ## Snapshot Recovery
 
-Weekdays missing required dated prices remain pending; weekends reconstruct the current ledger using latest eligible historical prices. Queries use the latest valid predecessor and show its actual date. Incomplete monthly boundaries expose carried assets but withhold full-month derived gains. See [market data and snapshot recovery](market-data-and-snapshot-recovery.md) for source capabilities, partial success, historical recovery, and availability rules. This change is local until its migrations and delivery are separately verified.
+Automatically priced non-listed FundRock funds use the latest eligible published NAV on/before each snapshot date, including historical weekdays, with no effective-date cutoff. Carried NAVs expose actual-date provenance through informational `FUND_NAV_AS_OF` notices, not missing-data warnings. Monthly reviews retain both boundary NAV dates without requiring remediation; the generic account-data-quality panel excludes routine carry. Historical recalculation authorization is separate from this valuation rule. Adminis carry eligibility and other securities/Kernel exact-weekday rules are unchanged; missing weekdays are not proved holidays. [Evidence](../releases/2026-11-28-fundrock-nav-date-limit-fix.md) separates local implementation, deployment and authorized data execution; this correction performs no historical recalculation.
+
+Other weekdays missing required dated inputs remain pending; weekends reconstruct that date's ledger using eligible historical prices. Queries use the latest valid predecessor and show its actual date. Incomplete monthly boundaries expose carried assets but withhold full-month derived gains. See [market data and snapshot recovery](market-data-and-snapshot-recovery.md) for capabilities, partial success, historical recovery, and availability rules; dated release records distinguish schema, deployment, and historical repair status.
 
 ## Monthly Review Display
 

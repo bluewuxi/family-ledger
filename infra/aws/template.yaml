@@ -213,6 +213,16 @@ Resources:
               - Effect: Allow
                 Action: [s3:PutObject, s3:GetObject, s3:GetObjectVersion]
                 Resource: !Sub ${StatementBucket.Arn}/statements/*
+        - PolicyName: ArchiveFundRockSourceDocuments
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub ${MarketDataSourceArchiveBucket.Arn}/source-responses/${EnvironmentName}/fundrock/*
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub ${MarketDataSourceArchiveBucket.Arn}/source-responses/${EnvironmentName}/fundrock/*/bodies/*
         - PolicyName: WriteFamilyLedgerBackups
           PolicyDocument:
             Version: "2012-10-17"
@@ -385,6 +395,50 @@ Resources:
           Value: family-ledger
         - Key: Environment
           Value: !Ref EnvironmentName
+
+  MarketDataSourceArchiveBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireFundRockEvidence
+            Status: Enabled
+            Prefix: !Sub source-responses/${EnvironmentName}/fundrock/
+            ExpirationInDays: 90
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  MarketDataSourceArchiveBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MarketDataSourceArchiveBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: RequireTls
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt MarketDataSourceArchiveBucket.Arn
+              - !Sub ${MarketDataSourceArchiveBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: false
 
   LedgerBackupBucket:
     Type: AWS::S3::Bucket
@@ -732,6 +786,10 @@ Resources:
       Description: !Sub family-ledger ${EnvironmentName} instrument price update job.
       Role: !GetAtt LambdaExecutionRole.Arn
       Timeout: 300
+      Environment:
+        Variables:
+          ENVIRONMENT_NAME: !Ref EnvironmentName
+          MARKET_DATA_SOURCE_ARCHIVE_BUCKET_NAME: !Ref MarketDataSourceArchiveBucket
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -858,7 +916,25 @@ Resources:
       Target:
         Arn: !GetAtt UpdatePricesFunction.Arn
         RoleArn: !GetAtt SchedulerExecutionRole.Arn
-        Input: '{"id":"<aws.scheduler.execution-id>","time":"<aws.scheduler.scheduled-time>","triggerSource":"schedule"}'
+        Input: '{"id":"<aws.scheduler.execution-id>","time":"<aws.scheduler.scheduled-time>","triggerSource":"schedule","detail":{"providerScope":"standard"}}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 2
+
+  FundRockNavSchedulerSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub family-ledger-${EnvironmentName}-fundrock-nav
+      Description: One daily check of the shared FundRock published NAV document.
+      ScheduleExpression: cron(0 20 * * ? *)
+      ScheduleExpressionTimezone: Pacific/Auckland
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: !If [ScheduledJobsEnabled, ENABLED, DISABLED]
+      Target:
+        Arn: !GetAtt UpdatePricesFunction.Arn
+        RoleArn: !GetAtt SchedulerExecutionRole.Arn
+        Input: '{"id":"<aws.scheduler.execution-id>","time":"<aws.scheduler.scheduled-time>","triggerSource":"schedule","detail":{"providerScope":"fundrock"}}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 3600
           MaximumRetryAttempts: 2
@@ -900,6 +976,9 @@ Resources:
           MaximumRetryAttempts: 2
 
 Outputs:
+  MarketDataSourceArchiveBucketName:
+    Description: Private source evidence bucket for authorized operator diagnostics.
+    Value: !Ref MarketDataSourceArchiveBucket
   AuthTableName:
     Description: Authentication table name for authorized operator tooling and local API configuration.
     Value: !Ref AuthTable

@@ -56,6 +56,8 @@ Kernel S&P 500 (Unhedged) pricing uses actual-price anchors and published USF pe
 
 The ledger backup job is also a trusted scheduled Lambda. It exports allowlisted public app tables through a database RPC so the backup reads one PostgreSQL statement snapshot, writes the gzipped payload to a private encrypted S3 backup bucket after batch jobs normally complete, and refuses to run while recent known market-data or snapshot batch jobs are still marked `started`. The web app exposes backup status through the data maintenance page only as sanitized job status fields, not raw backup payloads or S3 object metadata.
 
+The FundRock source-document pipeline shares one response across enabled non-listed fund targets. It deduplicates complete response bytes in a dedicated private S3 archive and stores separate attempt/parse/persistence observations with rolling 90-day retention. A prepared daily Auckland schedule reuses the existing price Lambda with a source scope; no new service is introduced. FundRock snapshots use as-of NAVs with actual-date provenance in existing warnings JSON. See [operations](operations/market-data-source-archive.md) and [local delivery state](releases/2026-11-27-fundrock-nav-and-source-archive.md); historical recomputation remains separately authorized.
+
 There is no always-on backend server. Lambda API is the primary business authorization layer, Supabase RLS is defensive, and the frontend must not write investment business tables directly.
 
 ## Price acquisition and recovery

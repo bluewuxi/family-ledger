@@ -44,6 +44,16 @@ export interface InsertInstrumentPriceResult {
   inserted: boolean;
 }
 
+export async function listExistingFundRockPrices(inputs: CreateInstrumentPriceInput[]): Promise<InstrumentPriceRecord[]> {
+  if (!inputs.length) return [];
+  const db = await getSupabaseAdmin();
+  const { data, error } = await db.from("instrument_prices").select(priceSelect).eq("provider", "FundRock")
+    .in("instrument_id", [...new Set(inputs.map(row => row.instrumentId))])
+    .in("price_date", [...new Set(inputs.map(row => row.priceDate))]).returns<PriceRow[]>();
+  if (error) throw new Error("Failed to compare published FundRock NAV inputs.");
+  return data.map(mapInstrumentPriceRow);
+}
+
 export async function listPriceEnabledInstrumentsBySource(input: {
   priceSource: PriceSource;
   sourceSymbols?: string[];

@@ -1,5 +1,9 @@
 # Roadmap
 
+## FundRock NAV acquisition and snapshot recovery (2026-11-27)
+
+The [plan](plans/2026-11-27-fundrock-date-parsing-and-source-archive.md) is locally implemented: two-digit-year parsing, shared daily NAV acquisition, deduplicated source evidence and actual-date FundRock as-of snapshots. The [date-limit correction](releases/2026-11-28-fundrock-nav-date-limit-fix.md) makes ordinary historical and newer calculations share that rule; execution approval remains separate. Separately authorized Adminis backfills repaired nine dates per fund, and the [bounded recalculation](releases/2026-11-28-bounded-snapshot-recalculation.md) published twenty-two dates; thirteen user-confirmed closure/holiday dates remain untouched. This correction performs no further live repair. Commit/push/deployment and independent AWS configuration remain unrequested; authenticated notice acceptance is pending. Trading-calendar implementation remains outside scope.
+
 ## UI internationalization (ordinary-build bilingual support)
 
 The [language-menu refinement](plans/2026-11-27-language-menu-and-bilingual-ux.md) is locally implemented with focused/core validation. See [current execution evidence](releases/2026-11-27-language-menu-and-bilingual-ux.md) for completed authenticated menu/shared-shell acceptance and isolated workflow coverage. Authorized commit, push and automatic TEST delivery are tracked with exact commit/run evidence in [issue #141](https://github.com/bluewuxi/family-ledger/issues/141).

@@ -26,6 +26,22 @@ interface FixtureResource {
 }
 const authInfrastructure = parseTemplate(readFileSync("infra/aws/template.yaml", "utf8")) as { Resources: Record<string, FixtureResource> };
 const authTable = authInfrastructure.Resources.AuthTable;
+const archiveBucket = authInfrastructure.Resources.MarketDataSourceArchiveBucket;
+assert(archiveBucket, "Source archive bucket must be defined");
+assert.equal(archiveBucket.DeletionPolicy, "Retain");
+assert.equal(archiveBucket.UpdateReplacePolicy, "Retain");
+assert.equal(archiveBucket.Properties.VersioningConfiguration, undefined);
+assert.deepEqual(archiveBucket.Properties.PublicAccessBlockConfiguration, { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true });
+assert(JSON.stringify(archiveBucket.Properties.BucketEncryption).includes("AES256"));
+assert(JSON.stringify(archiveBucket.Properties.LifecycleConfiguration).includes('"ExpirationInDays":90'));
+assert.deepEqual(authInfrastructure.Resources.UpdatePricesFunction.Properties.Environment.Variables.MARKET_DATA_SOURCE_ARCHIVE_BUCKET_NAME, { Ref: "MarketDataSourceArchiveBucket" });
+assert(!JSON.stringify(authInfrastructure.Resources.ApiExecutionRole).includes("MarketDataSourceArchiveBucket"));
+assert(JSON.stringify(authInfrastructure.Resources.LambdaExecutionRole).includes("MarketDataSourceArchiveBucket"));
+const fundSchedule = authInfrastructure.Resources.FundRockNavSchedulerSchedule.Properties;
+assert.equal(fundSchedule.ScheduleExpressionTimezone, "Pacific/Auckland");
+assert.equal(fundSchedule.ScheduleExpression, "cron(0 20 * * ? *)");
+assert(JSON.stringify(fundSchedule.Target).includes('fundrock'));
+assert(JSON.stringify(authInfrastructure.Resources.UpdatePricesSchedulerSchedule.Properties.Target).includes('standard'));
 assert.equal(authTable.DeletionPolicy, "Retain");
 assert.equal(authTable.UpdateReplacePolicy, "Retain");
 assert.equal(authTable.Properties.BillingMode, "PAY_PER_REQUEST");

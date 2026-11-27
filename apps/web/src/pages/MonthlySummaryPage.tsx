@@ -13,6 +13,7 @@ import { CheckCircle2, Printer, RefreshCw, RotateCcw, Save } from "lucide-react"
 import {
   formatDateTimeInTimeZone,
   getAppBusinessDate,
+  isSnapshotDataQualityWarning,
   SNAPSHOT_DISPLAY_CURRENCIES,
   type AuthenticatedUser,
   type InvestmentTransaction,
@@ -139,7 +140,11 @@ async function saveReview(nextStatus?: MonthlyReviewStatus) {
   const bridgeLines = summary?.bridgeLines ?? [];
   const warningMessages = useMemo(() => unique((summary?.warnings ?? []).map(warning => translateMonthlySummaryWarning(warning, language))), [summary?.warnings, language]);
   const snapshotWarningMessages = useMemo(
-    () => unique((summary?.snapshotWarnings ?? []).map(warning => translateSnapshotWarning(warning, language))),
+    () => unique((summary?.snapshotWarnings ?? []).filter(isSnapshotDataQualityWarning).map(warning => translateSnapshotWarning(warning, language))),
+    [summary?.snapshotWarnings, language]
+  );
+  const navProvenanceMessages = useMemo(
+    () => unique((summary?.snapshotWarnings ?? []).filter(warning => !isSnapshotDataQualityWarning(warning)).map(warning => translateSnapshotWarning(warning, language))),
     [summary?.snapshotWarnings, language]
   );
   const dataNeedsAttention = warningMessages.length > 0 || snapshotWarningMessages.length > 0;
@@ -228,6 +233,7 @@ async function saveReview(nextStatus?: MonthlyReviewStatus) {
       ) : null}
 
       <section className="flow-card monthly-review-workflow">
+        {navProvenanceMessages.length > 0 ? <p className="quote-update-note">{navProvenanceMessages.join(" · ")}</p> : null}
         <div className="monthly-review-header">
           <div>
             <h2>{t("review")}</h2>

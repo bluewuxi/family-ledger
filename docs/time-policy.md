@@ -16,7 +16,7 @@ Use shared time helpers for app business dates and UI date defaults. Avoid ad ho
 
 Scheduled snapshot defaults must derive from scheduled time, not Lambda execution/retry time. The completed snapshot-date convention is defined in [Portfolio Valuation Snapshots](data-model.md#portfolio-valuation-snapshots); the required timezone-aware Scheduler settings and `<aws.scheduler.scheduled-time>` payload are defined in [Scheduled Jobs](deployment.md#scheduled-jobs).
 
-The existing reliability release configured daily snapshot maintenance at 06:30 Shanghai; price/FX schedules remain Tuesday-Saturday. Catch-up and repair never exceed the completed date derived from the original scheduled time. Manual snapshot dates must be real calendar dates and completed by that same bound. Activation and initial historical catch-up are separately authorized operator work.
+The existing reliability release configured daily snapshot maintenance at 06:30 Shanghai; the main security-price/FX schedules remain Tuesday-Saturday. The local FundRock change prepares a separate daily 20:00 `Pacific/Auckland` NAV-document check, excluding FundRock from the main price batch after independent configuration application. This is a publication check, not intraday/exchange-session polling or a claim of live activation. Catch-up and repair never exceed the completed date derived from the original scheduled time. Manual snapshot dates must be real calendar dates and completed by that same bound. Activation and initial historical catch-up are separately authorized operator work.
 
 ## Provider dates
 
@@ -37,3 +37,5 @@ Session, temporary-password and rate-window expiry use server UTC instants/epoch
 ## Simplified market availability (local implementation)
 
 [Snapshot recovery](specs/market-data-and-snapshot-recovery.md) assumes only Saturday/Sunday closures. Weekend snapshot classification uses the already-resolved app snapshot date, while live acquisition suppression uses each source market local date. Weekday holidays can leave pending dates; no absence is proof of a holiday. Weekends use as-of closes and current-date ledger activity. Weekday formal dates require correctly dated inputs, including late fund/estimate publications. Historical fallback never chooses a future snapshot; source price dates, requested dates, actual snapshot dates, and acquisition instants remain distinct.
+
+Configured automatic FundRock targets are the scoped exception: an eligible published FundRock NAV may be carried on/before any historical or newer snapshot date. No effective date or audit-only mode restricts that valuation rule. Preserve the actual NAV date; approval to execute historical recalculation remains a separate operator boundary. This does not add Adminis weekday carry or a calendar-based exemption for other sources.

@@ -147,7 +147,7 @@ async function main(): Promise<void> {
   assert.ok(calls.includes(`job:start:${UPDATE_PRICES_JOB_NAME}:2026-05-23T01:00:00.000Z`));
   assert.ok(calls.includes("provider:start:Yahoo Finance:instrument_prices:2026-05-23T01:00:00.000Z"));
   assert.ok(calls.includes("provider:start:Eastmoney:instrument_prices:2026-05-23T01:00:00.000Z"));
-  assert.ok(calls.includes("provider:start:FundRock:instrument_prices:2026-05-23T01:00:00.000Z"));
+  assert.ok(calls.includes("provider:start:FundRock:instrument_prices:2026-05-23T01:30:00.000Z"));
   assert.ok(calls.includes("job:finish:succeeded:6:0"));
 
   const secondRun = await ingestLatestInstrumentPrices({

@@ -198,6 +198,10 @@ assert.equal(accountChanges.find((account) => account.accountId === "account-d")
 assert.equal(accountChanges.find((account) => account.accountId === "account-d")?.valuationContributionPct, "-37.037037");
 assert.deepEqual(buildAccountChanges({ startSnapshot: null, endSnapshot: null }), []);
 assert.equal(collectSnapshotWarnings(startSnapshot, endSnapshot).length, 1);
+const openingNav: SnapshotWarning = { ...accountWarning, code: "FUND_NAV_AS_OF", priceDate: "2026-05-28" };
+const closingNav: SnapshotWarning = { ...openingNav, priceDate: "2026-06-29" };
+assert.equal(collectSnapshotWarnings({ ...startSnapshot, warnings: [openingNav], accounts: [] }, { ...endSnapshot, warnings: [closingNav], accounts: [] }).length, 2,
+  "Distinct monthly boundary NAV dates must both survive deduplication");
 
 const initialMonthEndSnapshot = snapshot({
   snapshotDate: "2026-05-31",

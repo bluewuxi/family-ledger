@@ -1,5 +1,8 @@
 import Decimal from "decimal.js";
-import { getTimeZoneDateString, runPriceBatch, providerHttpError, type CurrencyCode } from "@family-ledger/shared";
+import { createHash } from "node:crypto";
+import { getTimeZoneDateString, runPriceBatch, type CurrencyCode } from "@family-ledger/shared";
+import { fetchFundRockDocument } from "../services/fundRockDocumentService";
+import type { SourceArchiveStore } from "../storage/marketDataSourceArchiveStorage";
 import type {
   FetchLatestInstrumentPricesInput,
   InstrumentPriceProviderPrice,
@@ -12,6 +15,7 @@ interface FetchResponseLike {
   status: number;
   headers?: { get(name: string): string | null };
   text(): Promise<string>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
 }
 
 type FetchLike = (url: string) => Promise<FetchResponseLike>;
@@ -19,6 +23,7 @@ type FetchLike = (url: string) => Promise<FetchResponseLike>;
 export interface FundRockPieUnitPriceProviderOptions {
   fetchFn?: FetchLike;
   endpoint?: string;
+  archive?: SourceArchiveStore;
 }
 
 export const FUNDROCK_DOCUMENTS_ENDPOINT =
@@ -30,20 +35,19 @@ export class FundRockPieUnitPriceProvider implements IInstrumentPriceProvider {
 
   private readonly fetchFn: FetchLike;
   private readonly endpoint: string;
+  private readonly archive?: SourceArchiveStore;
 
   constructor(options: FundRockPieUnitPriceProviderOptions = {}) {
-    this.fetchFn = options.fetchFn ?? fetch;
+    this.fetchFn = options.fetchFn ?? (url => fetch(url, { signal: AbortSignal.timeout(15_000) }));
     this.endpoint = options.endpoint ?? FUNDROCK_DOCUMENTS_ENDPOINT;
+    this.archive = options.archive;
   }
 
   async fetchLatestPrices(input: FetchLatestInstrumentPricesInput): Promise<InstrumentPriceProviderResult> {
-    const response = await this.fetchFn(this.endpoint);
-
-    if (!response.ok) {
-      throw providerHttpError(response);
-    }
-
-    const pageText = normalizeHtmlText(await response.text());
+    if (!input.instruments.length) return { provider: this.name, fetchedAt: input.fetchedAt, prices: [], items: [] };
+    const document = await fetchFundRockDocument({ endpoint: this.endpoint, fetchedAt: input.fetchedAt,
+      fetchFn: this.fetchFn, archive: this.archive, context: input.sourceContext });
+    const pageText = normalizeHtmlText(document.text);
     const fetchedDate = getTimeZoneDateString(input.fetchedAt, "Pacific/Auckland");
     const errors: unknown[] = [];
     const items = await runPriceBatch(input.instruments, { key: instrument => instrument.instrumentId ?? instrument.sourceSymbol, concurrency: 2, acquire: async instrument => {
@@ -54,12 +58,24 @@ export class FundRockPieUnitPriceProvider implements IInstrumentPriceProvider {
       } catch(error) {errors.push(error); throw error;}
     }});
     const prices = items.flatMap(item => item.status === "success" ? [item.value] : []);
-    if (!prices.length && errors.length) throw errors[0];
+    await document.record({ acquisition: "parsed", enabledTargetSignature: createHash("sha256").update(JSON.stringify(input.instruments)).digest("hex"),
+      parseResults: items.map(item => item.status === "success" ? { key: item.key, status: item.status, priceDate: item.value.priceDate, unitPrice: item.value.closePrice, currency: item.value.currency } : { key: item.key, status: item.status, reason: item.reason }),
+      persistence: prices.length ? "pending" : "not_started" });
+    if (!prices.length && errors.length) {
+      const message = errors[0] instanceof Error ? errors[0].message : "FundRock unit-price parsing failed.";
+      throw new Error(`${message} (diagnostic ${document.diagnosticId}).`, { cause: errors[0] });
+    }
 
     return {
       provider: this.name,
       fetchedAt: input.fetchedAt,
-      prices, items
+      prices, items,
+      sourceObservation: { diagnosticId: document.diagnosticId,
+        complete: outcomes => {
+          const results = input.instruments.map(instrument => outcomes.find(item => item.instrumentId === instrument.instrumentId)
+            ?? { instrumentId: instrument.instrumentId, status: "not_attempted" as const });
+          return document.record({ persistence: results.every(item => item.status === "inserted" || item.status === "existing_or_corrected") ? "succeeded" : "partial_or_failed", persistenceResults: results });
+        } }
     };
   }
 }
@@ -76,7 +92,7 @@ function extractFundUnitPrice(
 
   const escapedName = escapeRegex(providerInstrumentName);
   const rowPattern = new RegExp(
-    `${escapedName}\\s+(\\d{1,2}/\\d{1,2}/\\d{4}|\\d{4}-\\d{2}-\\d{2})\\s+` +
+    `${escapedName}\\s+(\\d{1,2}/\\d{1,2}/(?:\\d{4}|\\d{2})|\\d{4}-\\d{2}-\\d{2})\\s+` +
       `([0-9]+(?:\\.[0-9]+)?)\\s+` +
       `[0-9]+(?:\\.[0-9]+)?\\s+` +
       `[0-9]+(?:\\.[0-9]+)?\\s+\\$`,
@@ -110,21 +126,19 @@ function normalizeHtmlText(html: string): string {
 }
 
 function toIsoDate(value: string, providerInstrumentName: string): string {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return value;
-  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(value);
 
-  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
-
-  if (!match) {
+  if (!match && !iso) {
     throw new Error(`FundRock unit price date is invalid for ${providerInstrumentName}.`);
   }
 
   // The provider's unit-price table uses M/D/YYYY (the performance table
   // elsewhere on the same page still uses D/M/YYYY).
-  const month = Number(match[1]);
-  const day = Number(match[2]);
-  const year = Number(match[3]);
+  const month = Number(iso ? iso[2] : match![1]);
+  const day = Number(iso ? iso[3] : match![2]);
+  const rawYear = iso ? iso[1] : match![3];
+  const year = rawYear.length === 2 ? 2000 + Number(rawYear) : Number(rawYear);
   const date = new Date(Date.UTC(year, month - 1, day));
 
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {

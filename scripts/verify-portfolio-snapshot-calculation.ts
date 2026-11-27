@@ -18,6 +18,7 @@ import {
   type PriceSource
 } from "@family-ledger/shared";
 import { generatePortfolioSnapshot } from "../apps/jobs/src/services/portfolioSnapshotGenerationService";
+import { maintainPortfolioSnapshots } from "../apps/jobs/src/services/snapshotRepairService";
 
 const snapshotDate = "2026-05-22";
 const accounts = [account("account-a", "Hatch"), account("account-b", "InvestNow")];
@@ -76,6 +77,60 @@ assert.equal(complete.accounts.find((row) => row.accountId === "account-a")?.mar
 assert.equal(complete.accounts.find((row) => row.accountId === "account-b")?.marketValueUsd, "86.000000");
 assert.equal(holdings.find((holding) => holding.instrumentId === "usd-security")?.instrumentShortName, "usd-security");
 assert.deepEqual(complete.warnings, []);
+
+const fundInstruments = instruments.map(row => row.id === "nzd-security"
+  ? { ...row, priceSource: "custom" as const, priceSourceSymbol: "FS_NASDAQ_100", priceUpdateEnabled: true }
+  : row);
+const fundPrices = prices.filter(row => row.id !== "p3").map(row => row.instrumentId === "nzd-security" ? { ...row, source: "FundRock" } : row);
+const fundCarry = withSnapshotEligibility(calculatePortfolioSnapshotValuation({ snapshotDate, holdings, accounts, prices: fundPrices, fxRates: rates }),
+  { holdings, instruments: fundInstruments, prices: fundPrices, fxRates: rates });
+assert.equal(fundCarry.publicationStatus, "ready", "Non-listed FundRock NAV may carry over a weekday");
+assert.equal(fundCarry.warnings.find(row => String(row.code) === "FUND_NAV_AS_OF")?.priceDate, "2026-05-21");
+assert.equal(fundCarry.accounts.find(row => row.accountId === "account-b")?.warnings.find(row => String(row.code) === "FUND_NAV_AS_OF")?.priceDate, "2026-05-21");
+assert.equal(fundCarry.marketValueUsd, "234.200000");
+assert.deepEqual(withSnapshotEligibility(fundCarry, { holdings, instruments: fundInstruments, prices: fundPrices, fxRates: rates }), fundCarry,
+  "Repeated ordinary historical calculation must keep the actual NAV date without duplicate notices");
+const historicalFundCases = [
+  { snapshotDate: "2026-06-01", navDate: "2026-05-29" },
+  { snapshotDate: "2026-07-10", navDate: "2026-07-09" },
+  { snapshotDate: "2026-11-26", navDate: "2026-11-25" },
+  { snapshotDate: "2026-11-27", navDate: "2026-11-25" },
+  { snapshotDate: "2026-11-30", navDate: "2026-11-27" }
+];
+for (const { snapshotDate: date, navDate } of historicalFundCases) {
+  const datedPrices = [price(`fund-${date}`, "nzd-security", navDate, "39", "NZD", "FundRock")];
+  const fundHoldings = holdings.filter(row => row.instrumentId === "nzd-security");
+  const input = { holdings: fundHoldings, instruments: fundInstruments, prices: datedPrices, fxRates: rates };
+  const originalInputs = JSON.stringify(input);
+  const raw = calculatePortfolioSnapshotValuation({ snapshotDate: date, holdings: fundHoldings, accounts, prices: datedPrices, fxRates: rates });
+  const valued = withSnapshotEligibility(raw, input);
+  assert.equal(valued.publicationStatus, "ready", `${date} must use ordinary FundRock as-of eligibility without an effective-date cutoff`);
+  assert.equal(valued.marketValueUsd, "105.300000", "Historical valuation must keep the applicable as-of FX rate");
+  assert.equal(valued.warnings.find(row => row.code === "FUND_NAV_AS_OF")?.priceDate, navDate);
+  assert.equal(valued.accounts.find(row => row.accountId === "account-b")?.warnings.find(row => row.code === "FUND_NAV_AS_OF")?.priceDate, navDate);
+  assert.deepEqual(withSnapshotEligibility(valued, input), valued);
+  assert.equal(JSON.stringify(input), originalInputs, "Eligibility must not fill or mutate dated source prices");
+  const adminis = datedPrices.map(row => ({ ...row, source: "Adminis (growth series)" }));
+  assert.equal(withSnapshotEligibility(raw, { ...input, prices: adminis }).publicationStatus, "pending", "Removing the date limit must not extend Adminis weekday carry");
+  assert.equal(withSnapshotEligibility(raw, { ...input, prices: adminis.map(row => ({ ...row, priceDate: date })) }).publicationStatus, "ready", "Exact-date Adminis prices retain ordinary eligibility");
+}
+const manualFundPrices = fundPrices.map(row => row.instrumentId === "nzd-security" ? { ...row, source: "manual" } : row);
+assert.equal(withSnapshotEligibility({ ...complete, snapshotDate: "2026-11-27" }, { holdings, instruments: fundInstruments, prices: manualFundPrices, fxRates: rates }).publicationStatus, "pending", "A selected transaction price is not a published NAV");
+const estimatedFundPrices = fundPrices.map(row => row.instrumentId === "nzd-security" ? { ...row, source: "FundRock", isEstimated: true } : row);
+assert.equal(withSnapshotEligibility({ ...complete, snapshotDate: "2026-11-27" }, { holdings, instruments: fundInstruments, prices: estimatedFundPrices, fxRates: rates }).publicationStatus, "pending");
+const adjustedFundPrices = [...fundPrices, { ...fundPrices.find(row => row.instrumentId === "nzd-security")!, id: "adjusted", priceDate: "2026-11-26", source: "FundRock", isAdjusted: true }];
+assert.equal(withSnapshotEligibility({ ...complete, snapshotDate: "2026-11-27" }, { holdings, instruments: fundInstruments, prices: adjustedFundPrices, fxRates: rates }).publicationStatus, "pending");
+const oldWeekendAdjusted = adjustedFundPrices.map(row => row.id === "adjusted" ? { ...row, priceDate: "2026-11-20" } : row);
+assert.equal(withSnapshotEligibility({ ...complete, snapshotDate: "2026-11-21" }, { holdings, instruments: fundInstruments, prices: oldWeekendAdjusted, fxRates: rates }).publicationStatus, "pending",
+  "An adjusted FundRock winner must remain ineligible on historical weekends too");
+const disabledFundInstruments = fundInstruments.map(row => ({ ...row, priceUpdateEnabled: false }));
+const disabledFundValuation = withSnapshotEligibility({ ...complete, snapshotDate: "2026-11-27" }, { holdings, instruments: disabledFundInstruments, prices: adjustedFundPrices, fxRates: rates });
+assert.equal(disabledFundValuation.publicationStatus, "ready", "Disabled targets retain their pre-existing manual valuation behavior");
+assert.equal(disabledFundValuation.warnings.some(row => row.code === "FUND_NAV_AS_OF"), false);
+const listedFund = fundInstruments.map(row => row.id === "nzd-security" ? { ...row, priceSource: "yahoo_finance" as const } : row);
+assert.equal(withSnapshotEligibility(complete, { holdings, instruments: listedFund, prices: fundPrices, fxRates: rates }).publicationStatus, "pending");
+const missingFund = fundPrices.filter(row => row.instrumentId !== "nzd-security");
+assert.equal(withSnapshotEligibility(complete, { holdings, instruments: fundInstruments, prices: missingFund, fxRates: rates }).publicationStatus, "pending");
 
 const automaticInstruments = instruments.map(row => row.assetType === "cash" ? row : { ...row, priceSource: "yahoo_finance" as const, priceUpdateEnabled: true });
 const saturdayHoldings = calculateHoldings([
@@ -184,6 +239,31 @@ assert.deepEqual(reopened[0]?.warnings, []);
 void main();
 
 async function main(): Promise<void> {
+  const normallyPublished: string[] = [];
+  const historicalSnapshots = new Map<string, PortfolioSnapshotValuation>();
+  const requestedDates = historicalFundCases.slice(0, 2);
+  const maintained = await maintainPortfolioSnapshots({ eventTime: "2026-11-28T00:00:00Z" }, {
+    now: () => 0, requestCatchup: async () => { throw new Error("No historical catchup was authorized"); },
+    assertUpstreamReady: async () => {}, advance: async () => true,
+    listDates: async () => requestedDates.map(row => ({ snapshot_date: row.snapshotDate, repair_token: "guard", pending_from: null })),
+    generate: async date => {
+      const requested = requestedDates.find(row => row.snapshotDate === date)!;
+      const repository = fakeSnapshotRepository(historicalSnapshots);
+      repository.listSnapshotInstruments = async () => fundInstruments;
+      repository.listSnapshotPrices = async () => [
+        ...prices.filter(row => row.instrumentId !== "nzd-security" && row.priceDate <= date),
+        price(`fund-${date}`, "nzd-security", requested.navDate, "39", "NZD", "FundRock")
+      ];
+      await generatePortfolioSnapshot({ snapshotDate: date, snapshotRepository: repository, jobRunRepository: fakeJobRunRepository() });
+      const valuation = historicalSnapshots.get(date)!;
+      assert.equal(valuation.publicationStatus, "ready");
+      assert.equal(valuation.warnings.find(row => row.code === "FUND_NAV_AS_OF")?.priceDate, requested.navDate);
+      assert.equal(valuation.accounts.find(row => row.accountId === "account-b")?.warnings.find(row => row.code === "FUND_NAV_AS_OF")?.priceDate, requested.navDate);
+      normallyPublished.push(date);
+    }
+  });
+  assert.equal(maintained, 2);
+  assert.deepEqual(normallyPublished, requestedDates.map(row => row.snapshotDate), "The rule must not expand the maintenance-selected date set");
   const generatedSnapshots = new Map<string, PortfolioSnapshotValuation>();
   let deadlineWrites=0;
   const deadlineRepository = fakeSnapshotRepository(generatedSnapshots);

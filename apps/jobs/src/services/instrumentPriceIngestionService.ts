@@ -1,4 +1,5 @@
 import { applyKernelNtaPlan } from "./kernelNtaRefreshService";
+import Decimal from "decimal.js";
 import type {
   CreateInstrumentPriceInput,
   DataKind,
@@ -13,13 +14,16 @@ import { FundRockPieUnitPriceProvider } from "../providers/FundRockPieUnitPriceP
 import type {
   IInstrumentPriceProvider,
   InstrumentPriceProviderInstrument,
-  InstrumentPriceProviderPrice
+  InstrumentPriceProviderPrice,
+  InstrumentPriceProviderResult,
+  SourcePersistenceOutcome
 } from "../providers/IInstrumentPriceProvider";
 import { YahooFinanceInstrumentPriceProvider } from "../providers/YahooFinanceInstrumentPriceProvider";
 import { KernelEstimatedInstrumentPriceProvider } from "../providers/KernelEstimatedInstrumentPriceProvider";
 import {
   insertInstrumentPriceIfNotExists as defaultInsertInstrumentPriceIfNotExists,
   listPriceEnabledInstrumentsBySource as defaultListPriceEnabledInstrumentsBySource,
+  listExistingFundRockPrices,
   type InsertInstrumentPriceResult,
   type PriceEnabledInstrument
 } from "../repositories/instrumentPriceRepository";
@@ -35,10 +39,18 @@ import { getUnconfirmedMarketCloseReason } from "./marketClosePolicy";
 export const UPDATE_PRICES_JOB_NAME = "update-prices";
 export const YAHOO_FINANCE_PROVIDER_NAME = "Yahoo Finance";
 export const EASTMONEY_PROVIDER_NAME = "Eastmoney";
+export type PriceProviderScope = "all" | "standard" | "fundrock";
+
+export function parsePriceProviderScope(value: unknown): PriceProviderScope {
+  if (value === undefined) return "all";
+  if (value === "all" || value === "standard" || value === "fundrock") return value;
+  throw new Error("Invalid price provider scope.");
+}
 
 const INSTRUMENT_PRICE_DATA_KIND: DataKind = "instrument_prices";
 
 interface InstrumentPriceRepository {
+  listExistingFundRockPrices?(inputs: CreateInstrumentPriceInput[]): Promise<InstrumentPriceRecord[]>;
   listPriceEnabledInstrumentsBySource(input: {
     priceSource: PriceSource;
     sourceSymbols?: string[];
@@ -118,6 +130,7 @@ export interface InstrumentPriceIngestionResult {
 }
 
 export interface IngestLatestInstrumentPricesOptions {
+  providerScope?: PriceProviderScope;
   fetchedAt?: string;
   now?: () => Date;
   triggerSource?: JobTriggerSource;
@@ -133,10 +146,13 @@ export async function ingestLatestInstrumentPrices(
 ): Promise<InstrumentPriceIngestionResult> {
   const now = options.now ?? (() => new Date());
   const fetchedAt = options.fetchedAt ?? now().toISOString();
-  const providerConfigs = options.providerConfigs ?? defaultInstrumentPriceProviderConfigs();
+  const scope = parsePriceProviderScope(options.providerScope);
+  const providerConfigs = (options.providerConfigs ?? defaultInstrumentPriceProviderConfigs()).filter(config =>
+    scope === "all" || (config.provider.name === "FundRock") === (scope === "fundrock"));
   const instrumentPriceRepository = options.instrumentPriceRepository ?? {
     listPriceEnabledInstrumentsBySource: defaultListPriceEnabledInstrumentsBySource,
-    insertInstrumentPriceIfNotExists: defaultInsertInstrumentPriceIfNotExists
+    insertInstrumentPriceIfNotExists: defaultInsertInstrumentPriceIfNotExists,
+    listExistingFundRockPrices
   };
   const jobRunRepository = options.jobRunRepository ?? {
     createJobRun: defaultCreateJobRun,
@@ -356,24 +372,29 @@ async function runProvider(input: {
 }): Promise<ProviderRunOutcome> {
   const { providerConfig, fetchedAt, now, instrumentPriceRepository, jobRunRepository } = input;
   let dataProviderRun: DataProviderRun | null = null;
+  let observation: InstrumentPriceProviderResult["sourceObservation"];
+  let observationFinished = false;
+  const persistence: SourcePersistenceOutcome[] = [];
 
   try {
     dataProviderRun = await jobRunRepository.createDataProviderRun({
       jobRunId: input.jobRunId,
       provider: providerConfig.provider.name,
       dataKind: INSTRUMENT_PRICE_DATA_KIND,
-      providerStartedAt: fetchedAt
+      providerStartedAt: providerConfig.provider.name === "FundRock" ? now().toISOString() : fetchedAt
     });
     const instruments = await instrumentPriceRepository.listPriceEnabledInstrumentsBySource({
       priceSource: providerConfig.priceSource,
       sourceSymbols: providerConfig.sourceSymbols
     });
-    const providerResult = instruments.length === 0
+    const providerResult: InstrumentPriceProviderResult = instruments.length === 0
       ? { provider: providerConfig.provider.name, fetchedAt, prices: [] }
       : await providerConfig.provider.fetchLatestPrices({
           instruments: toProviderInstruments(instruments, providerConfig.providerInstrumentNames),
-          fetchedAt
+          fetchedAt: providerConfig.provider.name === "FundRock" ? now().toISOString() : fetchedAt,
+          sourceContext: { jobRunId: input.jobRunId, providerRunId: dataProviderRun.id }
         });
+    observation = providerResult.sourceObservation;
     if (providerResult.kernelNtaPlans) {
       let changed = 0;
       for (const plan of providerResult.kernelNtaPlans) changed += await applyKernelNtaPlan(plan);
@@ -386,6 +407,7 @@ async function runProvider(input: {
     }
     const failedIds = new Set(providerResult.items?.filter(item => item.status !== "success").map(item => item.key) ?? []);
     const failedSymbols = instruments.filter(instrument => failedIds.has(instrument.id)).map(instrument => instrument.priceSourceSymbol);
+    persistence.push(...instruments.filter(instrument => failedIds.has(instrument.id)).map(instrument => ({ instrumentId: instrument.id, status: "failed" as const })));
     const priceInputs = toInstrumentPriceInputs(
       instruments,
       providerResult.prices,
@@ -410,9 +432,26 @@ async function runProvider(input: {
       });
     }
 
+    const existingFundPrices = providerConfig.provider.name === "FundRock"
+      ? await instrumentPriceRepository.listExistingFundRockPrices?.(priceInputs) ?? [] : [];
     for (const priceInput of priceInputs) {
-      const insertResult = await instrumentPriceRepository.insertInstrumentPriceIfNotExists(priceInput);
+      let insertResult: InsertInstrumentPriceResult;
+      const identical = existingFundPrices.find(row => row.instrumentId === priceInput.instrumentId && row.priceDate === priceInput.priceDate
+        && row.currency === priceInput.currency && row.provider === priceInput.provider && !row.isAdjusted && !row.isEstimated
+        && new Decimal(row.closePrice).eq(priceInput.closePrice));
+      try { insertResult = identical ? { record: identical, inserted: false } : await instrumentPriceRepository.insertInstrumentPriceIfNotExists(priceInput); }
+      catch (error) {
+        persistence.push({ instrumentId: priceInput.instrumentId, status: "unknown" });
+        if (providerConfig.provider.name !== "FundRock") throw error;
+        continue;
+      }
       instrumentPrices.push(insertResult.record);
+      const record = insertResult.record;
+      const persistedMatches = providerConfig.provider.name !== "FundRock" || (record.instrumentId === priceInput.instrumentId && record.provider === priceInput.provider
+        && record.priceDate === priceInput.priceDate && record.currency === priceInput.currency
+        && Boolean(record.isAdjusted) === Boolean(priceInput.isAdjusted) && Boolean(record.isEstimated) === Boolean(priceInput.isEstimated)
+        && new Decimal(record.closePrice).eq(priceInput.closePrice));
+      persistence.push({ instrumentId: priceInput.instrumentId, status: !persistedMatches ? "deferred_or_different" : insertResult.inserted ? "inserted" : "existing_or_corrected" });
 
       if (insertResult.inserted) {
         recordsInserted += 1;
@@ -421,8 +460,9 @@ async function runProvider(input: {
       }
     }
 
-    const incomplete = failedSymbols.length > 0;
-    const errorMessage = incomplete ? "Some instrument prices could not be acquired." : null;
+    const incomplete = failedSymbols.length > 0 || persistence.some(row => row.status === "unknown" || row.status === "deferred_or_different");
+    if (observation) { await observation.complete(persistence); observationFinished = true; }
+    const errorMessage = incomplete ? `Some instrument prices could not be acquired or persisted.${observation ? ` (diagnostic ${observation.diagnosticId}).` : ""}` : null;
     const finishedProviderRun = await jobRunRepository.finishDataProviderRun(dataProviderRun.id, {
       status: incomplete ? "failed" : "succeeded", finishedAt: now().toISOString(), recordsInserted, recordsSkipped, errorMessage
     });
@@ -431,7 +471,11 @@ async function runProvider(input: {
     return incomplete ? { status: "failed", result, failure: {provider: providerConfig.provider.name, priceSource: providerConfig.priceSource, dataProviderRun: finishedProviderRun, errorMessage: errorMessage!} } : {status: "succeeded", result};
 
   } catch (error) {
-    const errorMessage = sanitizeErrorMessage(error);
+    if (observation && !observationFinished) {
+      try { await observation.complete(persistence); }
+      catch { console.error("FundRock persistence observation could not be finalized.", { diagnosticId: observation.diagnosticId }); }
+    }
+    const errorMessage = `${observation ? `Diagnostic ${observation.diagnosticId}: ` : ""}${sanitizeErrorMessage(error)}`.slice(0,500);
     const failedProviderRun =
       dataProviderRun === null
         ? null

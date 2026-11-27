@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { memorySourceArchive } from "./fundrock-archive-fixtures";
 import { FundRockPieUnitPriceProvider } from "../apps/jobs/src/providers/FundRockPieUnitPriceProvider";
 
 main().catch((error: unknown) => {
@@ -8,7 +9,7 @@ main().catch((error: unknown) => {
 
 async function main(): Promise<void> {
   let requestedUrl = "";
-  const provider = new FundRockPieUnitPriceProvider({
+  const provider = new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
     fetchFn: async (url) => {
       requestedUrl = url;
       return {
@@ -67,7 +68,7 @@ async function main(): Promise<void> {
   ]);
 
   await assert.rejects(
-    new FundRockPieUnitPriceProvider({
+    new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
       fetchFn: async () => ({
         ok: true,
         status: 200,
@@ -89,7 +90,7 @@ async function main(): Promise<void> {
   );
 
   await assert.rejects(
-    new FundRockPieUnitPriceProvider({
+    new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
       fetchFn: async () => ({
         ok: true,
         status: 200,
@@ -111,7 +112,7 @@ async function main(): Promise<void> {
   );
 
   await assert.rejects(
-    new FundRockPieUnitPriceProvider({
+    new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
       fetchFn: async () => ({
         ok: true,
         status: 200,
@@ -132,17 +133,23 @@ async function main(): Promise<void> {
     /must be positive/
   );
 
-  for (const [rawDate, expected] of [["9/3/2026", "2026-09-03"], ["8/28/2026", "2026-08-28"], ["2026-09-03", "2026-09-03"]]) {
-    const parsed = await new FundRockPieUnitPriceProvider({
+  for (const [rawDate, expected] of [["11/25/26", "2026-11-25"], ["9/3/26", "2026-09-03"], ["12/31/25", "2025-12-31"], ["1/1/00", "2000-01-01"], ["2/29/24", "2024-02-29"], ["9/3/2026", "2026-09-03"], ["8/28/2026", "2026-08-28"], ["2026-09-03", "2026-09-03"]]) {
+    const parsed = await new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
       fetchFn: async () => ({ ok: true, status: 200, text: async () => fundRockHtml().replaceAll("05/21/2026", rawDate) })
     }).fetchLatestPrices({
-      fetchedAt: "2026-09-06T01:00:00.000Z",
+      fetchedAt: "2026-11-27T01:00:00.000Z",
       instruments: [{ sourceSymbol: "FS_US_500", providerInstrumentName: "Foundation Series US 500 Fund", currency: "NZD" }]
     });
     assert.equal(parsed.prices[0].priceDate, expected);
   }
 
-  await assert.rejects(new FundRockPieUnitPriceProvider({
+  for (const rawDate of ["2/29/26", "13/1/26", "1/1/026", "2026-02-30", "11/28/26"]) {
+    await assert.rejects(new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
+      fetchFn: async () => ({ ok: true, status: 200, text: async () => fundRockHtml().replaceAll("05/21/2026", rawDate) })
+    }).fetchLatestPrices({ fetchedAt: "2026-11-27T01:00:00.000Z", instruments: [{ sourceSymbol: "FS_US_500", providerInstrumentName: "Foundation Series US 500 Fund", currency: "NZD" }] }));
+  }
+
+  await assert.rejects(new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
     fetchFn: async () => ({ ok: true, status: 200, text: async () => fundRockHtml().replaceAll("05/21/2026", "10/8/2026") })
   }).fetchLatestPrices({
     fetchedAt: "2026-09-06T01:00:00.000Z",

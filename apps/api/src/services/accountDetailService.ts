@@ -7,6 +7,7 @@ import { timed } from "../utils/timing";
 import Decimal from "decimal.js";
 import {
   getAppBusinessDate,
+  isSnapshotDataQualityWarning,
   PORTFOLIO_TREND_RANGES,
   type AccountDetailCashBalance,
   type AccountDetailRecentTransaction,
@@ -342,7 +343,8 @@ function uniqueSnapshotWarnings(warnings: SnapshotWarning[]): SnapshotWarning[] 
         warning.code,
         warning.accountId,
         warning.instrumentId,
-        warning.currency
+        warning.currency,
+        warning.priceDate ?? ""
       ].join(":"),
       warning
     );
@@ -357,7 +359,7 @@ function collectAccountWarnings(holdings: ValuedHoldingSummary[], valuation: Das
     message: code === "NEGATIVE_POSITION" ? "负数余额/持仓，请核对交易记录" : "成本不可用" });
   const labels: Record<string, string> = { MISSING_LATEST_PRICE: "缺少最新价格", MISSING_PREVIOUS_PRICE: "缺少前一收盘价", MISSING_FX_RATE: "缺少估值汇率", COST_BASIS_UNAVAILABLE: "成本不可用", MISSING_PRICE: "缺少历史价格", MISSING_PRINCIPAL_FX_RATE: "缺少本金日期汇率" };
   for (const warning of [...valuation, ...holdings.flatMap(holding => holding.valuationWarnings)]) warnings.push({ ...warning, origin: "valuation", message: labels[warning.code] ?? warning.code });
-  for (const warning of snapshots) warnings.push({ ...warning, origin: "snapshot", message: `快照${labels[warning.code] ?? warning.code}` });
+  for (const warning of snapshots.filter(isSnapshotDataQualityWarning)) warnings.push({ ...warning, origin: "snapshot", message: `快照${labels[warning.code] ?? warning.code}` });
   for (const warning of principal) warnings.push({ origin: "principal", code: warning.code, currency: warning.currency, date: warning.transactionDate, message: "缺少本金日期汇率" });
   return [...new Map(warnings.map(warning => [JSON.stringify(warning), warning])).values()];
 }

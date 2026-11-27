@@ -23,6 +23,10 @@
     }
   },
   "include": [
+    "scripts/verify-market-data-source-archive.ts",
+    "scripts/fundrock-archive-fixtures.ts",
+    "scripts/fundrock-snapshot-audit-model.ts",
+    "scripts/prepare-fundrock-snapshot-recovery.ts",
     "scripts/verification/**/*.ts",
     "scripts/verify-verification-tooling.ts",
     "scripts/verify-docs-consistency.ts",

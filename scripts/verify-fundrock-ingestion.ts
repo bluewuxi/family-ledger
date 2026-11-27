@@ -18,6 +18,8 @@ import {
 } from "../apps/jobs/src/services/fundRockPriceIngestionService";
 import type { InstrumentPriceIngestionResult } from "../apps/jobs/src/services/instrumentPriceIngestionService";
 import type { PriceEnabledInstrument } from "../apps/jobs/src/repositories/instrumentPriceRepository";
+import { FundRockPieUnitPriceProvider } from "../apps/jobs/src/providers/FundRockPieUnitPriceProvider";
+import { memorySourceArchive } from "./fundrock-archive-fixtures";
 
 main().catch((error: unknown) => {
   console.error(error);
@@ -135,12 +137,12 @@ async function main(): Promise<void> {
     instrumentPriceRepository
   });
 
-  assert.equal(result.fetchedAt, "2026-05-23T01:00:00.000Z");
+  assert.equal(result.fetchedAt, "2026-05-23T01:30:00.000Z");
   assert.equal(result.recordsInserted, 3);
   assert.equal(result.recordsSkipped, 0);
   assert.deepEqual(insertedInputs.map((input) => input.sourceSymbol), ["FS_NASDAQ_100", "FS_TOTAL_WORLD", "FS_US_500"]);
   assert.ok(calls.includes(`job:start:${FUNDROCK_PRICE_JOB_NAME}:2026-05-23T01:00:00.000Z`));
-  assert.ok(calls.includes("provider:start:FundRock:instrument_prices:2026-05-23T01:00:00.000Z"));
+  assert.ok(calls.includes("provider:start:FundRock:instrument_prices:2026-05-23T01:30:00.000Z"));
   assert.ok(calls.includes("provider:finish:succeeded:3:0"));
   assert.ok(calls.includes("job:finish:succeeded:3:0"));
 
@@ -172,7 +174,28 @@ async function main(): Promise<void> {
     /mock provider failure/
   );
   assert.ok(failureCalls.includes("provider:finish:failed:0:0:mock provider failure"));
-  assert.ok(failureCalls.includes("job:finish:failed:0:0:mock provider failure"));
+  assert.ok(failureCalls.includes("job:finish:failed:0:0:FundRock: mock provider failure"));
+  assert.deepEqual(toProviderInstruments(priceEnabledInstruments().slice(0, 1)).map(row => row.sourceSymbol), ["FS_NASDAQ_100"]);
+  assert.deepEqual(toProviderInstruments([]), []);
+
+  await assert.rejects(ingestLatestFundRockPieUnitPrices({ provider, now: fixedNow(), jobRunRepository: createFakeJobRunRepository([]),
+    instrumentPriceRepository: { async listPriceEnabledInstrumentsBySource() { return priceEnabledInstruments(); },
+      async insertInstrumentPriceIfNotExists(input) { return { inserted: false, record: { ...instrumentPriceRecord(input), closePrice: "99" } }; } }
+  }), /persist|acquir/i, "A deferred correction retaining a different row must not claim success");
+  const attemptedFunds: string[] = [];
+  await assert.rejects(ingestLatestFundRockPieUnitPrices({ provider, now: fixedNow(), jobRunRepository: createFakeJobRunRepository([]),
+    instrumentPriceRepository: { async listPriceEnabledInstrumentsBySource() { return priceEnabledInstruments(); },
+      async insertInstrumentPriceIfNotExists(input) { attemptedFunds.push(input.sourceSymbol!); if (attemptedFunds.length === 1) throw new Error("Synthetic DB failure"); return { inserted: true, record: instrumentPriceRecord(input) }; } }
+  }));
+  assert.equal(attemptedFunds.length, 3, "One fund's failed write must not starve other valid funds");
+  const midnight = await withMutedConsole(() => ingestLatestFundRockPieUnitPrices({ fetchedAt: "2026-11-27T10:59:00Z", now: () => new Date("2026-11-27T11:01:00Z"),
+    provider: new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
+      fetchFn: async () => ({ ok: true, status: 200, text: async () => "Foundation Series Nasdaq-100 Fund 11/28/26 1.2 1.2 1.2 $" }) }),
+    jobRunRepository: createFakeJobRunRepository([]), instrumentPriceRepository: {
+      async listPriceEnabledInstrumentsBySource() { return priceEnabledInstruments().slice(0,1); },
+      async insertInstrumentPriceIfNotExists(input) { return { inserted: true, record: instrumentPriceRecord(input) }; }
+    } }));
+  assert.equal(midnight.fetchedAt, "2026-11-27T11:01:00.000Z");
 
   const handlerCalls: string[] = [];
   const handler = createUpdatePricesHandler({
@@ -190,6 +213,16 @@ async function main(): Promise<void> {
     }
   });
   await assert.rejects(withMutedConsole(() => failingHandler(scheduledEvent())), /mock handler failure/);
+
+  const scopes: string[] = [];
+  const scopedHandler = createUpdatePricesHandler({
+    async ingestLatestInstrumentPrices(options) { scopes.push(options?.providerScope ?? "missing"); return instrumentPriceIngestionResult(); },
+    async recoverHistoricalPrices() { throw new Error("Fund-only job must not run unrelated historical recovery"); }
+  });
+  await withMutedConsole(() => scopedHandler({ ...scheduledEvent(), detail: { providerScope: "fundrock" } }));
+  assert.deepEqual(scopes, ["fundrock"]);
+  await assert.rejects(withMutedConsole(() => scopedHandler({ ...scheduledEvent(), detail: { providerScope: "invalid" } })), /scope/i);
+  assert.deepEqual(scopes, ["fundrock"]);
 
   console.log("FundRock ingestion verification: success");
 }
@@ -417,14 +450,14 @@ function scheduledEvent(): ScheduledEvent {
   };
 }
 
-async function withMutedConsole(action: () => Promise<void>): Promise<void> {
+async function withMutedConsole<T>(action: () => Promise<T>): Promise<T> {
   const originalLog = console.log;
   const originalError = console.error;
   console.log = () => undefined;
   console.error = () => undefined;
 
   try {
-    await action();
+    return await action();
   } finally {
     console.log = originalLog;
     console.error = originalError;

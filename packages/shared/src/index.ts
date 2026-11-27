@@ -1610,6 +1610,7 @@ export interface MonthlySummary {
 }
 
 export const SNAPSHOT_WARNING_CODES = [
+  "FUND_NAV_AS_OF",
   "MISSING_LATEST_PRICE",
   "MISSING_PREVIOUS_PRICE",
   "MISSING_FX_RATE",
@@ -1619,12 +1620,19 @@ export type SnapshotWarningCode = (typeof SNAPSHOT_WARNING_CODES)[number];
 
 export interface SnapshotWarning {
   code: SnapshotWarningCode;
+  /** Actual published NAV date; never replaced by the snapshot or fetch date. */
+  priceDate?: string;
   accountId: string;
   accountName: string;
   instrumentId: string;
   instrumentName: string;
   instrumentShortName: string;
   currency: CurrencyCode;
+}
+
+/** Published NAV date provenance is informational, not missing-data remediation. */
+export function isSnapshotDataQualityWarning(warning: Pick<SnapshotWarning, "code">): boolean {
+  return warning.code !== "FUND_NAV_AS_OF";
 }
 
 export interface PortfolioAccountSnapshotSummary {
@@ -2125,7 +2133,7 @@ export interface ApiErrorEventDetail {
 export interface ApiErrorEventsPage { items: ApiErrorEventDetail[]; pagination: Pagination; }
 
 export interface AccountTotal { accountId: string; marketValue: string | null; currency: SnapshotDisplayCurrency; snapshotDate: string; }
-export interface AccountDetailWarning { origin?: "holding" | "valuation" | "snapshot" | "principal"; code: string; instrumentId?: string; instrumentShortName?: string; currency?: CurrencyCode; date?: string; message: string; }
+export interface AccountDetailWarning { origin?: "holding" | "valuation" | "snapshot" | "principal"; code: string; instrumentId?: string; instrumentShortName?: string; currency?: CurrencyCode; date?: string; priceDate?: string; message: string; }
 export interface TransactionBalancesResponse {
   holdings: HoldingSummary[];
   cashBalances: Array<Pick<HoldingSummary, "accountId" | "instrumentId" | "quantity" | "warnings">>;

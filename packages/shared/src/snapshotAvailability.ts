@@ -1,4 +1,9 @@
-import { selectLatestPriceRecordsByDistinctDates, type HoldingSummary, type Instrument, type PriceRecord, type PortfolioSnapshotValuation, type ExchangeRateRecord } from "./index";
+import { MARKET_DATA_SOURCE_DEFINITIONS, selectLatestPriceRecordsByDistinctDates, type HoldingSummary, type Instrument, type PriceRecord, type PortfolioSnapshotValuation, type ExchangeRateRecord, type SnapshotWarning } from "./index";
+
+export function isFundRockPublishedNavInstrument(instrument: Pick<Instrument, "priceSource" | "priceSourceSymbol">): boolean {
+  const source = MARKET_DATA_SOURCE_DEFINITIONS.find(row => row.key === "fundrock");
+  return instrument.priceSource === source?.priceSource && Boolean(source?.sourceSymbols?.includes(instrument.priceSourceSymbol ?? ""));
+}
 
 export interface SnapshotInputAvailability {
   instrumentId: string;
@@ -17,15 +22,31 @@ export function withSnapshotEligibility(valuation: PortfolioSnapshotValuation, i
 }): PortfolioSnapshotValuation {
   const currencies = new Set(["NZD", "CNY", ...input.holdings.map(row => row.currency)]);
   currencies.delete("USD");
+  const navWarnings: SnapshotWarning[] = [];
   const eligibility = evaluateSnapshotEligibility({
     snapshotDate: valuation.snapshotDate,
     inputs: input.holdings.filter(row => row.assetType !== "cash" && !/^[-+]?0(?:\.0+)?$/.test(row.quantity)).map(row => {
       const instrument = input.instruments.find(item => item.id === row.instrumentId);
-      const price = selectLatestPriceRecordsByDistinctDates(input.prices.filter(item => item.instrumentId === row.instrumentId && item.currency === row.currency && item.priceDate <= valuation.snapshotDate && !item.isAdjusted), 1)[0];
-      return { instrumentId: row.instrumentId, priceDate: price?.priceDate ?? null, requiresDailyPrice: Boolean(instrument?.priceUpdateEnabled && instrument.priceSource !== "manual" && instrument.priceSource !== "investnow_manual") };
+      const fundSource = Boolean(instrument && isFundRockPublishedNavInstrument(instrument));
+      const applyNavPolicy = fundSource && Boolean(instrument?.priceUpdateEnabled);
+      const candidates = input.prices.filter(item => item.instrumentId === row.instrumentId && item.currency === row.currency && item.priceDate <= valuation.snapshotDate);
+      // Match the valuation winner for FundRock, including manual precedence. An
+      // adjusted/estimated/manual winner cannot masquerade as a published NAV.
+      const price = selectLatestPriceRecordsByDistinctDates(applyNavPolicy ? candidates : candidates.filter(item => !item.isAdjusted), 1)[0];
+      const publishedNav = Boolean(applyNavPolicy && price?.source === "FundRock" && !price.isAdjusted && !price.isEstimated);
+      if (publishedNav && price && price.priceDate < valuation.snapshotDate) navWarnings.push({
+        code: "FUND_NAV_AS_OF", priceDate: price.priceDate, accountId: row.accountId, accountName: row.accountName,
+        instrumentId: row.instrumentId, instrumentName: row.instrumentName, instrumentShortName: row.instrumentShortName, currency: row.currency
+      });
+      return { instrumentId: row.instrumentId, priceDate: applyNavPolicy && price?.isAdjusted ? null : price?.priceDate ?? null, requiresDailyPrice: Boolean(!publishedNav && instrument?.priceUpdateEnabled && instrument.priceSource !== "manual" && instrument.priceSource !== "investnow_manual") };
     }),
     fxInputs: [...currencies].map(currency => ({ currency, rateDate: input.fxRates.filter(rate => rate.fromCurrency === currency && rate.toCurrency === "USD" && rate.rateType === "valuation" && rate.rateDate <= valuation.snapshotDate).map(rate => rate.rateDate).sort().at(-1) ?? null }))
   });
+  // Provenance travels through the existing persisted warnings JSON for every writer.
+  valuation = { ...valuation,
+    warnings: [...valuation.warnings.filter(row => row.code !== "FUND_NAV_AS_OF"), ...navWarnings],
+    accounts: valuation.accounts.map(account => ({ ...account, warnings: [...account.warnings.filter(row => row.code !== "FUND_NAV_AS_OF"), ...navWarnings.filter(row => row.accountId === account.accountId)] }))
+  };
   if (eligibility.status === "ready" && valuation.marketValueUsd !== null) return { ...valuation, publicationStatus: "ready" };
   return { ...valuation, publicationStatus: "pending", missingInstrumentIds: eligibility.status === "pending" ? eligibility.missingInstrumentIds : [], missingFxCurrencies: eligibility.status === "pending" ? eligibility.missingFxCurrencies : [] };
 }
