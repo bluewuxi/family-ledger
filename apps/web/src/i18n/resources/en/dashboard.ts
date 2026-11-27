@@ -79,7 +79,8 @@ export default {
   "profitShare": "Share of total assets {{value}} · since inception",
   "inception": "Records begin {{date}}",
   "status": "Data status · {{detail}}",
-  "warningCount": "{{count}} notices; expand to review",
+  "warningCount_one": "{{count}} notice; expand to review",
+  "warningCount_other": "{{count}} notices; expand to review",
   "statusDates": "View price and exchange-rate dates",
   "priceCounts": "Current or delayed quotes: {{quoted}} · Stored prices (close or unit-price fallback): {{stored}}.",
   "valuedAt": "Valued at {{time}} (local time); exchange-rate dates {{dates}}.",
@@ -88,7 +89,8 @@ export default {
   "principalWarning": "The {{currency}} transaction-date exchange rate is missing for {{date}}. Investment profit and its asset share are unavailable.",
   "loadingTitle": "Loading {{title}}",
   "suppressed": "{{reason}}. The pie chart and percentages are unavailable.",
-  "members": "{{count}} securities · {{names}}",
+  "members_one": "{{count}} security · {{names}}",
+  "members_other": "{{count}} securities · {{names}}",
   "ungrouped": "Ungrouped",
   "quoteRefreshWarning": "Some prices could not be updated. Available valuations remain visible; refresh to retry."
 } as const;

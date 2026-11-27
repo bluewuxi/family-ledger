@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useUiLanguage } from "../i18n/LanguageProvider";
 import { describeUiError, translateUiError, type UiErrorDescriptor } from "../i18n/uiErrors";
-import { LanguageSwitch } from "../components/LanguageSwitch";
+import { LanguageMenu } from "../components/LanguageMenu";
 import { BrandName } from "../components/BrandName";
 import { observeAsync } from "../lib/observeAsync";
 import { type FormEvent, useState } from "react";
@@ -38,7 +38,7 @@ export function LoginPage() {
 
   return (
     <main className="login-page">
-      <section className="login-panel" aria-labelledby="login-title">
+      <section className="login-panel" aria-labelledby="login-title"><div className="standalone-language-header"><LanguageMenu compact /></div>
         <div className="login-brand-lockup">
           <img className="brand-mark login-brand-mark" src="/icon-128x128.png" alt="" aria-hidden="true" />
           <div>
@@ -54,7 +54,7 @@ export function LoginPage() {
         {params.has("passwordChanged") && <p role="status">{t("passwordChanged")}</p>}
         {params.has("logoutUnconfirmed") && <p className="form-error" role="alert">{t("logoutUnconfirmed")}</p>}
 
-        <LanguageSwitch /><form noValidate className="login-form" onSubmit={(...args) => observeAsync((handleSubmit)(...args))}>
+        <form noValidate className="login-form" onSubmit={(...args) => observeAsync((handleSubmit)(...args))}>
           <label>
             {t("email")}
             <input

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useUiLanguage } from "../i18n/LanguageProvider";
 import { describeUiError, translateUiError, type UiErrorDescriptor } from "../i18n/uiErrors";
-import { LanguageSwitch } from "../components/LanguageSwitch";
+import { LanguageMenu } from "../components/LanguageMenu";
 import { observeAsync } from "../lib/observeAsync";
 import { PageBackLink } from "../components/PageBackLink";
 import { type FormEvent, useState } from "react";
@@ -23,9 +23,9 @@ export function ChangePasswordPage() {
     catch (reason) { setError(describeUiError(reason, "changePassword")); }
     finally { setCurrent(""); setPassword(""); setConfirm(""); setBusy(false); }
   }
-  return <main className="login-page"><section className="login-panel">{!session?.mustChangePassword && <PageBackLink to="/settings" label={t("navigation:settings")} />}<h1>{t("changeTitle")}</h1>
+  return <main className="login-page"><section className="login-panel"><div className="standalone-language-header"><LanguageMenu compact /></div>{!session?.mustChangePassword && <PageBackLink to="/settings" label={t("navigation:settings")} />}<h1>{t("changeTitle")}</h1>
     <p className="login-note">{session?.mustChangePassword ? t("forced") : t("changeNote")}</p>
-    <LanguageSwitch /><form noValidate className="login-form" onSubmit={(...args) => observeAsync((submit)(...args))}>
+    <form noValidate className="login-form" onSubmit={(...args) => observeAsync((submit)(...args))}>
       <label>{t("currentPassword")}<input type="password" autoComplete="current-password" value={current} onChange={e=>setCurrent(e.target.value)} required disabled={busy}/></label>
       <label>{t("newPassword")}<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required disabled={busy}/></label>
       <label>{t("confirmPassword")}<input type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} required disabled={busy}/></label>

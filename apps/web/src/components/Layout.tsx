@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { BrandName } from "./BrandName";
-import { LanguageSwitch } from "./LanguageSwitch";
+import { LanguageMenu } from "./LanguageMenu";
 import { observeAsync } from "../lib/observeAsync";
 import { getCurrentSession } from "../lib/authClient";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -191,6 +191,7 @@ export function Layout({ children }: LayoutProps) {
           })}</div>)}
         </nav>
 
+        {!isMobileViewport && <LanguageMenu compact={sidebarCollapsed} placement="above" />}
         <button
           className="logout-button"
           type="button"
@@ -201,7 +202,6 @@ export function Layout({ children }: LayoutProps) {
           <LogOut size={17} aria-hidden="true" />
           <span>{t("auth:logout")}</span>
         </button>
-        <LanguageSwitch />
       </aside>
 
       <div
@@ -209,7 +209,7 @@ export function Layout({ children }: LayoutProps) {
         ref={appMainRef}
         aria-hidden={isMobileViewport && mobileSidebarOpen ? true : undefined}
       >
-        <MobileAppHeader />
+        <MobileAppHeader showLanguage={isMobileViewport} navigationOpen={mobileSidebarOpen} />
         {localAuthBypassEmail ? (
           <div className="local-auth-banner">{t("debug", {email:localAuthBypassEmail})}</div>
         ) : null}
@@ -234,7 +234,7 @@ function setElementInert(element: HTMLElement | null, inert: boolean): void {
   }
 }
 
-function MobileAppHeader() {
+function MobileAppHeader({ showLanguage, navigationOpen }: { showLanguage: boolean; navigationOpen: boolean }) {
   const {t} = useTranslation("common");
   return (
     <header className="mobile-app-header" aria-label={t("productName")}>
@@ -246,6 +246,7 @@ function MobileAppHeader() {
           <span>Ledger</span>
         </span>
       </div>
+      {showLanguage && <LanguageMenu compact disabled={navigationOpen} />}
     </header>
   );
 }

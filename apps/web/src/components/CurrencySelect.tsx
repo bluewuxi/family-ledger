@@ -28,7 +28,7 @@ export function CurrencySelect<T extends CurrencyValue>({ label, options, value,
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
-      if (event.target instanceof Element && event.target.closest(".language-switch")) return;
+      if (event.target instanceof Element && event.target.closest(".language-menu")) return;
       if (!rootRef.current?.contains(event.target as Node)) {
         setOpen(false);
       }

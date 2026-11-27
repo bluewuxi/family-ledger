@@ -1,4 +1,3 @@
-import { LanguageSwitch } from "../components/LanguageSwitch";
 import { useUiLanguage } from "../i18n/LanguageProvider";
 import { i18n } from "../i18n/instance";
 import { getDisplayLocale, type UiLanguage } from "../i18n/language";
@@ -672,7 +671,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
       </div>
 
       <div className="transaction-pagination">
-        <span>{t("pagination", {total, page:Math.floor(offset / pageSize)+1, pages:Math.max(1,Math.ceil(total/pageSize))})}</span>
+        <span>{t("pagination", {count:total, page:Math.floor(offset / pageSize)+1, pages:Math.max(1,Math.ceil(total/pageSize))})}</span>
         <label>{t("perPage")} <select value={pageSize} disabled={loading || saving}
           onChange={(event) => observeAsync(loadPageData(appliedFilters, 0, Number(event.target.value)))}>
           {[20, 50, 100].map((size) => <option key={size} value={size}>{size} {t("records")}</option>)}
@@ -718,7 +717,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
           </>
         }
       >
-        <LanguageSwitch />
+
         <form noValidate className="transaction-form drawer-form" id="transaction-drawer-form" onSubmit={(...args) => observeAsync((handleSubmit)(...args))}>
           {isTrade && <p className="spending-hint">{t("amountHelp")}</p>}
           {editingTransactionId && drawerMode === "modify" ? (

@@ -9,7 +9,7 @@ interface Instance {
   getUiLanguage: () => UiLanguage;
   setUiLanguage: (language: UiLanguage) => Promise<void>;
   subscribeLanguage: (listener: () => void) => () => void;
-  i18n: { getFixedT: (language: UiLanguage, namespace: string) => (key: string, params?: object) => string };
+  i18n: { changeLanguage: (language: UiLanguage) => Promise<unknown>; getFixedT: (language: UiLanguage, namespace: string) => (key: string, params?: object) => string };
 }
 async function fixture(dev: boolean, hostname: string) {
   const bundle = await build({entryPoints:["apps/web/src/i18n/instance.ts"],bundle:true,write:false,platform:"node",format:"cjs",define:{"import.meta.env":JSON.stringify({DEV:dev})}});
@@ -91,3 +91,13 @@ for (const failConfig of [false,true]) {
   assert.equal(renders.length,1);
 }
 console.log("Bundled startup success/failure, singleton/preview gate matrix, metadata, rapid switches, zero network and provider subscription/identity fixtures passed (not real React focus acceptance)");
+
+{
+  const f=await fixture(false,'example.com');await f.instance.initializeI18n();
+  const original=f.instance.i18n.changeLanguage.bind(f.instance.i18n);let fail=true;
+  f.instance.i18n.changeLanguage=async language=>{if(fail){fail=false;throw Error('Synthetic transient language failure');}return original(language);};
+  await assert.rejects(f.instance.setUiLanguage('zh-CN'),/Synthetic transient/);
+  await f.instance.setUiLanguage('zh-CN');assert.equal(f.instance.getUiLanguage(),'zh-CN');
+  await Promise.all([f.instance.setUiLanguage('en'),f.instance.setUiLanguage('zh-CN'),f.instance.setUiLanguage('en')]);assert.equal(f.instance.getUiLanguage(),'en');assert.equal(f.requests(),0);
+}
+console.log('A failed serialized language request reaches its caller; the next request recovers and ordering is retained.');

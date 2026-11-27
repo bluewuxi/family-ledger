@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { useUiLanguage } from "../../i18n/LanguageProvider";
 import { describeUiError, translateUiError, type UiErrorDescriptor } from "../../i18n/uiErrors";
 import { ConfirmationDialog } from "../ConfirmationDialog";
-import { LanguageSwitch } from "../LanguageSwitch";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { parseSaveInvestmentGroupInput, type Instrument, type InvestmentGroup, type InvestmentGroupConfiguration } from "@family-ledger/shared";
 import { Drawer } from "../Drawer";
@@ -54,7 +53,7 @@ export function InvestmentGroupEditor({open,group,configuration,instruments,onCl
     <button type="button" className="secondary-button" disabled={busy} onClick={dismiss}>{t("common:cancel")}</button>
     <button type="submit" form="investment-group-form" className="primary-button" disabled={busy||conflict}>{busy?t("saving"):t("save")}</button>
   </>}>
-    <LanguageSwitch /><form noValidate id="investment-group-form" className="instrument-form investment-group-form" onSubmit={submit}>
+    <form noValidate id="investment-group-form" className="instrument-form investment-group-form" onSubmit={submit}>
       <label>{t("name")}<input value={name} onChange={event=>setName(event.target.value)} disabled={busy} required aria-describedby="group-name-help" /></label>
       <p id="group-name-help" className="panel-description">{t("nameHelp")}</p>
       <fieldset disabled={busy}><legend>{t("members")}</legend><div className="group-member-list">{instruments.filter(item=>item.assetType!=="cash").map(item=>{

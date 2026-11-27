@@ -1,10 +1,12 @@
 # Roadmap
 
-## UI internationalization (Phase 4 locally implemented)
+## UI internationalization (ordinary-build bilingual support)
 
-Phase 4 migrates the remaining workflows in loopback development. See the [plan](plans/2026-11-10-ui-internationalization-phase-4.md) and [local evidence](releases/2026-11-13-ui-internationalization-phase-4.md). The Phase 5 local candidate enables the language switch. See the [release evidence](releases/2026-11-13-ui-internationalization-phase-5.md) for acceptance status.
+The [language-menu refinement](plans/2026-11-27-language-menu-and-bilingual-ux.md) is locally implemented with focused/core validation. See [current execution evidence](releases/2026-11-27-language-menu-and-bilingual-ux.md) for completed authenticated menu/shared-shell acceptance and isolated workflow coverage. Authorized commit, push and automatic TEST delivery are tracked with exact commit/run evidence in [issue #141](https://github.com/bluewuxi/family-ledger/issues/141).
 
-Phase 3 investment workflows are bilingual in loopback development. See the [detailed plan](plans/2026-11-07-ui-internationalization-phase-3.md) and [local evidence](releases/2026-11-10-ui-internationalization-phase-3.md).
+Phase 4 migrated the remaining workflows. See the [plan](plans/2026-11-10-ui-internationalization-phase-4.md) and [local evidence](releases/2026-11-13-ui-internationalization-phase-4.md). Phase 5 enabled ordinary-build language selection. See the [release evidence](releases/2026-11-13-ui-internationalization-phase-5.md) for acceptance status.
+
+Phase 3 investment workflows are bilingual in ordinary builds. See the [detailed plan](plans/2026-11-07-ui-internationalization-phase-3.md) and [local evidence](releases/2026-11-10-ui-internationalization-phase-3.md).
 
 Phase 2 implementation was subsequently authorized and is locally validated under the [detailed plan](plans/2026-11-07-ui-internationalization-phase-2.md). Authentication, shell/shared controls and group maintenance are bilingual in local preview; [evidence](releases/2026-11-07-ui-internationalization-phase-2.md) records completed isolated auth/startup checks and scoped authenticated shell/group acceptance, with explicit tooling limits. Phase 2 commit/push and automatic TEST delivery are authorized and tracked in [issue #137](https://github.com/bluewuxi/family-ledger/issues/137); the issue records commit/run verification after completion.
 

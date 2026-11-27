@@ -6,11 +6,11 @@ import {
   type AccountAccessPolicy, type AuthenticatedUser, type DataMaintenanceBackupRun, type EducationEntry,
   type ManagedUser, type SpendingAccount, type StatementRow, type UserPreferences
 } from "@family-ledger/shared";
-import { LanguageSwitch } from "../components/LanguageSwitch";
+import { LanguageMenu } from "../components/LanguageMenu";
 import { Layout } from "../components/Layout";
 import { RouteDocumentTitle } from "../components/RouteDocumentTitle";
 import { LanguageProvider } from "../i18n/LanguageProvider";
-import { initializeI18n, setUiLanguage } from "../i18n/instance";
+import { getUiLanguage, initializeI18n, setUiLanguage } from "../i18n/instance";
 import { isLocalLanguagePreview } from "../i18n/language";
 import { login } from "../lib/authClient";
 import { AuthProvider } from "../lib/authContext";
@@ -96,6 +96,11 @@ async function start(root: HTMLElement) {
       if (path === "/data-maintenance/errors") return success({ items: [], pagination });
       if (path === "/portfolio-snapshots") return success({ snapshots: [], pagination });
     }
+    // Fixed reason-only response samples; the API-to-client checks own actual validation.
+    if (method === "POST" && path === "/spending/rows" && ["spendingSign", "amountFormat"].includes(query.get("validation") ?? "")) {
+      if (user.role !== "admin") return failure(403, "FORBIDDEN");
+      return failure(400, "VALIDATION_ERROR", { kind: "workflow", reason: query.get("validation") === "spendingSign" ? "SPENDING_AMOUNT_SIGN" : "CASHFLOW_AMOUNT_FORMAT" });
+    }
     if (method === "POST" && path === "/auth/login") return success({ token: "fixture-session", expiresAt, mustChangePassword: false });
     if (method === "POST" && path === "/data-maintenance/errors/query") return success({ observed: 0, nextCursor: "fixture-cursor" });
     if (method === "POST" && path === "/data-maintenance/retrievals") return success({ retrieval: { kind: "all", triggered: [], triggerRequestId: "fixture-request" } });
@@ -123,11 +128,18 @@ async function start(root: HTMLElement) {
     const [, rerender] = useState(0);
     useEffect(() => {
       const refresh = () => rerender(value => value + 1);
+      const switchLanguage = (event: KeyboardEvent) => {
+        if (event.key !== "F8") return;
+        event.preventDefault();
+        void setUiLanguage(getUiLanguage() === "en" ? "zh-CN" : "en").catch(() => console.error("Fixture language switch failed"));
+      };
       window.addEventListener("phase4-requests", refresh);
-      return () => window.removeEventListener("phase4-requests", refresh);
+      document.addEventListener("keydown", switchLanguage);
+      return () => { window.removeEventListener("phase4-requests", refresh); document.removeEventListener("keydown", switchLanguage); };
     }, []);
     return <aside aria-label="Isolated fixture controls" style={{ padding: "1rem", overflowWrap: "anywhere" }}>
-      <LanguageSwitch />
+      <LanguageMenu />
+      <p>Fixture: press F8 to switch language without moving focus, including inside a drawer.</p>
       <label>Write response <select defaultValue={responseMode} onChange={event => { responseMode = event.target.value; }}><option value="conflict">Conflict</option><option value="pending">Pending</option></select></label>
       <button type="button" disabled={!resolveWrite} onClick={() => { resolveWrite?.(failure(409, "CONFLICT")); resolveWrite = undefined; notify(); }}>Reject pending write</button>
       <output data-testid="phase4-requests">Requests: {requests.length}; writes: {requests.filter(item => !item.startsWith("GET ") && !item.startsWith("POST /auth/")).length}</output>

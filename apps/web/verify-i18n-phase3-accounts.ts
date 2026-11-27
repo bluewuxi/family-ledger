@@ -38,7 +38,7 @@ async function harness(file: string, exported: string, api: Record<string, unkno
   const react = { ...require("react"), useState: (initial: unknown) => { const i = stateIndex++; if (!(i in states)) states[i] = typeof initial === "function" ? (initial as () => unknown)() : initial; return [states[i], (next: unknown) => { states[i] = typeof next === "function" ? (next as (value: unknown) => unknown)(states[i]) : next; }]; }, useRef: (initial: unknown) => refs[refIndex++] ??= { current: initial }, useMemo: (factory: () => unknown) => factory(), useEffect: (effect: () => unknown, dependencies?: readonly unknown[]) => { const i = effectIndex++, previous = previousDependencies[i]; if (!previous || !dependencies || dependencies.some((value, index) => !Object.is(value, previous[index]))) effects.push(effect); previousDependencies[i] = dependencies; }, useId: () => "fixture-id" };
   const routes: string[] = [];
   const navigate = (path: string) => { routes.push(path); };
-  const bundle = await build({ entryPoints: [`apps/web/src/${file}`], bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic", define: { "import.meta.env": JSON.stringify({ DEV: false }) }, external: ["react", "react/jsx-runtime", "react-router-dom", "react-i18next", "*/i18n/LanguageProvider", "*/lib/apiClient", "./apiClient", "*/lib/authClient", "*/lib/authContext", "*/lib/preferencesContext", "*/lib/useWorkflowDeparture", "*/lib/useEditDismissal", "*/components/Drawer", "*/components/LanguageSwitch", "../LanguageSwitch"] });
+  const bundle = await build({ entryPoints: [`apps/web/src/${file}`], bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic", define: { "import.meta.env": JSON.stringify({ DEV: false }) }, external: ["react", "react/jsx-runtime", "react-router-dom", "react-i18next", "*/i18n/LanguageProvider", "*/lib/apiClient", "./apiClient", "*/lib/authClient", "*/lib/authContext", "*/lib/preferencesContext", "*/lib/useWorkflowDeparture", "*/lib/useEditDismissal", "*/components/Drawer", "*/components/LanguageMenu", "../LanguageMenu"] });
   const module = { exports: {} as Record<string, (props: Record<string, unknown>) => Node> };
   new Function("module", "exports", "require", bundle.outputFiles[0].text)(module, module.exports, (name: string) => {
     if (name === "react") return react;
@@ -51,7 +51,7 @@ async function harness(file: string, exported: string, api: Record<string, unkno
     if (name.endsWith("/lib/preferencesContext")) return { usePreferences: () => ({ preferences, loading: false }), signedToneClass: () => "" };
     if (name.endsWith("/lib/useWorkflowDeparture")) return { useWorkflowDeparture: () => {} };
     if (name.endsWith("/lib/useEditDismissal")) return { useEditDismissal: (_open: unknown, _saving: unknown, _form: unknown, close: unknown) => close };
-    if (name.endsWith("/LanguageSwitch")) return { LanguageSwitch: "language-switch" };
+    if (name.endsWith("/LanguageMenu")) return { LanguageMenu: "language-menu" };
     if (name.endsWith("/components/Drawer")) return { Drawer: "drawer" };
     return require(name);
   });

@@ -79,7 +79,7 @@ export default {
   "profitShare": "占总资产 {{value}} · 自投资以来",
   "inception": "记录起点 {{date}}",
   "status": "数据状态 · {{detail}}",
-  "warningCount": "{{count}} 项提示，展开查看",
+  "warningCount_other": "{{count}} 项提示，展开查看",
   "statusDates": "查看价格与汇率日期",
   "priceCounts": "当前／延迟报价 {{quoted}} 项 · 已存储价格（收盘价／净值回退）{{stored}} 项。",
   "valuedAt": "估值计算于 {{time}}（本地时间）；汇率日期 {{dates}}。",
@@ -88,7 +88,7 @@ export default {
   "principalWarning": "{{date}} 缺少 {{currency}} 交易日汇率，投资盈利及其占比暂不可用。",
   "loadingTitle": "正在加载{{title}}",
   "suppressed": "{{reason}}，暂不展示饼图及占比。",
-  "members": "{{count}}只 · {{names}}",
+  "members_other": "{{count}}只 · {{names}}",
   "ungrouped": "未分组",
   "quoteRefreshWarning": "部分行情暂未更新。当前显示可用估值，可点击刷新重试。"
 } as const;

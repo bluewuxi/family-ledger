@@ -56,7 +56,7 @@ export function SpendingAccountsDrawer({
       onSaved();
       reset();
     } catch (e) {
-      setError(describeUiError(e, "spendingSave"));
+      setError(describeUiError(e, "spendingAccountSave"));
     } finally {
       setBusy(false);
     }
@@ -70,7 +70,7 @@ export function SpendingAccountsDrawer({
       onSaved();
       reset();
     } catch (e) {
-      setError(describeUiError(e, "spendingDelete"));
+      setError(describeUiError(e, "spendingAccountDelete"));
     } finally {
       setBusy(false);
     }

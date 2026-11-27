@@ -21,6 +21,7 @@ export function textValue(
   label: string,
   max = 200,
   optional = false,
+  reason?: WorkflowErrorDetails["reason"],
 ): string | null {
   if (optional && (value === undefined || value === null || value === ""))
     return null;
@@ -29,7 +30,7 @@ export function textValue(
     value.trim().length > max ||
     (!optional && !value.trim())
   )
-    invalid(`${label}格式不正确。`);
+    invalid(`${label}格式不正确。`, reason);
   return value.trim() || null;
 }
 export function uuid(value: unknown): string {
@@ -44,31 +45,31 @@ export function uuid(value: unknown): string {
 }
 export function dateValue(value: unknown): string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
-    invalid("日期格式必须为 YYYY-MM-DD。");
+    invalid("日期格式必须为 YYYY-MM-DD。", "CASHFLOW_DATE_INVALID");
   const d = new Date(`${value}T00:00:00Z`);
   if (
     Number(value.slice(0, 4)) < 1 ||
     !Number.isFinite(d.valueOf()) ||
     d.toISOString().slice(0, 10) !== value
   )
-    invalid("日期不存在。");
+    invalid("日期不存在。", "CASHFLOW_DATE_INVALID");
   return value;
 }
 export function currency(value: unknown): string {
   if (
     !SPENDING_CURRENCIES.includes(value as (typeof SPENDING_CURRENCIES)[number])
   )
-    invalid("不支持的币种。");
+    invalid("不支持的币种。", "CASHFLOW_CURRENCY_INVALID");
   return value as string;
 }
 export function amount(value: unknown): string {
   if (typeof value !== "string" || !/^-?\d{1,14}(\.\d{1,6})?$/.test(value))
-    invalid("金额须为十进制字符串，最多 14 位整数和 6 位小数。");
+    invalid("金额须为十进制字符串，最多 14 位整数和 6 位小数。", "CASHFLOW_AMOUNT_FORMAT");
   return new Decimal(value).toFixed();
 }
 export function classification(value: unknown): SpendingClass {
   if (!SPENDING_CLASSES.includes(value as SpendingClass))
-    invalid("统计归类无效。");
+    invalid("统计归类无效。", "SPENDING_CLASSIFICATION_INVALID");
   return value as SpendingClass;
 }
 export function normalizeRow(
@@ -80,7 +81,7 @@ export function normalizeRow(
     (c === "spending" && !new Decimal(a).lt(0)) ||
     (["income", "refund"].includes(c) && !new Decimal(a).gt(0))
   )
-    invalid("消费须为负数，收入和退款/返现须为正数。");
+    invalid("消费须为负数，收入和退款/返现须为正数。", "SPENDING_AMOUNT_SIGN");
   return {
     account_id: uuid(input.account_id),
     transaction_date: dateValue(input.transaction_date),
@@ -95,11 +96,11 @@ export function normalizeAccount(
   input: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!SPENDING_FORMATS.includes(input.source_format as SpendingFormat))
-    invalid("请选择支持的银行格式。");
+    invalid("请选择支持的银行格式。", "SPENDING_ACCOUNT_FORMAT_INVALID");
   if (input.is_active !== undefined && typeof input.is_active !== "boolean")
     invalid("账户状态无效。");
-  const suffix = textValue(input.identity_suffix, "账号后四位", 4, true);
-  if (suffix && !/^\d{4}$/.test(suffix)) invalid("账号后四位须为四个数字。");
+  const suffix = textValue(input.identity_suffix, "账号后四位", 4, true, "SPENDING_ACCOUNT_SUFFIX_INVALID");
+  if (suffix && !/^\d{4}$/.test(suffix)) invalid("账号后四位须为四个数字。", "SPENDING_ACCOUNT_SUFFIX_INVALID");
   return {
     name: textValue(input.name, "账户名称", 120),
     source_format: input.source_format,
@@ -127,8 +128,15 @@ export function normalizeQuery(
   if (input.month && (input.from || input.to))
     invalid("月份与日期范围不能同时使用。");
   if (input.month) {
-    const first = dateValue(`${input.month}-01`),
-      d = new Date(`${first}T00:00:00Z`);
+    let first: string;
+    try {
+      first = dateValue(`${input.month}-01`);
+    } catch (error) {
+      // A month filter cannot be corrected using date-field guidance.
+      if (error instanceof ApiRequestError) invalid(error.message);
+      throw error;
+    }
+    const d = new Date(`${first}T00:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() + 1, 0);
     out.from = first;
     out.to = d.toISOString().slice(0, 10);
@@ -136,7 +144,7 @@ export function normalizeQuery(
     if (input.from) out.from = dateValue(input.from);
     if (input.to) out.to = dateValue(input.to);
     if (out.from && out.to && out.from > out.to)
-      invalid("开始日期不能晚于结束日期。");
+      invalid("开始日期不能晚于结束日期。", "CASHFLOW_DATE_RANGE_INVALID");
   }
   for (const k of ["accountId", "statementId"])
     if (input[k]) out[k] = uuid(input[k]);
@@ -153,7 +161,7 @@ export function normalizeQuery(
   }
   for (const key of ["accountNumberLast4", "counterpartyAccountLast4"]) {
     if (input[key]) {
-      if (!/^[0-9]{4}$/.test(input[key]!)) invalid("账号后四位须为四个数字。");
+      if (!/^[0-9]{4}$/.test(input[key]!)) invalid("账号后四位须为四个数字。", "SPENDING_ACCOUNT_SUFFIX_INVALID");
       out[key] = input[key]!;
     }
   }

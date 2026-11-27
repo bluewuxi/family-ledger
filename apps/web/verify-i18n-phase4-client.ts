@@ -20,3 +20,11 @@ assert.equal(describeUiError(new ApiClientError("Legacy", "CONFLICT", 409), "acc
 assert.equal(describeUiError(new Error("fake-secret"), "accessSave").key, "uncertainWrite");
 assert.equal(describeUiError(new Error("fake-secret"), "passwordReset").key, "resetUnknown");
 console.log("Phase 4 client error compatibility and disclosure checks passed.");
+
+for (const language of ["en", "zh-CN"] as const) {
+  const row = translateUiError(describeUiError(new ApiClientError("Legacy", "VALIDATION_ERROR", 400), "spendingSave"), language);
+  const account = translateUiError(describeUiError(new ApiClientError("Legacy", "VALIDATION_ERROR", 400), "spendingAccountSave"), language);
+  assert(!/bank format|currency|suffix|银行格式|币种|后四位/.test(row));
+  assert(!account.includes("spendingAccountInvalid"));
+  assert.notEqual(row, account);
+}

@@ -1,6 +1,6 @@
 # UI Internationalization Foundation
 
-Status: Phase 4 locally implemented. See [Phase 4 evidence](../releases/2026-11-13-ui-internationalization-phase-4.md). Phase 3 locally implemented. See [validation and acceptance evidence](../releases/2026-11-10-ui-internationalization-phase-3.md). Phase 2 locally implemented; Phase 2 local visual acceptance complete (authenticated shell/groups plus isolated auth/startup). See [Phase 2 evidence](../releases/2026-11-07-ui-internationalization-phase-2.md). Phase 1 foundation evidence: [validation and scoped acceptance evidence](../releases/2026-11-07-ui-internationalization-phase-1.md). This is a foundation contract, not whole-app bilingual support. The [approved design](2026-11-07-ui-internationalization-design.md) and [phased roadmap](../plans/2026-11-07-ui-internationalization-roadmap.md) own subsequent migration scope.
+Status: Bundled Chinese/English support is available in ordinary builds. Phases 1–5 are locally implemented; their dated evidence retains its original acceptance limits and Phase 5 waiver. The [language-menu refinement evidence](../releases/2026-11-27-language-menu-and-bilingual-ux.md) records the current menu, validation, plural and title changes; new authenticated menu/shared-shell acceptance is complete at both languages/themes and all five measured viewports, with isolated scenario limits recorded separately.
 
 ## Language and resources
 
@@ -70,7 +70,7 @@ Navigation uses stable English group IDs and typed label keys. The singleton own
 
 Pilot delete/conflict-reload confirmations use a native modal dialog with reactive text, initial Cancel focus and return focus. The underlying drawer is inert, and its capture/focus handlers ignore the topmost confirmation. Dirty departure still uses native window.confirm translated at invocation; it blocks interaction, so live switching is not claimed. Browser-controlled beforeunload text remains an explicit exception.
 
-Language changes preserve stable routes/queries, component keys, original revisions, drafts, selection, pending actions and open currency menus. The local language control is also available inside pilot overlays. Caller-supplied shared-control labels and source names remain owned by their workflows.
+Language changes preserve stable routes/queries, component keys, original revisions, drafts, selection, pending actions and open currency menus. Ordinary overlays have no local language entry; their text and errors remain globally reactive without weakening focus containment. Caller-supplied shared-control labels and source names remain owned by their workflows.
 
 | Chinese | English | Resource owner |
 | --- | --- | --- |
@@ -99,3 +99,17 @@ Investment errors use optional allowlisted facts from the [API response contract
 Family cashflow, spending and statement imports, education reserves, Settings, user access, maintenance and About use the same bundled language resources. Gross spending is the total of spending charges before refunds. Net spending subtracts refunds and cashback. A null tag identifies the untagged bucket. Non-null tags and source descriptions retain their original text. Education labels distinguish remaining reserve, lifetime net education spending and the filtered period total. Maintenance distinguishes provider calendar dates from viewer-local run times and a delayed backup from a failed backup.
 
 Import previews expose optional structured diagnostics. Legacy previews keep their record numbers, warning counts and blocking errors, with localized recovery guidance. An uncertain confirmation retains its original token and choices for explicit retry. Access forms keep their original policy revision. Existing messages retranslate without replaying requests. The app preserves browser-owned prompt text, original branding and diagnostic source text.
+
+## Language menu and display consistency
+
+One shared lightweight menu owns display-language selection. Expanded desktop navigation places it in bottom utilities above Logout; collapsed navigation uses one icon trigger with a translated accessible name and tooltip. At the existing 820px mobile breakpoint, only the header entry is mounted. Opening mobile navigation closes/disables the header menu without returning focus into the inert header. Navigation retains its own initial/return focus.
+
+Login, recovery/reset alias, standalone password change and terminal startup/session errors place the same menu in a normal-flow top-right panel header. Ordinary drawers, confirmations and Settings recovery have no entry or reserved space. Account creation and imports use the shell entry. Loading states need no extra entry. Fixture-only controls are labeled separately and do not establish production placement.
+
+The manual popover contains exactly native-name choices with language markup, menu-radio checked state and no backdrop. It opens at the active choice, supports arrows/Home/End, Enter/Space, Escape with trigger focus return, ordinary Tab exit and outside dismissal. Positioning is clamped to the viewport; resizing/scrolling closes it. Browsers without popover methods use a native select. Same-language selection closes without changing preference. A failed serialized request reports failure to its caller while leaving the queue usable for a later attempt. Switching remains immediate and independent of Settings Save.
+
+English count-sensitive warnings, group members, pagination and import confirmation use cardinal one/other families; Chinese uses other. Pagination supplies its existing numeric total as count. Independent import counters use complete sentences with count-neutral labels. Counts, selected row IDs, tokens and operations are unchanged. The typed dashboard count adapter requires numeric count and member names where applicable.
+
+Router titles derive from explicit display language and current session state. Guest login/recovery routes keep their titles using the router’s case-insensitive/trailing-slash matching semantics; otherwise a forced-password session takes precedence over any protected path, including unknown paths. Ordinary unknown routes retain product-only titles. Bootstrap failure retains independent title ownership outside AuthProvider.
+
+Deterministic cashflow validation uses the reason-only [API contract](../api.md#response-contract) and context-specific semantic errors. Amount format/sign, date/range, currency, classification, account format/suffix and education type/category/positive amount/exchange currency identify corrective action. Reasons for fields absent from the active form are ignored; malformed legacy month filters and category filters retain safe filter guidance. Generic row failures do not imply an account identity lock; ambiguous account failures only mention possible restrictions. Legacy/unknown/unrelated details retain localized fallback and unknown-outcome guidance. No arbitrary server text is rendered.

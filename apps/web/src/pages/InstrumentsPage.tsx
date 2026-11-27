@@ -1,4 +1,3 @@
-import { LanguageSwitch } from "../components/LanguageSwitch";
 import { i18n } from "../i18n/instance";
 import { getInvestmentLabel } from "../i18n/investmentLabels";
 import { useTranslation } from "react-i18next";
@@ -392,7 +391,7 @@ function InstrumentsWorkspace() {
         }
       >
         {error ? <p role="alert" className="form-error">{typeof error === "string" ? a(error) : translateUiError(error, language)}</p> : null}
-        <LanguageSwitch />
+
         <form className="instrument-form drawer-form" id="instrument-drawer-form" onInvalidCapture={event => { event.preventDefault(); setError((event.target as HTMLInputElement).validity.valueMissing ? "requiredField" : "invalidField"); }} onSubmit={(...args) => observeAsync((handleSubmit)(...args))}>
           <label>
 

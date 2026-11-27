@@ -93,5 +93,5 @@ export default {
   "previousMonth": "上月",
   "thisYear": "今年",
   "invalidForm": "请填写必填项，并检查日期和数字是否有效。",
-  "pagination": "共 {{total}} 条 · 第 {{page}} / {{pages}} 页"
+  "pagination_other": "共 {{count}} 条 · 第 {{page}} / {{pages}} 页"
 } as const;

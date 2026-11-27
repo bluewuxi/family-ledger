@@ -4,7 +4,7 @@ This document owns shared UI language, responsive layout, and navigation convent
 
 ## Language and terminology
 
-The [internationalization contract](specs/ui-internationalization.md) owns typed resources and the loopback-development-only preview. Phase 2 migrates authentication, shell/shared controls and the group-maintenance pilot in local preview. Phase 3 migrates investment workflow bodies and chart presentation. Phase 4 migrates family cashflow, statement imports, Settings, maintenance and About. Ordinary builds default to Simplified Chinese and support a browser-local English choice. Preserve stable IDs, drafts, overlays and requests when translating presentation; use semantic error descriptors and whole sentences. Native departure prompts translate at invocation; pilot delete/reload dialogs retranslate while open.
+The [internationalization contract](specs/ui-internationalization.md) owns typed resources, ordinary-build language selection and the loopback-development-only diagnostic preview. The migrated scope includes authentication, shell/shared controls, investment workflows/charts, family cashflow, statement imports, Settings, maintenance and About. Ordinary builds default to Simplified Chinese and support a browser-local English choice. Preserve stable IDs, drafts, overlays and requests when translating presentation; use semantic error descriptors and whole sentences. Native departure prompts translate at invocation; pilot delete/reload dialogs retranslate while open.
 
 The UI uses Simplified Chinese and the product names `金财屋` / `Family Ledger`. Preserve established labels such as 登录, 财富足迹, 投资账户, 投资标的, 交易记录, 持仓总览, 设置, 总资产, 最新变动, 未实现收益, and 账户数量. Follow the relevant specification for metric-specific wording rather than substituting a similar financial term.
 
@@ -45,3 +45,9 @@ Aggregate labels describe the metric without reminders about partial account vis
 Short edits and record details use labelled drawers with focus containment/return, Escape/backdrop/close dismissal, pending-save protection and confirmation after meaningful edits. Keep one scrolling content region and an accessible action footer. Phones use full-width drawers and horizontally scrolling tables.
 
 Statement import uses /daily-expense/import and /daily-expense/import/:statementId, retaining spending query parameters for return navigation. Account creation uses /accounts/new with basic information, opening assets and review stages; basic edits remain in drawers. In-progress workflows protect departure and never automatically replay writes. Account and opening-asset requests remain separate; partial success must be explicit.
+
+## Shared language entry
+
+Use the shared LanguageMenu with bundled native-name choices, translated accessible names, checked active state and language markup. Desktop bottom utilities place it above Logout; collapsed navigation uses an icon with a tooltip. Mobile mounts exactly one entry at the right of the header at 820px and below. Opening navigation disables and closes that popup without focus restoration into the inert header. Keep brand, navigation opener and language targets readable at 320px, with 44px minimum targets.
+
+Standalone auth and terminal failures use a normal-flow top-right panel header. Ordinary drawers, confirmations and Settings recovery contain no language controls or blank reserved space, but continue to react to global language changes. Do not weaken focus containment or add a floating entry. Long workflows use their shell entry. Use cardinal plurals for a single count and complete count-neutral sentences for independent counters. Preserve original inputs, source names, state and request identity.

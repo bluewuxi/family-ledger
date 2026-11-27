@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { createRequire } from "node:module";
+for (const file of ['pages/AccountsPage.tsx','pages/InstrumentsPage.tsx','pages/TransactionsPage.tsx','pages/SettingsPage.tsx','components/ConfirmationDialog.tsx','components/investments/InvestmentGroupEditor.tsx']) assert(!/Language(?:Switch|Menu)/.test(readFileSync('apps/web/src/'+file,'utf8')), 'Ordinary overlays must have no language entry: '+file);
 const require = createRequire(new URL("./package.json", import.meta.url));
 const source = `import React from 'react'; import {renderToStaticMarkup} from 'react-dom/server'; import {MemoryRouter} from 'react-router-dom'; import {LanguageProvider} from './apps/web/src/i18n/LanguageProvider'; import {initializeI18n,setUiLanguage} from './apps/web/src/i18n/instance'; import {LoginPage} from './apps/web/src/pages/LoginPage'; import {ForgotPasswordPage} from './apps/web/src/pages/ForgotPasswordPage'; import {LoadingState} from './apps/web/src/components/LoadingState'; import {PaginationControls} from './apps/web/src/components/PaginationControls'; export {initializeI18n,setUiLanguage}; export function render(){return renderToStaticMarkup(<LanguageProvider><MemoryRouter><LoginPage/><ForgotPasswordPage/><LoadingState/><PaginationControls pagination={{total:45,limit:20,offset:20,hasMore:true}} loading={false} onPageChange={()=>{throw Error('Unexpected page change')}}/></MemoryRouter></LanguageProvider>);}`;
 const bundle = await build({stdin:{contents:source,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',define:{'import.meta.env':JSON.stringify({DEV:true})},external:['react','react/jsx-runtime','react-dom/server','react-router-dom']});
@@ -8,7 +10,7 @@ const module = {exports:{} as {initializeI18n:()=>Promise<void>;setUiLanguage:(v
 let requests=0;
 new Function('module','exports','require','window','fetch',bundle.outputFiles[0].text)(module,module.exports,require,{location:{hostname:'localhost'},localStorage:{getItem:()=> 'en',setItem:()=>{}}},()=>{requests++;throw Error('Unexpected request');});
 await module.exports.initializeI18n();
-let html=module.exports.render();assert(html.includes('Log in'),'Stored English must render complete login');assert(html.includes('Contact an administrator'));assert(html.includes('Page 2 of 3'));assert(!html.includes('请输入密码'));
+let html=module.exports.render();assert(html.includes('Log in'),'Stored English must render complete login');assert(html.includes('Contact an administrator'));assert(html.includes('Page 2 of 3'));assert(!html.includes('请输入密码'));assert(html.includes('class="language-menu'), 'Standalone auth must expose the lightweight language menu');assert(!html.includes('aria-pressed'), 'Language choices must use a menu or native select, not permanent toggle buttons');
 await module.exports.setUiLanguage('zh-CN');html=module.exports.render();assert(html.includes('登录'));assert(html.includes('第 2 / 3 页'));assert.equal(requests,0);
 console.log('Real React server-rendered bilingual auth/shared surfaces, stored-English first render and zero transport passed; browser state/focus acceptance remains separate');
 
@@ -23,7 +25,7 @@ async function harness(entry:string, exportName:string, dependencies:Record<stri
   let language:UiLanguage='en',si=0,ri=0;
   const states:unknown[]=[],refs:Array<{current:unknown}>=[],effects:Array<()=>unknown>=[];
   const react={...require('react'),useState:(initial:unknown)=>{const i=si++;if(!(i in states))states[i]=typeof initial==='function'?(initial as ()=>unknown)():initial;return [states[i],(next:unknown)=>{states[i]=typeof next==='function'?(next as (previous:unknown)=>unknown)(states[i]):next;}];},useRef:(initial:unknown)=>refs[ri++]??={current:initial},useEffect:(effect:()=>unknown)=>{effects.push(effect);},useMemo:(factory:()=>unknown)=>factory(),useId:()=> 'fixture-id'};
-  const external=['./apiClient','react','react/jsx-runtime','react-i18next','react-router-dom','*/i18n/LanguageProvider','*/lib/apiClient','*/lib/authClient','*/lib/authContext','*/lib/useWorkflowDeparture','*/components/LanguageSwitch','../LanguageSwitch','../ConfirmationDialog','../Drawer',...Object.keys(dependencies)];
+  const external=['./apiClient','react','react/jsx-runtime','react-i18next','react-router-dom','*/i18n/LanguageProvider','*/lib/apiClient','*/lib/authClient','*/lib/authContext','*/lib/useWorkflowDeparture','*/components/LanguageMenu','../LanguageMenu','../ConfirmationDialog','../Drawer',...Object.keys(dependencies)];
   const result=await build({entryPoints:[entry],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',define:{'import.meta.env':JSON.stringify({DEV:false})},external});
   const mod={exports:{} as Record<string,(props:Record<string,unknown>)=>ElementNode>};
   new Function('module','exports','require',result.outputFiles[0].text)(mod,mod.exports,(name:string)=> {
@@ -33,7 +35,7 @@ async function harness(entry:string, exportName:string, dependencies:Record<stri
     if(name.endsWith('/i18n/LanguageProvider'))return {useUiLanguage:()=>({language})};
     if(name.endsWith('/apiClient'))return dependencies['../lib/apiClient']??{ApiClientError};
     if(name.endsWith('/lib/authClient'))return {AuthClientError};
-    if(name.endsWith('/LanguageSwitch'))return {LanguageSwitch:'language-switch'};
+    if(name.endsWith('/LanguageMenu'))return {LanguageMenu:'language-menu'};
     if(name==='../Drawer')return {Drawer:'drawer'};
     if(name==='../ConfirmationDialog')return {ConfirmationDialog:'confirmation'};
     if(name.endsWith('/lib/useWorkflowDeparture'))return {useWorkflowDeparture:()=>{}};
@@ -87,7 +89,7 @@ console.log('Stateful real-handler fixtures: exact group transports/revision, si
 
 {
   let pointer:((event:unknown)=>void)|undefined;
-  class Target { closest(selector:string){return selector===".language-switch"?{}:null;} }
+  class Target { closest(selector:string){return selector===".language-menu"?{}:null;} }
   const globals=globalThis as unknown as {document?:unknown;Element?:unknown}; const previous={document:globals.document,Element:globals.Element};
   try {
     globals.Element=Target; globals.document={addEventListener:(_name:string,callback:(event:unknown)=>void)=>{pointer=callback;},removeEventListener:()=>{}};
@@ -135,7 +137,7 @@ new Function("module", "exports", "require", "window", "fetch", productionBundle
 await production.exports.initializeI18n();
 const publicHtml = production.exports.render();
 assert(publicHtml.includes("Log in"));
-assert(publicHtml.includes('class="language-switch"'));
+assert(publicHtml.includes('class="language-menu'));
 assert.equal(storageReads, 1);
 await production.exports.setUiLanguage("zh-CN");
 assert(production.exports.render().includes("登录"));
@@ -144,3 +146,93 @@ await production.exports.setUiLanguage("en");
 assert.equal(stored, "en");
 assert.equal(production.exports.render(), publicHtml);
 console.log("Production real-component render honors saved language and persists both switches without network requests.");
+
+{
+  const globals=globalThis as unknown as {document?:unknown};const previous=globals.document;
+  const doc={title:''};globals.document=doc;
+  try {
+    let session: {mustChangePassword:boolean}|null=null;
+    let pathname='/dashboard',search='';
+    const h=await harness('apps/web/src/components/RouteDocumentTitle.tsx','RouteDocumentTitle',{
+      '../lib/authContext':{useAuth:()=>({session})},
+      'react-router-dom':{matchPath:require('react-router-dom').matchPath,useLocation:()=>({pathname,search})}
+    });
+    h.render();h.mount();assert.equal(doc.title,'Wealth journey · Family Ledger');
+    session={mustChangePassword:true};h.render();h.mount();assert.equal(doc.title,'Change login password · Family Ledger');
+    for(const language of ['en','zh-CN'] as const) {
+      h.switch(language);
+      for(const path of ['/dashboard','/accounts/new','/accounts/id','/holdings/a/i','/daily-expense/import/id','/unknown']) {
+        pathname=path;h.render();h.mount();assert.equal(doc.title,i18n.getFixedT(language,'auth')('changeTitle')+' · '+i18n.getFixedT(language,'common')('productName'));
+      }
+      for(const [path,key] of [['/login','login'],['/forgot-password','forgotTitle'],['/reset-password','forgotTitle']] as const) {
+        pathname=path;h.render();h.mount();assert.equal(doc.title,i18n.getFixedT(language,'auth')(key)+' · '+i18n.getFixedT(language,'common')('productName'));
+      }
+    }
+    session={mustChangePassword:false};pathname='/unknown';h.switch('en');h.render();h.mount();assert.equal(doc.title,'Family Ledger');
+    pathname='/instruments';search='?tab=groups';h.render();h.mount();assert.equal(doc.title,'Group management · Family Ledger');
+    pathname='/change-password';search='';h.render();h.mount();assert.equal(doc.title,'Change login password · Family Ledger');
+  } finally {globals.document=previous;}
+}
+console.log('Reactive document title follows delayed/forced/ordinary sessions and guest/detail/group precedence in both languages.');
+
+// Menu handler contracts; browser geometry and native focus are verified separately.
+{
+  const globals=globalThis as unknown as Record<string,unknown>;
+  const saved=Object.fromEntries(['HTMLElement','Node','document','window'].map(key=>[key,globals[key]]));
+  class FakeElement { showPopover(){} hidePopover(){} }
+  const listeners=new Map<string,(event:unknown)=>void>();
+  const doc={documentElement:{clientWidth:305,clientHeight:740},activeElement:null as unknown,addEventListener:(key:string,fn:(event:unknown)=>void)=>listeners.set(key,fn),removeEventListener:(key:string)=>listeners.delete(key)};
+  globals.HTMLElement=FakeElement;globals.Node=FakeElement;globals.document=doc;
+  globals.window={innerWidth:320,innerHeight:740,addEventListener:doc.addEventListener,removeEventListener:doc.removeEventListener};
+  try {
+    const changes:UiLanguage[]=[];let fail=false;
+    const h=await harness('apps/web/src/components/LanguageMenu.tsx','LanguageMenu',{'../i18n/LanguageProvider':{useUiLanguage:()=>({language:'en',setLanguage:async(value:UiLanguage)=>{changes.push(value);if(fail)throw Error('private-marker');}})}});
+    let tree=h.render({compact:true,placement:'above'});h.mount();
+    const button={focus:()=>{doc.activeElement=button;},getBoundingClientRect:()=>({left:310,top:700,bottom:744})};
+    const items=[{focus:()=>{doc.activeElement=items[0];}},{focus:()=>{doc.activeElement=items[1];}}];
+    let shown=0,hidden=0;
+    const popup={style:{} as Record<string,string>,showPopover:()=>shown++,hidePopover:()=>hidden++,getBoundingClientRect:()=>({width:192,height:104}),querySelector:()=>items[1],querySelectorAll:()=>items};
+    h.refs[0].current={contains:(target:unknown)=>target===button};h.refs[1].current=button;h.refs[2].current=popup;
+    const key=(node:ElementNode,value:string)=>{(node.props.onKeyDown as (event:unknown)=>void)({key:value,preventDefault:()=>{},stopPropagation:()=>{}});};
+    const trigger=()=>nodes(tree).find(n=>n.props['aria-haspopup']==='menu')!;
+    key(trigger(),'ArrowDown');tree=h.render({compact:true,placement:'above'});let cleanups=h.mount();
+    assert.equal(shown,1);assert.equal(doc.activeElement,items[1]);assert.equal(popup.style.left,'105px');assert.equal(popup.style.top,'590px');
+    const menu=()=>nodes(tree).find(n=>n.props.role==='menu')!;
+    for(const [value,index] of [['Home',0],['End',1],['ArrowDown',0],['ArrowUp',1]] as const){key(menu(),value);assert.equal(doc.activeElement,items[index]);}
+    const options=nodes(tree).filter(n=>n.props.role==='menuitemradio');assert.equal(options.length,2);assert.equal(options[1].props['aria-checked'],true);
+    assert.equal(nodes(options[0]).find(n=>n.type==='span')?.props.lang,'zh-CN');
+    click(options[1]);await tick();assert.equal(changes.length,0,'Same language closes without a setter call');
+    for(const cleanup of cleanups)if(typeof cleanup==='function')cleanup();
+    click(trigger());tree=h.render();cleanups=h.mount();key(menu(),'Escape');assert.equal(doc.activeElement,button);tree=h.render();assert.equal(trigger().props['aria-expanded'],false);
+    for(const cleanup of cleanups)if(typeof cleanup==='function')cleanup();
+    click(trigger());tree=h.render();cleanups=h.mount();doc.activeElement=items[0];tree=h.render({disabled:true});h.mount();assert.equal(doc.activeElement,items[0],'Disabling must not return focus into inert header');assert.equal(trigger().props.disabled,true);
+    for(const cleanup of cleanups)if(typeof cleanup==='function')cleanup();
+    tree=h.render();click(trigger());tree=h.render();cleanups=h.mount();key(menu(),'Tab');assert.equal(doc.activeElement,button);tree=h.render();assert.equal(trigger().props['aria-expanded'],false);
+    for(const cleanup of cleanups)if(typeof cleanup==='function')cleanup();
+    click(trigger());tree=h.render();cleanups=h.mount();listeners.get('pointerdown')!({target:new FakeElement()});tree=h.render();assert.equal(trigger().props['aria-expanded'],false);
+    for(const cleanup of cleanups)if(typeof cleanup==='function')cleanup();
+    fail=true;click(nodes(tree).filter(n=>n.props.role==='menuitemradio')[0]);await tick();tree=h.render();assert(nodes(tree).some(n=>n.props.role==='alert'));assert(!JSON.stringify(tree).includes('private-marker'));assert.deepEqual(changes,['zh-CN']);assert(hidden>=4);
+  } finally {for(const [key,value]of Object.entries(saved))globals[key]=value;}
+}
+console.log('Menu handler focus/movement/no-op/disabled/outside/cleanup/failure contracts and clamped geometry passed (isolated DOM adapters).');
+
+{
+  const h=await harness('apps/web/src/components/spending/SpendingImportWorkspace.tsx','SpendingImportWorkspace',{
+    '../../lib/useEventCallback':{useEventCallback:(fn:unknown)=>fn},
+    '../../lib/spendingClient':{spendingClient:new Proxy({}, {get:()=>()=>{throw Error('Unexpected import request');}})},
+    'react-router-dom':{useParams:()=>({}),useNavigate:()=>()=>{throw Error('Unexpected navigation');},useSearchParams:()=>[new URLSearchParams()]}
+  });
+  const props={accounts:[],admin:true,onSaved:()=>{throw Error('Unexpected save');},onViewRows:()=>{}};
+  h.render(props);
+  for(const count of [0,1,2,45]) {
+    const rows=Array.from({length:Math.max(1,count)},(_,index)=>({row_number:index+1,transaction_date:'2026-11-27',description:'Source',amount:'-1.123456',classification:'spending',tag:null,duplicate_count:0}));
+    h.states[4]={id:'fixture',account_id:'fixture-account',status:'preview',preview_token:'original-token',expires_at:'2099-01-01',created_at:'2026-11-27T00:00:00Z',imported_count:1,skipped_count:0,rejected_count:2,row_count:1,total_count:3,preview:{rows,errors:[],warnings:[]}};
+    h.states[9]=rows.map((r,index)=>({row_number:r.row_number,classification:r.classification,tag:null,skip:index>=count,allow_duplicate:false}));
+    const original=JSON.stringify([h.states[4],h.states[9]]);
+    h.switch('en');let tree=h.render(props);assert(JSON.stringify(tree).includes('Confirm import ('+count+' '+(count===1?'record)':'records)')));
+    h.states[4]={...(h.states[4] as object),preview:{rows:rows.slice(0,1),errors:[{row_number:2,message:'legacy'},{row_number:3,message:'legacy'}],warnings:[]}};
+    tree=h.render(props);assert(JSON.stringify(tree).includes('Transactions: 1; errors: 2.'));assert(JSON.stringify(tree).includes('Imported: 1; total: 3; skipped: 0; rejected: 2; remaining: 1.'));
+    h.states[4]=JSON.parse(original)[0];h.switch('zh-CN');h.render(props);h.switch('en');h.render(props);assert.equal(JSON.stringify([h.states[4],h.states[9]]),original);
+  }
+}
+console.log('Real import selection labels cover 0/1/2/45, mixed counters and unchanged tokens/decisions across both switch directions.');

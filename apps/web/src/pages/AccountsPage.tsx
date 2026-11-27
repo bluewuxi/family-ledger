@@ -1,4 +1,3 @@
-import { LanguageSwitch } from "../components/LanguageSwitch";
 import { describeUiError, translateUiError, type UiErrorDescriptor } from "../i18n/uiErrors";
 import { i18n } from "../i18n/instance";
 import { getInvestmentLabel } from "../i18n/investmentLabels";
@@ -596,7 +595,7 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
           )
         }
       >
-        <LanguageSwitch />
+
         <form noValidate={createOnly} className="account-form drawer-form" id="account-drawer-form" onInvalidCapture={event => { event.preventDefault(); setError((event.target as HTMLInputElement).validity.valueMissing ? "requiredField" : "invalidField"); }} onSubmit={(...args) => observeAsync((handleSubmit)(...args))}>
           {!createOnly && error ? <p role="alert" className="form-error">{renderedError}</p> : null}
           <div className="account-basic-fields">

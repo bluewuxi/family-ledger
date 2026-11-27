@@ -52,3 +52,16 @@ for (const language of ["en", "zh-CN"] as const) {
   assert(!notice.includes("SECRET-MARKER"));
  }
 }
+
+const countsBundle = await build({stdin:{contents:
+  `import {renderToStaticMarkup} from 'react-dom/server'; import {LanguageProvider} from './apps/web/src/i18n/LanguageProvider'; import {setUiLanguage} from './apps/web/src/i18n/instance'; import {ValuationStatus} from './apps/web/src/components/ValuationStatus'; import {DistributionPanel} from './apps/web/src/components/DistributionPanel'; import {PaginationControls} from './apps/web/src/components/PaginationControls'; export {setUiLanguage}; export function render(count){return renderToStaticMarkup(<LanguageProvider><ValuationStatus metadata={{quotedHoldingCount:0,storedPriceHoldingCount:0,valuedAt:'2026-11-27T00:00:00Z'}} warnings={Array.from({length:count},(_,i)=>({code:'MISSING_PRICE',instrumentId:String(i)}))}/><DistributionPanel title="Source" rows={[{id:'group',name:'Original',marketValue:'0',members:Array.from({length:count},(_,i)=>({instrumentId:String(i),shortName:'Source'}))}]} total="0" loading={false}/><PaginationControls pagination={{total:count,limit:20,offset:0,hasMore:false}} loading={false} onPageChange={()=>{throw Error('Unexpected pagination')}}/></LanguageProvider>);}`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',define:{'import.meta.env':JSON.stringify({DEV:false})},external:['react','react/jsx-runtime','react-dom/server','recharts']});
+const countModule={exports:{} as {setUiLanguage:(language:UiLanguage)=>Promise<void>;render:(count:number)=>string}};
+new Function('module','exports','require',countsBundle.outputFiles[0].text)(countModule,countModule.exports,require);
+await countModule.exports.setUiLanguage('en');
+for(const count of [0,1,2,45]) {
+  const output=countModule.exports.render(count);
+  if(count) {assert(output.includes(count+' '+(count===1?'notice;':'notices;')));assert(output.includes(count+' '+(count===1?'security ·':'securities ·')));}
+  assert(output.includes(count===0?'0 records':'Page 1 of '+Math.ceil(count/20)+' · '+count+' '+(count===1?'record<':'records<')));
+  assert(!output.includes('{{'));
+}
+console.log('Real valuation/distribution/pagination callers select singular and plural output for 0/1/2/45.');

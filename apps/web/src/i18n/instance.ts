@@ -25,13 +25,15 @@ export const getUiLanguage = store.getLanguage;
 export const subscribeLanguage = store.subscribe;
 export function setUiLanguage(language: UiLanguage): Promise<void> {
   // Serialize rapid requests so older async completions cannot overwrite the last choice.
-  changes = changes.then(async () => {
+  const request = changes.then(async () => {
     await initializeI18n();
     await i18n.changeLanguage(enabled ? language : "zh-CN");
     await store.setLanguage(language);
     syncDocumentMetadata();
   });
-  return changes;
+  // Keep the queue usable while reporting this request's failure to its caller.
+  changes = request.catch(() => undefined);
+  return request;
 }
 function syncDocumentMetadata(): void {
   if (typeof document === "undefined") return;

@@ -1,3 +1,4 @@
+import { LanguageMenu } from "./components/LanguageMenu";
 import { RouteDocumentTitle } from "./components/RouteDocumentTitle";
 import { useTranslation } from "react-i18next";
 import { useUiLanguage } from "./i18n/LanguageProvider";
@@ -85,7 +86,7 @@ function ProtectedApp() {
     );
   }
 
-  if (error) return <main className="login-page"><section className="login-panel"><p role="alert">{translateUiError(error, language)}</p><button type="button" className="secondary-button" onClick={retry}>{t("retry")}</button></section></main>;
+  if (error) return <main className="login-page"><section className="login-panel"><div className="standalone-language-header"><LanguageMenu compact /></div><p role="alert">{translateUiError(error, language)}</p><button type="button" className="secondary-button" onClick={retry}>{t("retry")}</button></section></main>;
 
   if (!session) {
     return <Navigate to="/login" replace />;

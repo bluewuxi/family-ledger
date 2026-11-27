@@ -27,7 +27,7 @@ export function PaginationControls({ pagination, loading, onPageChange }: Pagina
       >
         {t("previous")}
       </button>
-      <span>{pagination.total ? t("pagination", {page, pages, total:pagination.total}) : t("paginationEmpty")}</span>
+      <span>{pagination.total ? t("pagination", {page, pages, count:pagination.total}) : t("paginationEmpty")}</span>
       <button
         className="secondary-button"
         type="button"

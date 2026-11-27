@@ -57,7 +57,7 @@ export default {
   "confirmSummary": "保留 {{kept}} 条 · 跳过 {{skipped}} 条 · 错误 {{errors}} 条",
   "completed": "导入完成。{{counts}}",
   "retryCommit": "重试本次确认",
-  "confirm": "确认导入 {{count}} 条",
+  "confirm_other": "确认导入 {{count}} 条",
   "history": "导入记录",
   "discardPrompt": "放弃未保存的文件或预览修改？",
   "counts": "已导入 {{imported}} / 总记录 {{total}}，跳过 {{skipped}} 条，错误 {{rejected}} 条，目前保留 {{remaining}} 条。",

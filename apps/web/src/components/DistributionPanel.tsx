@@ -1,5 +1,5 @@
 import { useUiLanguage } from "../i18n/LanguageProvider";
-import { dashboardCopy as copy } from "../i18n/investmentCopy";
+import { dashboardCopy as copy, dashboardCountCopy } from "../i18n/investmentCopy";
 import { getDisplayLocale } from "../i18n/language";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { GroupDistribution } from "@family-ledger/shared";
@@ -33,7 +33,7 @@ export function DistributionPanel({ title, description, rows, total, loading, em
           {data.filter(row => row.value !== null && row.value > 0).map(row => <Cell key={row.id} fill={rowColor(row.id)} />)}
         </Pie><Tooltip separator={language === "zh-CN" ? "：" : ": "} formatter={value => formatDisplayWholeAmount(Number(value), getDisplayLocale(language))} contentStyle={{ background: "var(--color-surface)", borderColor: "var(--color-border)", color: "var(--color-text)" }} /></PieChart></ResponsiveContainer>}
       <div className="allocation-list">{data.map((row) => <div className="allocation-row" key={row.id}>
-        <span><i style={{ background: rowColor(row.id) }} />{row.name}{row.members?.length ? <small className="allocation-members">{copy("members", language, {count:row.members.length,names:row.members.map(member=>member.shortName).join(language === "en" ? ", " : "、")})}</small> : null}</span>
+        <span><i style={{ background: rowColor(row.id) }} />{row.name}{row.members?.length ? <small className="allocation-members">{dashboardCountCopy("members", language, {count:row.members.length,names:row.members.map(member=>member.shortName).join(language === "en" ? ", " : "、")})}</small> : null}</span>
         <strong>{formatDisplayWholeAmount(row.marketValue, getDisplayLocale(language))}{valid ? <small>{formatDisplayPercent(row.percentageOfTotal !== undefined ? row.percentageOfTotal : Number(row.marketValue) / Number(total) * 100, getDisplayLocale(language))}%</small> : null}</strong>
       </div>)}</div>
     </>}

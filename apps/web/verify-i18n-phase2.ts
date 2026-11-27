@@ -36,5 +36,7 @@ assert.deepEqual(navigationItems.filter(x=>x.group==="tools").map(x=>x.to),["/da
 assert.equal(navigationItems.find(x=>x.to==="/about")?.group,"about");
 assert.deepEqual(navigationItems.map(x=>x.to),["/dashboard","/reports/monthly-summary","/holdings","/transactions","/instruments","/daily-expense","/accounts","/data-maintenance","/settings","/about"]);
 console.log("Phase 2 namespace mutations, safe reactive descriptors, parser compatibility and navigation identity passed");
-import { routeTitleKey } from "./src/components/RouteDocumentTitle";
+import { resolveDocumentTitle, routeTitleKey } from "./src/components/RouteDocumentTitle";
 for(const [path,search,key] of [["/accounts/new","","accountCreate"],["/accounts/id","","accountDetail"],["/holdings/account/security","","holdingDetail"],["/daily-expense/import/id","","import"],["/instruments","?tab=groups","instruments"],["/unknown","",null]] as const)assert.equal(routeTitleKey(path,search),key);
+
+for(const language of ['en','zh-CN'] as const) for(const [path,key]of [['/login/','login'],['/LOGIN','login'],['/forgot-password/','forgotTitle'],['/RESET-PASSWORD','forgotTitle']] as const) assert.equal(resolveDocumentTitle(path,'',language,true),resources[language].auth[key]+' · '+resources[language].common.productName);

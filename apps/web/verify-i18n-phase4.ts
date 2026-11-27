@@ -27,7 +27,7 @@ assert.deepEqual(validateResources(resources), []);
 // by matching their text; UI consumers map a stable error descriptor instead.
 const exceptions: Record<string, Readonly<Record<string, string>>> = {
   "components/BrandName.tsx": { "金": "brand artwork lettering", "财": "brand artwork lettering", "屋": "brand artwork lettering" },
-  "components/LanguageSwitch.tsx": { "中文": "self-language label", "中文 / English": "self-language group name" },
+  "components/LanguageMenu.tsx": { "中文": "self-language label" },
   "i18n/DevelopmentLanguagePreview.tsx": { "中文": "self-language label" },
   "i18n/instance.ts": { "金财屋 · Family Ledger": "startup brand title" },
   "pages/AccountsPage.tsx": { "期初余额": "persisted ledger note", "期初持仓": "persisted ledger note" },

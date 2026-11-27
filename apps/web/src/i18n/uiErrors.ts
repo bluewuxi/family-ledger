@@ -1,4 +1,4 @@
-import { InvestmentGroupInputError, type InvestmentErrorDetails } from "@family-ledger/shared";
+import { InvestmentGroupInputError, type WorkflowErrorReason, type InvestmentErrorDetails } from "@family-ledger/shared";
 import { AuthClientError } from "../lib/authClient";
 import { ApiClientError } from "../lib/apiClient";
 import errors from "./resources/en/errors";
@@ -6,14 +6,15 @@ import { i18n } from "./instance";
 import type { UiLanguage } from "./language";
 import { translateInvestmentError } from "./investmentMessages";
 
-export type UiErrorDescriptor = { key: "investment"; details: InvestmentErrorDetails } | { [K in keyof typeof errors]: { key: K; params?: never } }[keyof typeof errors];
-type WorkflowContext = "cashflowRead" | "spendingRead" | "spendingSave" | "spendingDelete" | "educationRead" | "educationSave" | "educationDelete"
+export type UiErrorDescriptor = { key: "investment"; details: InvestmentErrorDetails } | { key: keyof typeof errors; params?: never };
+type WorkflowContext = "spendingAccountSave" | "spendingAccountDelete" | "cashflowRead" | "spendingRead" | "spendingSave" | "spendingDelete" | "educationRead" | "educationSave" | "educationDelete"
   | "statementRead" | "statementSave" | "statementDelete" | "statementCommit"
   | "settingsRead" | "settingsSave" | "accessRead" | "accessSave" | "gateRead" | "gateSave" | "passwordReset"
   | "maintenanceRead" | "maintenanceSave" | "maintenanceQuery" | "maintenanceRetrieve";
 export type UiErrorContext = WorkflowContext | "login" | "session" | "changePassword" | "groupLoad" | "groupSave" | "groupDelete" | "investmentRead" | "accountSave" | "accountDelete" | "instrumentSave" | "instrumentDelete" | "transactionSave" | "transactionDelete" | "monthlyReviewSave" | "tradingPasswordReveal" | "tradingPasswordUpdate";
 
 const workflowFallbacks = {
+  spendingAccountSave: "spendingAccountInvalid", spendingAccountDelete: "spendingAccountInvalid",
   cashflowRead: "cashflowInvalid", spendingRead: "cashflowInvalid", spendingSave: "spendingInvalid", spendingDelete: "spendingInvalid",
   educationRead: "cashflowInvalid", educationSave: "educationInvalid", educationDelete: "educationInvalid",
   statementRead: "statementInvalid", statementSave: "statementInvalid", statementDelete: "statementInvalid", statementCommit: "statementCommitInvalid",
@@ -21,6 +22,38 @@ const workflowFallbacks = {
   gateRead: "settingsInvalid", gateSave: "gateInvalid", passwordReset: "resetInvalid",
   maintenanceRead: "maintenanceInvalid", maintenanceSave: "maintenanceInvalid", maintenanceQuery: "maintenanceInvalid", maintenanceRetrieve: "maintenanceInvalid"
 } as const satisfies Record<WorkflowContext, keyof typeof errors>;
+
+const cashflowReasonKeys = {
+  CASHFLOW_AMOUNT_FORMAT: "cashflowAmountFormat",
+  SPENDING_AMOUNT_SIGN: "spendingAmountSign",
+  EDUCATION_AMOUNT_POSITIVE: "educationAmountPositive",
+  EDUCATION_EXCHANGE_CURRENCY_SAME: "educationExchangeCurrencySame",
+  CASHFLOW_DATE_INVALID: "cashflowDateInvalid",
+  CASHFLOW_DATE_RANGE_INVALID: "cashflowDateRangeInvalid",
+  CASHFLOW_CURRENCY_INVALID: "cashflowCurrencyInvalid",
+  SPENDING_CLASSIFICATION_INVALID: "spendingClassificationInvalid",
+  SPENDING_ACCOUNT_FORMAT_INVALID: "spendingAccountFormatInvalid",
+  SPENDING_ACCOUNT_SUFFIX_INVALID: "spendingAccountSuffixInvalid",
+  EDUCATION_ENTRY_TYPE_INVALID: "educationEntryTypeInvalid",
+  EDUCATION_CATEGORY_INVALID: "educationCategoryInvalid",
+} as const satisfies Partial<Record<WorkflowErrorReason, keyof typeof errors>>;
+function cashflowReasonKey(reason: WorkflowErrorReason, context: WorkflowContext): keyof typeof errors | undefined {
+  const account = context === "spendingAccountSave";
+  const spending = context === "spendingSave";
+  const education = context === "educationSave";
+  const read = ["cashflowRead", "spendingRead", "educationRead"].includes(context);
+  const allowed = reason === "CASHFLOW_CURRENCY_INVALID" ? account || education || read
+    : reason === "CASHFLOW_AMOUNT_FORMAT" ? spending || education
+    : reason === "CASHFLOW_DATE_INVALID" ? spending || education || read
+    : reason === "CASHFLOW_DATE_RANGE_INVALID" ? read
+    : reason === "SPENDING_ACCOUNT_SUFFIX_INVALID" ? account || context === "spendingRead"
+    : reason === "SPENDING_ACCOUNT_FORMAT_INVALID" ? account
+    : reason === "SPENDING_CLASSIFICATION_INVALID" ? spending || context === "spendingRead"
+    : reason === "SPENDING_AMOUNT_SIGN" ? spending
+    : reason === "EDUCATION_CATEGORY_INVALID" ? education
+    : reason.startsWith("EDUCATION_") ? education : false;
+  return allowed && reason in cashflowReasonKeys ? cashflowReasonKeys[reason as keyof typeof cashflowReasonKeys] : undefined;
+}
 
 function isWorkflowContext(context: UiErrorContext): context is WorkflowContext {
   return Object.hasOwn(workflowFallbacks, context);
@@ -53,6 +86,10 @@ export function describeUiError(error: unknown, context: UiErrorContext): UiErro
     if (code === "FORBIDDEN" || status === 403) return { key: "forbidden" };
     if (status === 429) return { key: "rateLimit" };
     if (isWorkflowContext(context)) {
+      if (status === 400 && error.details && "kind" in error.details) {
+        const key = cashflowReasonKey(error.details.reason, context);
+        if (key) return { key };
+      }
       if (status === 404) return { key: context === "educationRead" ? "educationNotFound" : "workflowNotFound" };
       if (status === 409) return { key: context === "accessSave" ? "accessConflict" : context === "statementCommit" ? "statementConflict" : context === "passwordReset" ? "resetConflict" : "workflowConflict" };
       if (status === 400 || status === 413 || status === 422) return { key: workflowFallbacks[context] };

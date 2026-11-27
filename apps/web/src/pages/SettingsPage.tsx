@@ -21,7 +21,6 @@ import {
   type UserRole
 } from "@family-ledger/shared";
 import { CurrencySelect } from "../components/CurrencySelect";
-import { LanguageSwitch } from "../components/LanguageSwitch";
 import { PageTitle } from "../components/PageTitle";
 import { apiGet, apiPatch } from "../lib/apiClient";
 import { usePreferences } from "../lib/preferencesContext";
@@ -453,7 +452,7 @@ export function SettingsPage() {
             <h2 id="extra-password-recovery-title">{t("recoveryTitle")}</h2>
             <p id="extra-password-recovery-description"><Trans t={t} i18nKey="recoveryDescription" components={{ path: <code>{tradingPasswordGateParameterPath ?? t("missingPath")}</code>, empty: <code /> }} /></p>
             <p>{t("recoveryNote")}</p>
-            <LanguageSwitch />
+
             <form method="dialog"><button className="primary-button" autoFocus>{t("acknowledge")}</button></form>
           </dialog>
         </>

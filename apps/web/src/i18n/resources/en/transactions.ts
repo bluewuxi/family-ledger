@@ -93,5 +93,6 @@ export default {
   "previousMonth": "Previous month",
   "thisYear": "This year",
   "invalidForm": "Complete the required fields and check the date and numeric values.",
-  "pagination": "{{total}} records · page {{page}} / {{pages}}"
+  "pagination_one": "{{count}} record · page {{page}} / {{pages}}",
+  "pagination_other": "{{count}} records · page {{page}} / {{pages}}"
 } as const;

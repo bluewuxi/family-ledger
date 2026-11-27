@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { LanguageSwitch } from "./LanguageSwitch";
 export function ConfirmationDialog({open,title,message,confirmLabel,onConfirm,onCancel,busy=false}: {open:boolean;title:string;message:string;confirmLabel:string;onConfirm:()=>void;onCancel:()=>void;busy?:boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -18,5 +17,5 @@ export function ConfirmationDialog({open,title,message,confirmLabel,onConfirm,on
     return ()=>{element.removeEventListener("cancel",escape);element.close();if(previous?.isConnected)previous.focus();};
   },[open]);
   if (!open) return null;
-  return createPortal(<dialog ref={dialog} className="confirmation-dialog" data-confirmation-dialog aria-labelledby={id} aria-describedby={`${id}-message`}><h2 id={id}>{title}</h2><p id={`${id}-message`}>{message}</p><LanguageSwitch /><div className="confirmation-actions"><button ref={cancel} type="button" className="secondary-button" disabled={busy} onClick={onCancel}>{t("cancel")}</button><button type="button" className="primary-button" disabled={busy} onClick={()=>{if(dispatched.current||busy)return;dispatched.current=true;onConfirm();}}>{confirmLabel}</button></div></dialog>,document.body);
+  return createPortal(<dialog ref={dialog} className="confirmation-dialog" data-confirmation-dialog aria-labelledby={id} aria-describedby={`${id}-message`}><h2 id={id}>{title}</h2><p id={`${id}-message`}>{message}</p><div className="confirmation-actions"><button ref={cancel} type="button" className="secondary-button" disabled={busy} onClick={onCancel}>{t("cancel")}</button><button type="button" className="primary-button" disabled={busy} onClick={()=>{if(dispatched.current||busy)return;dispatched.current=true;onConfirm();}}>{confirmLabel}</button></div></dialog>,document.body);
 }

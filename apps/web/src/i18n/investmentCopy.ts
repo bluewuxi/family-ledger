@@ -14,3 +14,10 @@ export function holdingsCopy<Key extends keyof typeof holdings>(key: Key, langua
   const translate = i18n.getFixedT(language, "holdings") as unknown as (key: string, params?: object) => string;
   return translate(key, args[0]);
 }
+
+export function dashboardCountCopy(key: "warningCount", language: UiLanguage, params: { count: number }): string;
+export function dashboardCountCopy(key: "members", language: UiLanguage, params: { count: number; names: string }): string;
+export function dashboardCountCopy(key: "warningCount" | "members", language: UiLanguage, params: { count: number; names?: string }): string {
+  const translate = i18n.getFixedT(language, "dashboard") as unknown as (key: string, params: object) => string;
+  return translate(key, params);
+}

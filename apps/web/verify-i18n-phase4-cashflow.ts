@@ -247,3 +247,75 @@ function mount(page: "SpendingPage" | "EducationReservePage", search: string) {
   assert.equal(view.writes.length, 1);
 }
 console.log("Bilingual cashflow preserves exact totals, calendar dates, source content, selections, invalid drafts and request counts.");
+
+// Real validation -> existing response serialization -> real client detail parser -> rendering.
+for (const [value, classification, key] of [["10", "spending", "spendingAmountSign"], ["1.1234567", "income", "cashflowAmountFormat"]] as const) {
+  const { normalizeRow } = await import("../api/src/services/spendingValidation");
+  const { ApiRequestError } = await import("../api/src/utils/apiError");
+  const { failure } = await import("../api/src/utils/response");
+  const { describeUiError, translateUiError } = await import("./src/i18n/uiErrors");
+  let caught: unknown;
+  try { normalizeRow({ amount: value, classification }); } catch (error) { caught = error; }
+  assert(caught instanceof ApiRequestError);
+  const response = failure({ code: caught.code, message: caught.message, details: caught.details }, caught.statusCode);
+  const envelope = JSON.parse(response.body!);
+  const parsed = new ApiClientError(envelope.error.message, envelope.error.code, response.statusCode, envelope.error.details);
+  const descriptor = describeUiError(parsed, "spendingSave");
+  assert.equal(descriptor.key, key);
+  for (const language of ["zh-CN", "en"] as const) {
+    const copy = translateUiError(descriptor, language);
+    assert(!/locked|锁定|账号后四位/.test(copy));
+    assert(!copy.includes(value));
+  }
+  assert.notEqual(translateUiError(descriptor, "en"), translateUiError(descriptor, "zh-CN"));
+}
+
+{
+  const v = await import("../api/src/services/spendingValidation");
+  const { parseEducationEntry, parseCashflowFilters } = await import("../api/src/services/educationReserveService");
+  const { parseApiErrorDetails } = await import("@family-ledger/shared");
+  const { ApiRequestError } = await import("../api/src/utils/apiError");
+  const { describeUiError } = await import("./src/i18n/uiErrors");
+  const expectReason = (work: () => unknown, reason: string) => assert.throws(work, error => error instanceof ApiRequestError && error.statusCode === 400 && error.code === "VALIDATION_ERROR" && error.details && "kind" in error.details && error.details.reason === reason);
+  const row = { account_id: "00000000-0000-4000-8000-000000000001", transaction_date: "2026-11-27", description: "Original", tag: null, notes: null };
+  for (const value of ["0", "-0", "0.000000", "-0.000000"]) for (const classification of ["spending", "income", "refund"]) expectReason(() => v.normalizeRow({ ...row, amount: value, classification }), "SPENDING_AMOUNT_SIGN");
+  for (const [classification, amount] of [["spending", "-0.000001"], ["income", "0.000001"], ["refund", "99999999999999.123456"], ["review", "-0"], ["excluded", "-1"]]) {
+    assert.equal(JSON.stringify(v.normalizeRow({ ...row, amount, classification })), JSON.stringify({ account_id: row.account_id, transaction_date: row.transaction_date, description: row.description, amount: amount === "-0" ? "0" : amount, classification, tag: null, notes: null }));
+  }
+  for (const value of ["100000000000000", "1.1234567", "1e2", "NaN", "", 1]) expectReason(() => v.amount(value), "CASHFLOW_AMOUNT_FORMAT");
+  assert.equal(v.amount("00000000000001.230000"), "1.23");
+  for (const value of ["2026-02-29", "2026-13-01", "2026/01/01", "0000-01-01"]) expectReason(() => v.dateValue(value), "CASHFLOW_DATE_INVALID");
+  assert.equal(v.dateValue("2024-02-29"), "2024-02-29");
+  for (const parse of [v.normalizeQuery, parseCashflowFilters]) expectReason(() => parse({ from: "2026-02-01", to: "2026-01-01" }), "CASHFLOW_DATE_RANGE_INVALID");
+  const account = { name: "Original", source_format: "bnz", default_currency: "NZD" };
+  for (const identity_suffix of [1234, "12345", "123", "abcd"]) expectReason(() => v.normalizeAccount({ ...account, identity_suffix }), "SPENDING_ACCOUNT_SUFFIX_INVALID");
+  assert.equal(v.normalizeAccount({ ...account, identity_suffix: "0123" }).identity_suffix, "0123");
+  expectReason(() => v.normalizeQuery({ accountNumberLast4: "123" }), "SPENDING_ACCOUNT_SUFFIX_INVALID");
+  expectReason(() => v.normalizeAccount({ ...account, source_format: "unsupported" }), "SPENDING_ACCOUNT_FORMAT_INVALID");
+  expectReason(() => v.currency("unsupported"), "CASHFLOW_CURRENCY_INVALID");
+  expectReason(() => v.classification("unsupported"), "SPENDING_CLASSIFICATION_INVALID");
+  const entry = { entryDate: "2026-11-27", entryType: "contribution", currency: "NZD", amount: "1" };
+  for (const amount of ["0", "-0", "-1"]) expectReason(() => parseEducationEntry({ ...entry, amount }), "EDUCATION_AMOUNT_POSITIVE");
+  expectReason(() => parseEducationEntry({ ...entry, entryType: "exchange", targetCurrency: "NZD", targetAmount: "1" }), "EDUCATION_EXCHANGE_CURRENCY_SAME");
+  expectReason(() => parseEducationEntry({ ...entry, entryType: "exchange", targetCurrency: "USD", targetAmount: "0" }), "EDUCATION_AMOUNT_POSITIVE");
+  expectReason(() => parseEducationEntry({ ...entry, entryType: "unsupported" }), "EDUCATION_ENTRY_TYPE_INVALID");
+  for (const patch of [{ entryType: "expense" }, { expenseCategory: "tuition" }]) expectReason(() => parseEducationEntry({ ...entry, ...patch }), "EDUCATION_CATEGORY_INVALID");
+  assert.deepEqual(parseEducationEntry(entry), { ...entry, expenseCategory: null, relatedExpenseId: null, targetCurrency: null, targetAmount: null, notes: null });
+  const detail = { kind: "workflow", reason: "CASHFLOW_AMOUNT_FORMAT", input: "private-marker", sql: "private-marker" };
+  assert.deepEqual(parseApiErrorDetails(detail), { kind: "workflow", reason: "CASHFLOW_AMOUNT_FORMAT" });
+  for (const bad of [null, [], { kind: "workflow", reason: "UNKNOWN" }, { kind: "workflow", reason: {} }]) assert.equal(parseApiErrorDetails(bad), undefined);
+  for (const context of ["spendingDelete", "spendingAccountSave", "spendingAccountDelete", "cashflowRead", "statementSave"] as const) assert.notEqual(describeUiError(new ApiClientError("ignored", "VALIDATION_ERROR", 400, detail), context).key, "cashflowAmountFormat");
+  for (const [status, key] of [[401, "sessionExpired"], [403, "forbidden"], [503, "uncertainWrite"]] as const) assert.equal(describeUiError(new ApiClientError("ignored", "HTTP_ERROR", status, detail), "spendingSave").key, key);
+  assert.equal(describeUiError(new ApiClientError("ignored", "VALIDATION_ERROR", 400), "spendingSave").key, "spendingInvalid");
+  assert.equal(describeUiError(new ApiClientError("ignored", "VALIDATION_ERROR", 400), "spendingAccountSave").key, "spendingAccountInvalid");
+  assert.equal(describeUiError(new ApiClientError("ignored", "VALIDATION_ERROR", 400, { kind: "workflow", reason: "EDUCATION_AMOUNT_POSITIVE" }), "spendingSave").key, "spendingInvalid");
+}
+console.log("Cashflow validation reasons survive serialization; decimal/date/sign/suffix/education boundaries, safe parser and context/permission fallbacks passed.");
+
+{
+  const { normalizeQuery }=await import('../api/src/services/spendingValidation');
+  const { ApiRequestError }=await import('../api/src/utils/apiError');
+  const { describeUiError }=await import('./src/i18n/uiErrors');
+  for(const [reason,context,key]of [['CASHFLOW_CURRENCY_INVALID','spendingSave','spendingInvalid'],['EDUCATION_CATEGORY_INVALID','educationRead','cashflowInvalid'],['EDUCATION_CATEGORY_INVALID','cashflowRead','cashflowInvalid']] as const) assert.equal(describeUiError(new ApiClientError('ignored','VALIDATION_ERROR',400,{kind:'workflow',reason}),context).key,key);
+  assert.throws(()=>normalizeQuery({month:'2026-13'}),error=>error instanceof ApiRequestError && !error.details && error.statusCode===400);
+}
