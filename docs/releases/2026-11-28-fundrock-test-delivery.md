@@ -6,7 +6,7 @@ Status: TEST application deployment and automatic publication checks passed for 
 
 The delivery contains the previously reviewed FundRock two-digit-year parser, shared document acquisition, raw-response evidence archive, source-specific daily scheduling support, actual-date NAV notices, and date-independent eligible FundRock as-of valuation. It includes regression fixtures and sanitized records of the separately authorized earlier data repairs. Private source data, exact database exports, backups, credentials and ignored operator scripts remain untracked.
 
-The source implementations and subsequent [date-limit correction](2026-11-28-fundrock-nav-date-limit-fix.md) were independently reviewed in their recorded scopes. No migrations are added or changed. The declined Adminis carry extension is not part of delivery. Authenticated acceptance for the original notice UI remains pending and must not be inferred from builds or automated publication checks.
+The source implementations and subsequent [date-limit correction](2026-11-28-fundrock-nav-date-limit-fix.md) were independently reviewed in their recorded scopes. No migrations are added or changed. The declined Adminis carry extension is not part of delivery. Authenticated acceptance for the original notice UI subsequently passed in the scoped real-login checks below; this result is separate from builds and automated publication checks.
 
 ## Validation
 
@@ -47,4 +47,20 @@ The application commit uses `Refs #142`. Automatic publication verified API heal
 
 The restricted automatic CloudFormation role was restored, and the temporary independent operator permissions were removed and verified. Automatic push deployment remains enabled. Follow-up delivery-record updates are documentation only; their commit/run and expected deployment skip are attached to issue #142 before closure.
 
-Historical data repairs were not repeated as smoke tests. No new source repair, snapshot recomputation, global recovery request or operation on the thirteen excluded dates was performed. Authenticated five-viewport acceptance of the original notice UI remains pending; automatic publication checks do not establish it.
+Historical data repairs were not repeated as smoke tests. No new source repair, snapshot recomputation, global recovery request or operation on the thirteen excluded dates was performed.
+
+## Authenticated UI acceptance
+
+On November 28, 2026 (Pacific/Auckland), the user explicitly requested Chrome acceptance and confirmed successful real login and readiness on the deployed TEST dashboard. The original tab was owned by another browser task; a separate acceptance tab initially required login. The user completed that login and explicitly confirmed dashboard readiness before inspection. No authentication bypass, fabricated session, injected fixture or financial write was used.
+
+Scoped visual acceptance passed in the user's current dark theme at all five required viewports: `320x740`, `393x852`, `430x932`, `768x1024` and desktop `1440x1000`.
+
+- Dashboard: summary layout, expanded price/FX date help and mobile navigation remained readable. The mobile drawer opened and exposed its navigation without the desktop collapse control.
+- FundRock account detail: summary, actual latest price date, chart layout and return navigation remained usable. The return link measured 44px high and navigated to the account list.
+- Monthly review: June showed matching requested/actual boundaries and normal data status; November displayed its real boundary mismatch and withheld incomplete full-period metrics. Phone tables retained local horizontal scrolling, with readable help and data-quality sections.
+- Existing snapshot notices: June 1 displayed the actual May 29 NAV date; July 10 displayed July 9. The November 14/15 rows also retained November 13 provenance. These were read-only queries of existing snapshots, not recalculations. The notice used normal informational text rather than missing-data error styling.
+- The Chinese notice was visually checked across all five sizes. English at `393x852` displayed `NAV as of 09 Jul 2026`; switching language preserved the selected snapshot date and record. Source fund names remained unchanged. Chinese was restored afterward.
+
+Stable mobile document measurements showed `scrollWidth == clientWidth` at all four widths; wide tables scrolled inside their containers. No blocking clipping, overlap or page-level horizontal overflow was found in the checked scope. The viewport override was reset and the acceptance tab returned to the Chinese dashboard.
+
+Coverage limits: the account's current snapshot and the sampled monthly boundaries did not contain a new carried-NAV notice, so those specific conditional notice placements were not forced or certified with invented data. Their live layouts/date/status behavior was checked; the actual notice and bilingual date formatting were exercised through existing maintenance snapshot rows. This is scoped UI acceptance, not a new audit of historical valuation correctness, every application page/theme or future scheduled archive writes. No source backfill, history recomputation, note save, review-status change or operation on the thirteen excluded dates was performed.
