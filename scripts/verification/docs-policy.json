@@ -30,7 +30,12 @@
     "scripts/AGENTS.md",
     "supabase/AGENTS.md",
     "infra/aws/AGENTS.md",
-    "docs/specs/ui-internationalization.md"
+    "docs/specs/ui-internationalization.md",
+    "docs/operations/coding-environment.md",
+    ".agents/skills/ledger-workflow/SKILL.md",
+    ".opencode/commands/ledger-start.md",
+    ".opencode/commands/ledger-verify.md",
+    ".opencode/commands/ledger-handoff.md"
   ],
   "legacyPlans": [
     "docs/plans/2026-10-27-superpowers-adoption.md",

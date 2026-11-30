@@ -1,0 +1,42 @@
+# Model-Agnostic Coding Environment Design
+
+**Status:** Approved final delivery scope; Phases 1–3 implemented locally. Phase 4 remains user-postponed.
+**Created:** 2026-12-01 (Pacific/Auckland).
+**Governing contracts:** [Project rules](../../AGENTS.md), [Project Workflow](../project-workflow.md), [local testing](../local-testing.md), [coding environment operations](../operations/coding-environment.md), [Superpowers guidance](../operations/superpowers.md) and [documentation map](../README.md).
+**Implementation:** [Final plan and acceptance status](../plans/2026-12-01-model-agnostic-coding-environment.md) and [execution evidence](../releases/2026-12-01-coding-environment.md).
+
+## Intent and ownership
+
+Keep Family Ledger development knowledge, rules, verification, review evidence and task handoffs portable across agent clients and selected models. The repository is the shared project core; the local client owns personal connections and model choices.
+
+Repository content owns root/component instructions, maintained contracts, shared skill, reviewed verification commands, project permissions and task handoff semantics. User-level client settings own providers, subscriptions, credentials, endpoints, routing profiles, model catalogs, model/default selection, variants, reasoning/sampling settings, provider bridges and their executable dependencies. The repository neither supplies connection examples nor inspects those personal settings. Changing a model or its routing must not require project changes.
+
+Application services, financial calculations, ledger data/permissions, migrations, infrastructure, deployment and application runtime configuration retain their separate maintained contracts. This boundary concerns developer agent configuration only.
+
+## Shared project core
+
+Use root AGENTS.md and explicit root-to-target instructions plus behavior/dependency contracts. The single ledger-workflow skill routes to these owners and reviewed verification; it does not copy policies, select a model or expose client-specific tool APIs. Existing global loaders and the curated Codex workflow remain unchanged. Preserve all shared bootstrap invariants, authorization and completion categories.
+
+One OpenCode V2 project configuration provides schema metadata, instruction references, ordered permissions and the pinned shared workflow plugin. It contains no personal connection/model entries. Thin start/verify/handoff commands provide prompt entry points without shell interpolation or authorization. The workflow plugin pin and client version floor establish project-tool compatibility rather than a preferred model. Native loading/discovery is separate from file/subset checks and remains untested until authorized activation.
+
+Project permissions allow ordinary code work and retain explicit shell, external-directory, sensitive-file and policy-edit handling. Delivery/operator scope follows the existing workflow; permission patterns are not an OS sandbox. Validate native behavior later with harmless sentinels, never live ledger data or destructive denial probes.
+
+## Generic local diagnostics
+
+The coding:env doctor command selects codex or opencode and reports project prerequisites only. Codex checks shared guidance without requiring another client. OpenCode additionally checks the constrained project configuration and compatible native version through injected/local fixed-argument discovery. Provider options, connection environment/credential readers and provider-bridge version checks are absent. Invalid/unknown options fail visibly. Exit 0/2 means local prerequisites ready/blocked; native runtime and personal connections are not checked.
+
+Fixed --version subprocesses are bounded, hidden and shell-free, with a filtered environment and sanitized output. Windows shims are blocked rather than reinterpreted. CI uses synthetic dependencies, never invokes client runtimes and receives no provider or ledger credentials. Configuration checks cover actual repository structure as well as scratch mutations, including competing configs, duplicate skills, missing guidance and unsafe project model overrides.
+
+## Portable task handoff
+
+Retain the version-1 task start/save/inspect interface and ignored .local/coding-environment/tasks storage described in [operations](../operations/coding-environment.md#portable-handoff). Baselines remain immutable. Scope/contracts and root/component instructions are explicit. Identity includes HEAD/branch, separate index/worktree content, relevant untracked files, contracts/instructions and changed non-private sources outside ownership. Changed private paths conservatively require review without reading bodies.
+
+Checkpoint briefs contain curated decisions, existing-work ownership, next actions, unresolved questions, verification records/fingerprints, evidence references and original authorization source references. Runtime client/provider/model/variant strings describe observed execution only and remain unknown if unobserved; they never configure a connection or select a model. Inspection identifies changed paths, ownership, source kind, baseline/checkpoint drift and stale checks. Scope expansion uses a new task ID; notes cannot grant authority or replay operations.
+
+Brief/evidence paths stay inside the resolved task directory. Reject traversal, absolute/UNC escapes, symlinks/junctions, unknown schemas and secret-shaped content. Atomic checkpoints do not stage/restore/edit project files or change the index. Manual sanitization remains necessary for arbitrary prose. Preserve still-applicable explicit user authorization through source reconciliation.
+
+## Acceptance and non-goals
+
+Offline completion requires lint/typecheck/build, dedicated configuration/doctor/handoff fixtures, reviewed registry/effect coverage, tooling/docs checks, fixed core and scoped review including untracked content. Keep deterministic CI and existing deployment gates unchanged. Report implementation, deployment, native runtime acceptance and product visual acceptance separately.
+
+Phase 4 installation/activation, live client checks and calls remain user-postponed. Later native acceptance covers project discovery, instruction/permission behavior and cross-client continuation; personal provider/model setup is outside repository scope. No model gateway, provider adapter, automatic role/model routing, region failover, credential normalization, transcript synchronization, app backend or product feature is introduced.

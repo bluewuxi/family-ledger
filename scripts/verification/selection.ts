@@ -11,6 +11,11 @@ export function selectChecks(input:SelectionInput):VerificationPlan {
   for(const id of input.ids??[]) {const check=input.checks.find(c=>c.id===id);if(!check)throw new Error(`Unknown check: ${id}`);add(check,'Explicit selection');}
   for(const raw of input.paths??[]) {
     const path=raw.replaceAll('\\','/');
+    if(path.startsWith('.agents/skills/ledger-workflow/')||path.startsWith('.opencode/')||path.startsWith('scripts/coding-environment/')||path==='scripts/verify-coding-environment.ts'||path==='opencode.json'||path==='opencode.jsonc') {
+      for(const c of input.checks.filter(c=>c.id==='verify:coding-environment'||c.id==='verify:docs'))add(c,`Coding environment: ${path}`);
+      plan.baselineCommands=['corepack pnpm lint','corepack pnpm typecheck','corepack pnpm build'];
+      continue;
+    }
     if(/\.md$/.test(path)||path.startsWith('docs/')) {for(const c of input.checks.filter(c=>c.id==='verify:docs')) add(c,`Documentation: ${path}`);continue;}
     plan.baselineCommands=['corepack pnpm lint','corepack pnpm typecheck','corepack pnpm build'];
     let domains:string[]=[];

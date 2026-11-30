@@ -67,3 +67,7 @@ Verify helper scripts in disposable local scratch space without real credentials
 Preserve uncommitted work: a new worktree does not automatically include it. Update current activation statements only after installation and activation have actually been verified. These checks do not extend the desktop acceptance to CLI or optional features without the corresponding evidence above.
 
 Upstream references for version-specific comparison: [brainstorming](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md), [writing plans](https://github.com/obra/superpowers/blob/main/skills/writing-plans/SKILL.md), [execution and review](https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md), [worktrees](https://github.com/obra/superpowers/blob/main/skills/using-git-worktrees/SKILL.md), [TDD](https://github.com/obra/superpowers/blob/main/skills/test-driven-development/SKILL.md), and [finishing](https://github.com/obra/superpowers/blob/main/skills/finishing-a-development-branch/SKILL.md).
+
+## Shared client workflow
+
+The [shared bootstrap](../project-workflow.md#shared-task-bootstrap) applies across clients. [Coding environment operations](coding-environment.md) owns the separate proposed OpenCode integration, version provenance and pending acceptance. This does not change the desktop acceptance above or resolve the CLI discovery gap. The repository `ledger-workflow` skill and existing global `family-ledger-workflow` loader have distinct names; verify actual catalogs during later activation.

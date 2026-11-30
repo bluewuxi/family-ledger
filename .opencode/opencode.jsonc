@@ -1,0 +1,147 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "AGENTS.md",
+    "docs/project-workflow.md"
+  ],
+  "plugins": [
+    "superpowers@git+https://github.com/obra/superpowers.git#22f0b463e7a5e579904dd6211a520321035526f7"
+  ],
+  "permissions": [
+    {
+      "action": "read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "subagent",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": ".env*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": ".env*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "*/.env*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "*/.env*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": ".local/*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": ".local/*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "**/auth.json",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "**/auth.json",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "**/credentials*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "**/credentials*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "**/secrets/*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "**/secrets/*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "**/*.pem",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "**/*.pem",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "**/*.key",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "**/*.key",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "AGENTS.md",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "*/AGENTS.md",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": ".agents/*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": ".opencode/*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": ".codex/*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "docs/project-workflow.md",
+      "effect": "ask"
+    }
+  ]
+}

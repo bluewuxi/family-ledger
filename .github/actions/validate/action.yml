@@ -23,4 +23,5 @@ runs:
         pnpm verify:tooling
         pnpm verify:docs-tests
         pnpm verify:docs
+        pnpm verify:checks -- run --check verify:coding-environment
         pnpm verify:checks -- run --profile core

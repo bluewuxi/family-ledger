@@ -34,6 +34,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 | --- | --- |
 | Project entry point | [AGENTS.md](../AGENTS.md): product boundaries, code map, universal constraints, authorization, required checks, and mandatory task-reading routes |
 | Local operating guidance | [API](../apps/api/AGENTS.md), [web](../apps/web/AGENTS.md), [jobs](../apps/jobs/AGENTS.md), [shared](../packages/shared/AGENTS.md), [scripts](../scripts/AGENTS.md), [database](../supabase/AGENTS.md), and [AWS infrastructure](../infra/aws/AGENTS.md): directory actions and contract links supplement root rules; explicitly include applicable files in handoffs without assuming host auto-loading |
+| Coding clients and handoff | [Coding environment operations](operations/coding-environment.md): shared skill, project permissions, generic diagnostics/handoffs and separately pending native acceptance |
 | Execution | [Project workflow](project-workflow.md): implementation, validation, delivery scope, and completion reporting |
 | Architecture and identity | [Architecture](architecture.md), [auth](auth.md) |
 | Interface and persistence | [API](api.md): endpoint/DTO contracts; [data model](data-model.md): persistence semantics; versioned SQL in `supabase/migrations` defines schema changes |
@@ -49,6 +50,8 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 | Development skills | [Superpowers](operations/superpowers.md): installed version, desktop coverage, daily prompts, helper caveats, and recovery controls |
 
 ## Plans and decisions
+
+- [Model-agnostic coding environment design](specs/2026-12-01-model-agnostic-coding-environment-design.md) defines the current boundary: the repository owns shared workflow, generic verification, project permissions and handoffs; local agent clients own providers/models/connections. The [completed plan](plans/2026-12-01-model-agnostic-coding-environment.md) records final Phases 1–3 tasks and deferred native acceptance. See [execution evidence](releases/2026-12-01-coding-environment.md). Phase 4 remains user-postponed.
 
 - The [language-menu and bilingual UX refinement plan](plans/2026-11-27-language-menu-and-bilingual-ux.md) records the approved lightweight global menu direction, removal of duplicate ordinary-overlay controls, actionable workflow errors, count grammar and forced-password titles. Local implementation, checks and scoped authenticated/isolated acceptance are recorded in [execution evidence](releases/2026-11-27-language-menu-and-bilingual-ux.md); authorized automatic TEST delivery is tracked in [issue #141](https://github.com/bluewuxi/family-ledger/issues/141).
 

@@ -54,6 +54,8 @@
     "apps/web/verify-i18n-phase3-accounts.ts",
     "apps/web/verify-i18n-phase3.ts",
     "apps/web/verify-i18n-phase3-client.ts",
-    "apps/web/verify-i18n-phase3-state.ts"
+    "apps/web/verify-i18n-phase3-state.ts",
+    "scripts/coding-environment/**/*.ts",
+    "scripts/verify-coding-environment.ts"
   ]
 }
