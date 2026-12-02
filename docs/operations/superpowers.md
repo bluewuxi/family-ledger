@@ -70,4 +70,4 @@ Upstream references for version-specific comparison: [brainstorming](https://git
 
 ## Shared client workflow
 
-The [shared bootstrap](../project-workflow.md#shared-task-bootstrap) applies across clients. [Coding environment operations](coding-environment.md) owns the separate proposed OpenCode integration, version provenance and pending acceptance. This does not change the desktop acceptance above or resolve the CLI discovery gap. The repository `ledger-workflow` skill and existing global `family-ledger-workflow` loader have distinct names; verify actual catalogs during later activation.
+The [shared bootstrap](../project-workflow.md#shared-task-bootstrap) applies across clients. [Coding environment operations](coding-environment.md) owns the separate OpenCode integration, version provenance and bounded native acceptance completed on 2026-12-02. This does not change the desktop acceptance above or resolve the Codex CLI discovery gap. The repository `ledger-workflow` skill and existing global `family-ledger-workflow` loader have distinct names; discovery evidence applies only to the recorded client/runtime.

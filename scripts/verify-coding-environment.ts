@@ -56,6 +56,8 @@ async function main() { try {
   for (const args of [['doctor', '--client', 'opencode', '--provider', 'personal-provider'], ['doctor', '--client', 'codex', '--exec', 'bad'], ['doctor', '--client', 'codex', '--client', 'opencode'], ['task', 'save', '--id', 'x'], ['doctor', '--client'], ['task', 'start', '--id', 'x', '--path', '--json']]) assert.throws(() => parseArguments(args));
   assert.deepEqual(parseArguments(['task', 'start', '--id', 'x', '--path', 'path with spaces', '--path', 'scripts', '--contract', 'docs/spec.md']).options.path, ['path with spaces', 'scripts']);
   assert.deepEqual(await probeVersion('C:/fixture path/opencode.exe', async (file, args) => { assert.equal(file, 'C:/fixture path/opencode.exe'); assert.deepEqual(args, ['--version']); return 'opencode 2.2.3\n'; }), { found: true, version: '2.2.3' });
+  assert.deepEqual(await probeVersion('native-opencode', async () => 'opencode v2.4.3\r\n'), { found: true, version: '2.4.3' }, 'Accept the native OpenCode V2 version prefix');
+  for (const output of ['opencode v2.4.3 extra', 'opencode v2.4.3\nPRIVATE_SENTINEL', 'opencode v2.4.3-beta']) assert.deepEqual(await probeVersion('invalid-version', async () => output), { found: false });
   assert.deepEqual(await probeVersion('missing', async () => { throw new Error('PRIVATE_SENTINEL'); }), { found: false });
   assert.deepEqual(await probeVersion('unexpected', async () => 'secret output 2.2.3 PRIVATE_SENTINEL'), { found: false });
   put('opencode.cmd', 'PRIVATE_SENTINEL');

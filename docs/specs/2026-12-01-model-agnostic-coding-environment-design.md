@@ -1,6 +1,6 @@
 # Model-Agnostic Coding Environment Design
 
-**Status:** Approved final delivery scope; Phases 1–3 implemented locally. Phase 4 remains user-postponed.
+**Status:** Approved final delivery scope; Phases 1–3 delivered. Phase 4 passed bounded Codex desktop/OpenCode native API/model acceptance on 2026-12-02; see the evidence record for limits.
 **Created:** 2026-12-01 (Pacific/Auckland).
 **Governing contracts:** [Project rules](../../AGENTS.md), [Project Workflow](../project-workflow.md), [local testing](../local-testing.md), [coding environment operations](../operations/coding-environment.md), [Superpowers guidance](../operations/superpowers.md) and [documentation map](../README.md).
 **Implementation:** [Final plan and acceptance status](../plans/2026-12-01-model-agnostic-coding-environment.md) and [execution evidence](../releases/2026-12-01-coding-environment.md).
@@ -39,4 +39,4 @@ Brief/evidence paths stay inside the resolved task directory. Reject traversal, 
 
 Offline completion requires lint/typecheck/build, dedicated configuration/doctor/handoff fixtures, reviewed registry/effect coverage, tooling/docs checks, fixed core and scoped review including untracked content. Keep deterministic CI and existing deployment gates unchanged. Report implementation, deployment, native runtime acceptance and product visual acceptance separately.
 
-Phase 4 installation/activation, live client checks and calls remain user-postponed. Later native acceptance covers project discovery, instruction/permission behavior and cross-client continuation; personal provider/model setup is outside repository scope. No model gateway, provider adapter, automatic role/model routing, region failover, credential normalization, transcript synchronization, app backend or product feature is introduced.
+Phase 4 installation, native catalogs, model-backed instruction/permission behavior, Codex desktop/OpenCode handoffs and manual-compaction continuation passed under explicit authorization on 2026-12-02; see [acceptance evidence and coverage limits](../releases/2026-12-02-opencode-native-acceptance.md). Personal provider/model setup remains outside repository scope. No model gateway, provider adapter, automatic role/model routing, region failover, credential normalization, transcript synchronization, app backend or product feature is introduced.

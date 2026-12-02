@@ -15,14 +15,14 @@ Keep provider/model configuration in client-managed user settings and native cre
 
 ## Status and provenance
 
-Phase 4 installation, activation, login, live requests and native catalog acceptance remain user-postponed. No client runtime was installed, activated or called for this cleanup. Do not launch OpenCode merely to validate configuration: loading the project plugin declaration can install/activate it. Offline subset checks do not prove native loading or actual instruction discovery.
+Phase 4 passed its bounded Codex desktop/OpenCode native API acceptance on 2026-12-02: installation, configuration/catalog discovery, model-backed instruction/tool use, permission replies, bidirectional handoffs and manual-compaction continuation. See [native acceptance evidence and limits](../releases/2026-12-02-opencode-native-acceptance.md). Terminal UI prompts, OpenAI-specific requests and the existing Codex CLI discovery gap remain outside this acceptance. Loading the project plugin declaration can install/activate it; offline subset checks alone do not prove native loading or discovery.
 
 | Project integration | Reference | Acceptance |
 | --- | --- | --- |
 | Codex desktop workflow | Existing curated Superpowers 7.0.1 | Preserve [dated desktop evidence](superpowers.md); no new runtime acceptance |
 | Codex CLI | Existing installation | CLI discovery gap in Superpowers guidance remains open |
-| OpenCode project configuration | V2, floor 2.2.3 | Exact runtime selection/native loading pending |
-| OpenCode Superpowers workflow | Upstream 7.0.2 commit 22f0b463e7a5e579904dd6211a520321035526f7 | Source reviewed; not installed/activated |
+| OpenCode project configuration | V2, floor 2.2.3; installed CLI 2.4.3 | Native configuration, shared skill and three commands discovered on Windows |
+| OpenCode Superpowers workflow | Upstream 7.0.2 commit 22f0b463e7a5e579904dd6211a520321035526f7 | Active; 15 skills discovered; model loaded verification-before-completion and continued after native manual compaction |
 
 Read-only source inspection on 2026-12-01 used the [OpenCode V2 schema](https://opencode.ai/config.json), SHA-256 8540a0c96d5f345bb1a067b700e3733809eee74e4c45deee36c547546de5a61a, and pinned [workflow plugin instructions](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/.opencode/INSTALL.md), package metadata and entry/plugin source. The snapshot is not an installed runtime version. The retained subset is instructions, ordered permissions and the immutable workflow plugin entry. Runtime compatibility must be checked separately before activation; CI does not fetch schemas/packages. The plugin pin enables a shared workflow and does not choose a model or provider. Existing global client configuration and plugins remain untouched.
 
@@ -68,6 +68,6 @@ Workspace identity includes HEAD/branch, separate index/worktree hashes, untrack
 
 ## Later acceptance and recovery
 
-Phase 4 remains postponed. Later repository acceptance covers native project loading, shared skill/root-to-target instruction discovery, permissions and both-direction handoffs using harmless local fixtures. Local connection setup and model selection belong to the user's client settings, under their own authorization; they are not repository deliverables or CI prerequisites. Handoff runtime client/provider/model/variant values are optional observations recorded as unknown until observed, not executable choices or permission grants.
+Phase 4 is accepted only within the native API/model scope recorded above. Native CLI noninteractive run automatically rejects ask permissions; use an interactive client for ordinary work or a bounded native API controller for scripted acceptance, without global auto-approval. Wait for asynchronous plugin/configuration discovery before evaluating catalogs or rules. Local connection setup and model selection belong to the user's client settings, under their own authorization; they are not repository deliverables or CI prerequisites. Handoff runtime client/provider/model/variant values are optional observations recorded as unknown until observed, not executable choices or permission grants.
 
 If a future client integration must be disabled, stop that session and remove only the task-added local integration settings using the private backup. Preserve user work, Codex, subscriptions and unrelated plugins; do not apply an upstream cleanup recipe to user configuration blindly. A repository rollback preserves unrelated edits and requires no application/database rollback. Tooling changes still follow normal CI/automatic TEST classification for a later authorized push; product visual acceptance is not applicable while UI behavior is unchanged.

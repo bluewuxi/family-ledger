@@ -1,6 +1,6 @@
 # Model-Agnostic Coding Environment Implementation Plan
 
-**Status:** Implemented and reviewed locally for Phases 1–3; Phase 4 user-postponed. Delivery authorized under issue #143; see the execution record.
+**Status:** Implemented for Phases 1–3 and delivered under issue #143; Phase 4 completed on 2026-12-02 within the documented Codex desktop/OpenCode native API/model scope. Hotfix and acceptance delivery authorized under issue #144.
 **Created:** 2026-12-01 (Pacific/Auckland).
 **Goal:** Preserve project knowledge, workflow, verification and task continuity across Codex and OpenCode without placing personal provider/model configuration in the repository.
 **Design:** [Final design](../specs/2026-12-01-model-agnostic-coding-environment-design.md).
@@ -62,15 +62,15 @@ Exit gate: project prerequisites are checked locally without requiring a provide
 
 Exit gate: the final repository implementation is validated and reviewed offline. A stable HEAD alone cannot establish fresh verification. Task notes and runtime identity never grant permissions or control model selection.
 
-## Phase 4: Native project acceptance — user-postponed
+## Phase 4: Native project acceptance — complete within recorded scope
 
-The following are later acceptance criteria, not authorization to start them:
+The user authorized resuming Phase 4, including installation if absent, on 2026-12-02. [Native acceptance evidence](../releases/2026-12-02-opencode-native-acceptance.md) records the completed subset and hotfix. Personal connection/model setup and model requests retain their separate boundaries.
 
-- [ ] Record exact selected client/workflow versions and separately authorize any installation or activation.
-- [ ] Check project configuration loading, shared-skill discovery and explicit root-to-target instruction behavior in fresh client sessions.
-- [ ] Exercise project allow/ask/deny controls with harmless scratch sentinels and confirm the maintained authorization rules.
-- [ ] Verify cross-client handoff in both directions and continuation after compaction using a disposable repository without ledger data or application credentials.
-- [ ] Record observed native outcomes and limitations separately from offline readiness.
+- [x] Record exact selected client/workflow versions and separately authorize any installation or activation.
+- [x] Check project configuration loading, shared-skill discovery and explicit root-to-target instruction behavior in fresh client sessions.
+- [x] Exercise project allow/ask/deny controls with harmless scratch sentinels and confirm the maintained authorization rules through actual model tools and native API replies.
+- [x] Verify Codex desktop/OpenCode handoff in both directions and continuation after native manual compaction using a disposable repository without ledger data or application credentials.
+- [x] Record observed native outcomes and limitations separately from offline readiness, including untested terminal UI prompts, OpenAI-specific requests and unchanged Codex CLI discovery coverage.
 
 Personal provider/model setup remains outside the repository deliverable and is not a CI prerequisite. Do not modify global settings or make model requests without their own explicit authorization. A provider change requires no repository edit.
 
@@ -80,5 +80,5 @@ Implementation validation uses lint/typecheck/build, the reviewed coding-environ
 
 [Execution evidence](../releases/2026-12-01-coding-environment.md#verification-and-review) records the completed code checks and independent review. This final documentation consolidation changes prose and links only; it uses documentation/semantic/diff checks without rerunning the code suite. No changed skill or executable/build input is part of the consolidation.
 
-Implementation is complete locally; native acceptance is user-postponed and product visual acceptance is not applicable. The user subsequently authorized full commit/push and automatic TEST deployment under issue #143; delivery evidence is tracked in the execution record and issue.
+Phases 1–3 were delivered through CI/TEST under issue #143. Phase 4 passed within the evidence record's bounded native API/model scope. Product visual acceptance is not applicable. The user subsequently authorized committing/pushing the hotfix and acceptance records, with CI/automatic TEST monitoring, under issue #144; final delivery evidence belongs to that issue.
 

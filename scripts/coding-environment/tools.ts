@@ -11,7 +11,7 @@ const runVersion = (file: string, args: string[]): Promise<string> => new Promis
 export async function probeVersion(file: string, run = runVersion): Promise<{ found: boolean; version?: string }> {
   try {
     const output = (await run(file, ['--version'])).trim();
-    const match = output.match(/^(?:(?:opencode|codex)\s+)?(\d+\.\d+\.\d+)$/i);
+    const match = output.match(/^(?:(?:opencode|codex)\s+)?v?(\d+\.\d+\.\d+)$/i);
     return match ? { found: true, version: match[1] } : { found: false };
   } catch { return { found: false }; }
 }
