@@ -1,10 +1,25 @@
 :root {
-  --distribution-1: #745343;
-  --distribution-2: #bd923e;
-  --distribution-3: #8a9574;
-  --distribution-4: #aa7160;
-  --distribution-5: #6d8f96;
-  --distribution-6: #8c7d9a;
+  --distribution-1: #386cb0;
+  --distribution-2: #247969;
+  --distribution-3: #a26916;
+  --distribution-4: #8256a4;
+  --distribution-5: #b54f72;
+  --distribution-6: #76563c;
+  --distribution-7: #426a85;
+  --distribution-8: #657529;
+  --distribution-9: #a74736;
+  --distribution-10: #42623c;
+  --distribution-11: #6263a6;
+  --distribution-12: #8b5a77;
+  --distribution-cash: #717268;
+  --distribution-saturation: 58%;
+  --distribution-lightness: 38%;
+  --color-chart-principal: #8a5a24;
+  --color-chart-income: #357e70;
+  --color-chart-spending: #99682f;
+  --color-chart-refund: #617b9b;
+  --color-chart-tag-fill: #357e70;
+  --color-chart-tag-track: #f4f2ec;
   --sidebar-width: 248px;
   --sidebar-collapsed-width: 84px;
   --color-brand-brown: #5a321c;
@@ -50,12 +65,27 @@
 }
 
 :root[data-theme="dark"] {
-  --distribution-1: #c3a48f;
-  --distribution-2: #d5b269;
-  --distribution-3: #a8b18e;
-  --distribution-4: #cd9784;
-  --distribution-5: #91b2b9;
-  --distribution-6: #afa0be;
+  --distribution-1: #7fa9e3;
+  --distribution-2: #64bda9;
+  --distribution-3: #d5ab5e;
+  --distribution-4: #b89cde;
+  --distribution-5: #e091b0;
+  --distribution-6: #c6a186;
+  --distribution-7: #83b2ca;
+  --distribution-8: #b1bd71;
+  --distribution-9: #e1957f;
+  --distribution-10: #8fba86;
+  --distribution-11: #a4a6e2;
+  --distribution-12: #cba3bd;
+  --distribution-cash: #aaa99e;
+  --distribution-saturation: 52%;
+  --distribution-lightness: 70%;
+  --color-chart-principal: #d6a24a;
+  --color-chart-income: #6fbaa9;
+  --color-chart-spending: #d7ab73;
+  --color-chart-refund: #9eb6d5;
+  --color-chart-tag-fill: #6fbaa9;
+  --color-chart-tag-track: #30312c;
   --color-brand-brown: #d8b47b;
   --color-brand-walnut: #eee8dc;
   --color-brand-gold: #f5b52e;
@@ -1894,8 +1924,8 @@ textarea {
   background: linear-gradient(90deg, var(--color-chart-negative), var(--color-chart-positive));
 }
 
-.trend-legend-principal {
-  border-color: #8a5a24;
+.trend-legend i.trend-legend-principal {
+  border-color: var(--color-chart-principal);
   border-top-style: dashed !important;
 }
 
@@ -4711,11 +4741,11 @@ tr.editing-row td {
 
 /* Imported household transactions: stack controls, keep data tables scrollable. */
 .spending-chart-stack { display: grid; gap: 24px; margin-block: 24px; }
-.spending-chart-section { min-width: 0; border-top: 1px solid var(--border-color, #d9dfdb); padding-top: 16px; }
+.spending-chart-section { min-width: 0; border-top: 1px solid var(--color-border); padding-top: 16px; }
 .spending-chart { min-width: 0; width: 100%; }
 .spending-tag-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 12px 0; min-height: 44px; background: transparent; color: inherit; border: 0; cursor: pointer; }
-.spending-tag-track { display: block; width: 100%; height: 8px; background: #87978b22; border-radius: 4px; overflow: hidden; }
-.spending-tag-track > span { display: block; height: 100%; background: #357e70; border-radius: inherit; }
+.spending-tag-track { display: block; width: 100%; height: 8px; background: var(--color-chart-tag-track); border-radius: 4px; overflow: hidden; }
+.spending-tag-track > span { display: block; height: 100%; background: var(--color-chart-tag-fill); border-radius: inherit; }
 .spending-source-details { overflow-wrap: anywhere; }
 .spending-source-details dd { margin: 4px 0 14px; }
 .spending-bulk { border: 0; padding: 12px 0; }
@@ -5062,7 +5092,8 @@ body:has(.app-shell) #root::before, body:has(.app-shell) #root::after { content:
 .investment-distribution-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 16px; }
 .investment-distribution-footer p { margin: 0; color: var(--color-text-muted); overflow-wrap: anywhere; font-size: .85rem; }
 .investment-distribution-footer a { min-height: 44px; white-space: nowrap; display: inline-flex; align-items: center; }
-.allocation-members { display: block; font-size: .75rem; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.allocation-members { display: block; font-size: .75rem; color: var(--color-muted); overflow-wrap: anywhere; }
+.allocation-row .allocation-label { display: block; min-width: 0; }
 .allocation-row > span { min-width: 0; overflow-wrap: anywhere; }
 
 
@@ -5142,3 +5173,13 @@ html[lang="en"] .brand-name > span { max-width: 100%; }
   .dashboard-chart-flow .activity-trade-instrument { grid-column: 1 / -1; }
   .dashboard-chart-flow .activity-quantity-currency { grid-column: 1 / -1; }
 }
+
+/* Chart identification keeps monetary text at full contrast. */
+.allocation-row { width: 100%; min-height: 44px; padding: 6px 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; font-family: inherit; text-align: left; }
+button.allocation-row { cursor: pointer; }
+.allocation-row-active { background: var(--color-hover); border-color: var(--color-text); }
+button.allocation-row:focus-visible, .spending-tag-bar:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.allocation-help { color: var(--color-muted); font-size: 12px; line-height: 1.5; margin: 4px 0 10px; }
+.allocation-clear { margin-top: 10px; min-height: 44px; }
+.spending-tag-bar:hover { background: var(--color-hover); }
+.spending-tag-bar > span { overflow-wrap: anywhere; min-width: 0; }

@@ -75,6 +75,29 @@ async function start() {
   const dashboardPollAt = parameters.get("poll") === "due" ? Date.now() + 15_000 : null;
   // Optional fixed presentation samples retain all valuation numbers and transports.
   const presentationCount = parameters.get("counts") === "1" ? 1 : parameters.get("counts") === "2" ? 2 : 0;
+  let distributionReads = 0;
+  function chartDashboard(currency: SnapshotDisplayCurrency): InvestmentDashboardSummary {
+    const result = dashboard(currency);
+    const scenario = parameters.get("distributionScenario");
+    if (!scenario) return result;
+    const revision = distributionReads++;
+    const count = scenario === "empty" ? 0 : scenario === "single" ? 1 : scenario === "dense" ? 24 : scenario === "collisions" ? 2 : 12;
+    const rows = Array.from({ length: count }, (_, index) => ({
+      id: scenario === "collisions" ? ["a", "g"][index]! : `synthetic-${index}`,
+      name: `Synthetic security ${index + 1} · 很长的原始证券名称`,
+      marketValue: scenario === "invalid" && index === 0 ? null : scenario === "negative" && index === 0 ? "-1" : index === count - 1 ? "0.0001" : scenario === "zero" && index === 1 ? "0" : String((revision % 2 ? count - index : index + 1) * 10),
+      allocationType: "instrument" as const, assetType: "etf" as const,
+    })).filter(row => scenario !== "remove" || revision === 0 || row.id !== "synthetic-0");
+    const cashRow = { id: "cash", name: "Cash", marketValue: "10", allocationType: "cash" as const, assetType: "cash" as const };
+    const distribution = scenario === "empty" ? [] : scenario === "single" ? rows : [...rows, cashRow];
+    const total = distribution.reduce((sum, row) => sum + Number(row.marketValue), 0);
+    result.totalAssets = scenario === "invalid" ? null : String(total);
+    result.holdingAllocations = (revision % 2 ? [...distribution].reverse() : distribution).map(row => ({ ...row, percentageOfTotal: total > 0 && row.marketValue !== null ? String(Number(row.marketValue) / total * 100) : null }));
+    result.allocations = result.holdingAllocations.map(row => ({ ...row, allocationType: row.id === "cash" ? "cash" : "account" }));
+    result.groupDistribution = { status: "ready", revision: "4", canShowPercentages: !["invalid", "negative", "suppressed", "empty"].includes(scenario), reason: scenario === "suppressed" || scenario === "negative" ? "negative_value" : null,
+      rows: result.holdingAllocations.map(row => ({ ...row, allocationType: row.id === "cash" ? "cash" : "group", groupId: row.id === "cash" ? null : row.id, instrumentId: null, percentageOfTotal: total > 0 ? String(Number(row.marketValue) / total * 100) : null, members: [] })) };
+    return result;
+  }
   function dashboard(currency: SnapshotDisplayCurrency): InvestmentDashboardSummary {
     return { reportingCurrency: currency, totalAssets: "1000", todayChange: "-12.5", todayChangePct: "-1.25", unrealizedGain: "200", dailyTradeCount: 1, accountCount: 1, accounts: [{ accountId: accounts[0].id, accountName: accounts[0].name, marketValue: "1000" }], allocations: [{ id: accounts[0].id, name: accounts[0].name, marketValue: "600", allocationType: "account" }, { id: "cash", name: "现金", marketValue: "400", allocationType: "cash" }], holdingAllocations: [{ id: instrument.id, name: instrument.shortName, assetType: "etf", marketValue: "600", percentageOfTotal: "60", allocationType: "instrument" }, { id: "cash", name: "现金", assetType: "cash", marketValue: "400", percentageOfTotal: "40", allocationType: "cash" }], quoteFetchedAt: now, quoteDate: date, warnings: Array.from({ length: presentationCount }, () => ({ code: "MISSING_PREVIOUS_PRICE" as const, instrumentId: instrument.id, instrumentName: instrument.name, instrumentShortName: instrument.shortName, currency: instrument.currency })), valuationMetadata: metadata, investmentPerformance: performance, groupDistribution: { status: "ready", revision: "4", canShowPercentages: true, reason: null, rows: [{ id: id(8), allocationType: "group", groupId: id(8), instrumentId: null, name: "未分组", marketValue: "600", percentageOfTotal: "60", members: [{ instrumentId: instrument.id, shortName: instrument.shortName }, ...(presentationCount === 2 ? [{ instrumentId: instruments[2]!.id, shortName: instruments[2]!.shortName }] : [])] }, { id: "cash", allocationType: "cash", groupId: null, instrumentId: null, name: "现金", marketValue: "400", percentageOfTotal: "40", members: [] }] } };
   }
@@ -119,7 +142,7 @@ async function start() {
     if (path === "/auth/login" && method === "POST") return success({ token: "phase3-document-only-token", expiresAt, mustChangePassword: false });
     if (path === "/auth/session" && method === "GET") return success({ user, expiresAt, mustChangePassword: false });
     if (path === "/auth/logout" && method === "POST") return success({});
-    if (path === "/settings/preferences" && method === "GET") return success({ user, preferences: { preferredCurrency: "USD", gainColorScheme: "red_positive", uiTheme: theme } });
+    if (path === "/settings/preferences" && method === "GET") return success({ user, preferences: { preferredCurrency: "USD", gainColorScheme: parameters.get("gain") === "green_positive" ? "green_positive" : "red_positive", uiTheme: theme } });
     if (method === "GET" && mode === "readFailure") return fail(503);
     if (mode === "delay") await new Promise(resolve => setTimeout(resolve, 2000));
     if (method !== "GET" && role === "viewer" && !path.endsWith("/trading-password/reveal")) return fail(403);
@@ -143,7 +166,7 @@ async function start() {
       if (path === "/holdings/detail") return success({ holdingDetail: holdingDetail(currency) });
       if (/^\/accounts\/[^/]+\/detail$/.test(path)) return success({ accountDetail: accountDetail(currency) });
       if (path === "/dashboard") {
-        const result = dashboard(currency);
+        const result = chartDashboard(currency);
         if (dashboardPollAt !== null && url.searchParams.get("quoteMode") === "cached") {
           result.valuationMetadata = { ...metadata, nextRefreshAt: new Date(dashboardPollAt).toISOString() };
         }
@@ -205,6 +228,7 @@ async function start() {
     useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => version);
     return <aside className="phase3-fixture-controls" aria-label="Isolated fixture controls">
       <strong>Isolated Phase 3 fixture — synthetic data only</strong><LanguageMenu />
+      <label>Distribution scenario<select defaultValue={parameters.get("distributionScenario") ?? ""} onChange={event => { const next = new URL(location.href); next.searchParams.set("distributionScenario", event.target.value); location.assign(next); }}>{["", "collisions", "primary", "dense", "single", "empty", "zero", "invalid", "negative", "suppressed", "remove"].map(value => <option key={value} value={value}>{value || "Baseline"}</option>)}</select></label>
       <label>Response mode<select value={mode} onChange={event => { mode = event.target.value; publish(); }}>{["success", "delay", "pending", "lost", "readFailure", "400", "403", "409", "503", "gateMissing", "gateRejected", "openingFailure", "malformedBalances"].map(value => <option key={value}>{value}</option>)}</select></label>
       <button type="button" onClick={() => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; }}>Toggle local theme</button>
       <button type="button" disabled={!pending.length} onClick={() => { finishPending("success"); }}>Complete pending</button>

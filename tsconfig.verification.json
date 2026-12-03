@@ -58,6 +58,8 @@
     "scripts/coding-environment/**/*.ts",
     "scripts/verify-coding-environment.ts",
     "scripts/verify-ci-policy.ts",
-    "scripts/verify-input-evidence.ts"
+    "scripts/verify-input-evidence.ts",
+    "apps/web/verify-distribution-client.ts",
+    "apps/web/verify-chart-presentation.ts"
   ]
 }

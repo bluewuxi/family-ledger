@@ -1,4 +1,6 @@
 export default {
+  "distributionInteraction": "悬停或聚焦条目可高亮对应扇区。再次选择可取消固定；按 Esc 清除高亮。",
+  "clearDistributionSelection": "清除选择",
   "rangeMonth": "近1月",
   "rangeQuarter": "近3月",
   "rangeYear": "近1年",

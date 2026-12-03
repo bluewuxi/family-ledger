@@ -475,7 +475,7 @@ async function loadActivity(options: { showLoading?: boolean } = {}) {
           <Link className="activity-more-link" to="/transactions">{copy("more", language)}</Link>
         </article>
         <InvestmentDistributionPanel dashboard={dashboard} loading={allocationLoading} isAdmin={session?.user.role === "admin"} onRetry={() => observeAsync(reloadDashboard())} />
-        <DistributionPanel title={copy("accountDistribution", language)} description={copy("accountDistributionHelp", language)} rows={dashboard?.allocations ?? []} total={dashboard?.totalAssets} loading={allocationLoading} />
+        <DistributionPanel colorScope="accounts" title={copy("accountDistribution", language)} description={copy("accountDistributionHelp", language)} rows={dashboard?.allocations ?? []} total={dashboard?.totalAssets} loading={allocationLoading} />
 
 
       </section>

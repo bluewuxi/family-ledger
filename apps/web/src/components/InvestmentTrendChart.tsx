@@ -7,10 +7,13 @@ import { Area, AreaChart, CartesianGrid, Line, ReferenceLine, ResponsiveContaine
 import type { GainColorScheme } from "@family-ledger/shared";
 import { buildProfitChartData, isSyntheticTrendDate, type TrendChartPoint, type ProfitChartPoint } from "../lib/trendChartData";
 import { buildColorSplitProfitChartData, buildColorSplitTrendChartData } from "../lib/trendChartSeries";
-const trendPrincipalColor = "#8A5A24";
+const trendPrincipalColor = "var(--color-chart-principal)";
 const chartPositiveColor = "var(--color-chart-positive)";
 const chartNegativeColor = "var(--color-chart-negative)";
 const chartTooltipContentStyle = {
+  maxWidth: "min(280px, calc(100vw - 160px))",
+  overflowWrap: "anywhere" as const,
+  whiteSpace: "normal" as const,
   border: "1px solid var(--color-border)",
   background: "var(--color-surface)",
   color: "var(--color-text)",
@@ -21,7 +24,7 @@ const chartTooltipLabelStyle = {
   fontWeight: 600
 };
 const chartTooltipItemStyle = {
-  color: "var(--color-brand-gold)",
+  color: "var(--color-text)",
   fontWeight: 600
 };
 

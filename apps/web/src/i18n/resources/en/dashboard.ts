@@ -1,4 +1,6 @@
 export default {
+  "distributionInteraction": "Hover or focus a row to highlight it. Select again to unpin; press Escape to clear.",
+  "clearDistributionSelection": "Clear selection",
   "rangeMonth": "1 month",
   "rangeQuarter": "3 months",
   "rangeYear": "1 year",

@@ -78,10 +78,14 @@ export function SpendingCharts({
                   data={data}
                   margin={{ left: 0, right: 12, top: 12, bottom: 8 }}
                 >
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                  <XAxis dataKey="month" tick={{ fontSize: 12 }} tickFormatter={displayMonth} />
-                  <YAxis width={64} tick={{ fontSize: 12 }} />
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--color-chart-grid)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "var(--color-muted)" }} stroke="var(--color-border-strong)" tickFormatter={displayMonth} />
+                  <YAxis width={64} tick={{ fontSize: 12, fill: "var(--color-muted)" }} stroke="var(--color-border-strong)" />
                   <Tooltip
+                    contentStyle={{ background: "var(--color-surface)", borderColor: "var(--color-border)", color: "var(--color-text)", maxWidth: "min(280px, calc(100vw - 160px))", overflowWrap: "anywhere", whiteSpace: "normal" }}
+                    labelStyle={{ color: "var(--color-text)" }}
+                    itemStyle={{ color: "var(--color-text)" }}
+                    cursor={{ fill: "var(--color-hover)" }}
                     labelFormatter={label => typeof label === "string" ? displayMonth(label) : label}
                     formatter={(_value, name, item) => {
                       const row = (item.payload as (typeof data)[number] | undefined)?.exact;
@@ -91,25 +95,25 @@ export function SpendingCharts({
                       return [key ? money(row?.[key]) : "—", name];
                     }}
                   />
-                  <Legend />
+                  <Legend formatter={name => <span style={{ color: "var(--color-text)" }}>{name}</span>} />
                   <Bar
                     name={translate("income")}
                     dataKey="income"
-                    fill="#357e70"
+                    fill="var(--color-chart-income)"
                     cursor="pointer"
                     onClick={(entry) => drillDown(entry, "income")}
                   />
                   <Bar
                     name={translate("grossSpending")}
                     dataKey="spending"
-                    fill="#b78345"
+                    fill="var(--color-chart-spending)"
                     cursor="pointer"
                     onClick={(entry) => drillDown(entry, "spending")}
                   />
                   <Bar
                     name={translate("refunds")}
                     dataKey="refunds"
-                    fill="#728aa8"
+                    fill="var(--color-chart-refund)"
                     cursor="pointer"
                     onClick={(entry) => drillDown(entry, "refund")}
                   />

@@ -127,7 +127,9 @@
     "coding:env": "tsx scripts/coding-environment/cli.ts",
     "verify:ci-policy": "tsx scripts/verify-ci-policy.ts",
     "verify:tooling-fixtures": "tsx scripts/verify-verification-tooling.ts",
-    "verify:input-evidence": "tsx scripts/verify-input-evidence.ts"
+    "verify:input-evidence": "tsx scripts/verify-input-evidence.ts",
+    "verify:distribution-client": "tsx apps/web/verify-distribution-client.ts",
+    "verify:chart-presentation": "tsx apps/web/verify-chart-presentation.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-ssm": "^3.1052.0",

@@ -97,6 +97,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 - [Agent instruction organization plan](plans/2026-10-30-agent-instruction-organization.md) tracks the authorized documentation reorganization and rule-coverage checks; consult its status for implementation progress.
 - [Spending import plan](plans/spending-import-plan.md) and [education reserve plan](plans/education-reserve-unification-plan.md) preserve completed implementation history. Their original empty-data assumptions, backup versions, and release permissions are historical.
 - [Adopted cleanup decisions](decisions/rules-cleanup-decisions.md) record policy rationale; active procedures are maintained in AGENTS.md and the project workflow.
+- [Chart colors, contrast, and highlighting plan](plans/2026-12-03-distribution-colors-and-highlighting.md) records the implemented chart palette, linked selection, theme contrast and responsive tooltip changes, validation and read-only acceptance limits.
 - Formal plans belong in version control and reach GitHub through authorized commit/push work. Temporary drafts, private mappings, backups, and diagnostic output remain in ignored local locations.
 - Plan status should be explicit: Draft, Approved, Implemented, or Superseded. Link the maintained specification and, when available, delivery evidence. Design approval does not imply implementation or delivery authorization.
 

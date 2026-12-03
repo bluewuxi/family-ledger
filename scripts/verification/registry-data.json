@@ -3014,6 +3014,72 @@
       "requirements": [],
       "timeoutMs": 60000,
       "profiles": []
+    },
+    {
+      "id": "verify:distribution-client",
+      "packageScript": "verify:distribution-client",
+      "command": "tsx apps/web/verify-distribution-client.ts",
+      "entryPoints": [
+        "apps/web/verify-distribution-client.ts"
+      ],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "apps/web/verify-distribution-client.ts"
+          ]
+        }
+      ],
+      "domains": [
+        "investment",
+        "web"
+      ],
+      "contracts": [
+        "docs/specs/investment-overview.md",
+        "docs/local-testing.md"
+      ],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "apps/web/verify-distribution-client.ts",
+        "apps/web/src/lib/distributionColors.ts"
+      ],
+      "requirements": [],
+      "timeoutMs": 180000,
+      "profiles": []
+    },
+    {
+      "id": "verify:chart-presentation",
+      "packageScript": "verify:chart-presentation",
+      "command": "tsx apps/web/verify-chart-presentation.ts",
+      "entryPoints": [
+        "apps/web/verify-chart-presentation.ts"
+      ],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "apps/web/verify-chart-presentation.ts"
+          ]
+        }
+      ],
+      "domains": [
+        "investment",
+        "spending",
+        "web"
+      ],
+      "contracts": [
+        "docs/specs/investment-overview.md",
+        "docs/specs/spending.md",
+        "docs/local-testing.md"
+      ],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "apps/web/verify-chart-presentation.ts",
+        "apps/web/src/styles.css"
+      ],
+      "requirements": [],
+      "timeoutMs": 180000,
+      "profiles": []
     }
   ],
   "auditFiles": {
@@ -3222,8 +3288,8 @@
     "scripts/verify-user-access.ts": "4059805ef3b54e1b3dfe2b0744121141173dcb100a3c444d23cd2157866fb045",
     "scripts/verify-verification-tooling.ts": "26c6065f97c06c25b6b47f6979eb54b8161d40c14ed39518a56bd9818d7643f1",
     "tsconfig.deployment.json": "ffe1db6d12a02433a99dde76af8ad1d2baec26782c5dc57cc3dce5c8f18a21da",
-    "tsconfig.verification.json": "c7c5f0a1e6ed126ff044aed230c1e89e47f9fc574380f35d18180c74b2a5daef",
-    "package.json": "211c7eab50f5c081a582a4ab39ef6588124c33792efab73c7de52c5b82ab8942",
+    "tsconfig.verification.json": "e5349892d401e7cad4fb1ebe429ceeef07e6a6b66b3ca312752a1d3400482e63",
+    "package.json": "a524293f337f0262840b077cda23ea250897f24cc95fdb15c4cd3edabc8b3c9c",
     "apps/api/package.json": "0282f75bd8944ce8948b76a38c292e62bfada6e179a39a900754ad82d1006e05",
     "apps/jobs/package.json": "4834d1a6ef1e567eb244607e97356d7031c046e16068588fe926b3effaa89ba1",
     "apps/web/package.json": "d9c61d3c459554ef42627a44fe4cc544aef379fd84ff59e56ea977344053f571",
@@ -3345,9 +3411,9 @@
     "scripts/verify-account-trading-passwords.ts": "c43900f04c440888a5b10c331cf714806f9db19bc761b5666cf819b3e68c1480",
     "apps/web/verify-i18n-phase3-state.ts": "8cefdbd00db0c723153e8781e0ea23e3312c4e2314e8fd5fe19e7a404b6242de",
     "apps/web/src/pages/AccountsPage.tsx": "f278b0f69ce9ea824de08cd1f9490510dcf5fc77636a2bff8c119860211178e9",
-    "apps/web/src/styles.css": "51da1b4becaeeeefdae79985461a7accaa3c53277bfc9c3a01a3197065f0b2cf",
+    "apps/web/src/styles.css": "4200df3157798e908b6ca79c0e399f7f2e639201ea41773dd197dc99741d72d6",
     "apps/web/src/i18n/investmentWarnings.ts": "fa05b7392b65cf8fee6e207a6d9b1be5f750b0634efe0515b557ae1064df9004",
-    "apps/web/src/fixtures/I18nPhase3Fixture.tsx": "6a82920af68fc710e8367a5f735553a31f5ddfd235ffdad8aab05c09be302cb2",
+    "apps/web/src/fixtures/I18nPhase3Fixture.tsx": "65ec50dda903c8a62ba9e45db859af5798a1c4a38811262ed6b26b13654ceee2",
     "apps/web/src/fixtures/i18n-phase3.css": "326759b13944ebf9f6e2da6c450fb244a14c83482414de7232eb6685bc7e793a",
     "apps/web/fixtures/i18n-phase3.html": "a35b1c2fc9a1aa2722b36daf6812f53d55117519167f0454f2fd1e6a88d9966c",
     "apps/web/verify-i18n-phase4-client.ts": "f76cc38ed5802da0e25588331f6f8dd2c5796000332de62f321486a4fecfb559",
@@ -3358,7 +3424,7 @@
     "scripts/verify-education-reserve.ts": "887e82e567f702560ae7003c64cf298d00f012bb055654e5b1dea7b471bb2cde",
     "scripts/verify-api-error-logging.ts": "9e4cbdde7dc2d68e318fb161f05f64dd1ee59a251355da92c4ca9cc937082b39",
     "apps/web/src/components/LanguageMenu.tsx": "f729639049e7a8d6065f505ff42f1a4d479bfcd038fdb110b181a1661f75dec9",
-    "apps/web/src/fixtures/I18nPhase4Fixture.tsx": "1277cbc33d7dbf399c3e22c91460fad691ba38fe8724fc3210280872581d253a",
+    "apps/web/src/fixtures/I18nPhase4Fixture.tsx": "afbff3ddb08c655f42cf59d9c240888689d5b12b974e099dab4453aa64820edb",
     "scripts/verify-market-data-source-archive.ts": "6a94aad2805c2640ee81b8820160b626eec29ac5dcec55b1d832cea857e91816",
     "scripts/fundrock-archive-fixtures.ts": "dfa474cd01a267b560e49243dc6057d832f8864696089cbf64649bea70f13a21",
     "apps/jobs/src/storage/marketDataSourceArchiveStorage.ts": "8804b107d31573faa18ee33eb3116b61a546284d5bce3bd04a49f4c539d94595",
@@ -3380,7 +3446,10 @@
     "scripts/verification/inputs.ts": "8d17e083ddf8c91e2e7206b94baac3edbb81882a83729a9746e5e66480d2d4b4",
     "scripts/verification/evidence.ts": "8e47bcebc43f05d1a662e2c77210c0ab958f3bbb3be2fd9aef9b21357536d234",
     "scripts/coding-environment/records.ts": "40198a724b6828be6d859138954fced2c119a841ed99dfa3cab8bcdcbf2b2296",
-    ".github/workflows/ci.yml": "5f38da2c1c53010975427eb4725263388a329c0baa9033a97572634d36af065d"
+    ".github/workflows/ci.yml": "5f38da2c1c53010975427eb4725263388a329c0baa9033a97572634d36af065d",
+    "apps/web/verify-distribution-client.ts": "4de11512070a5921550d43dfc37fce76ed8ae3c936e52ac974a7daed32c0d2ae",
+    "apps/web/src/lib/distributionColors.ts": "1c00fb23e6c8d77d8d32bd31bd807b97ef556b626a4f07d0014dbc8571ea3726",
+    "apps/web/verify-chart-presentation.ts": "50c157aa3e817c7f9530b4ff3512a9eec1adbf06aa8fe724e11a3710b247aa6b"
   },
   "auditScopes": [
     "apps/api/src",

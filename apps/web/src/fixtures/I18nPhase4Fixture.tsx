@@ -82,6 +82,12 @@ async function start(root: HTMLElement) {
       if (path === "/accounts") return success({ accounts: [] });
       if (path === "/spending/accounts") return success({ user, accounts: [account] });
       if (path === "/spending/filter-options") return success({ accountNumberLast4: ["0123"], counterpartyAccountLast4: [], tags: [row.tag] });
+      if (path === "/spending/rows" && query.has("chartScenario")) {
+        const scenario = query.get("chartScenario");
+        const totals = scenario === "empty" ? [] : ["NZD", "USD"].map(currency => ({ ...aggregate, currency, income: "1000000.123456789", refunds: "2345.678901", net_spending: "-1111.111011" }));
+        return success({ rows: scenario === "empty" ? [] : [row], totals, monthly: scenario === "no-months" ? [] : totals.flatMap(total => [{ ...total, label: "2026-09", refunds: "0", net_spending: total.gross_spending }, { ...total, label: "2026-11" }]),
+          tags: scenario === "no-tags" ? [] : totals.flatMap(total => [{ ...total, gross_spending: "1000.00001", label: "Long source category · 很长的原始标签名称" }, { ...total, gross_spending: "234.56788", label: null }]), pagination });
+      }
       if (path === "/spending/rows") return success({ rows: [row], totals: [aggregate], monthly: [{ ...aggregate, label: "2026-11" }],
         tags: [{ ...aggregate, label: row.tag }, { ...aggregate, label: null }], pagination: { ...pagination, total: 1 } });
       if (path === "/education-reserve") return success({ user, fund, totals: educationTotals, periodTotals: educationTotals, entries: [entry], expenses: [entry], pagination: { ...pagination, total: 1 } });
@@ -142,6 +148,7 @@ async function start(root: HTMLElement) {
       <p>Fixture: press F8 to switch language without moving focus, including inside a drawer.</p>
       <label>Write response <select defaultValue={responseMode} onChange={event => { responseMode = event.target.value; }}><option value="conflict">Conflict</option><option value="pending">Pending</option></select></label>
       <button type="button" disabled={!resolveWrite} onClick={() => { resolveWrite?.(failure(409, "CONFLICT")); resolveWrite = undefined; notify(); }}>Reject pending write</button>
+      <label>Chart scenario<select defaultValue={query.get("chartScenario") ?? ""} onChange={event => { const next = new URL(location.href); if (event.target.value) next.searchParams.set("chartScenario", event.target.value); else next.searchParams.delete("chartScenario"); location.assign(next); }}>{["", "populated", "empty", "no-tags", "no-months"].map(value => <option key={value} value={value}>{value || "Baseline"}</option>)}</select></label>
       <output data-testid="phase4-requests">Requests: {requests.length}; writes: {requests.filter(item => !item.startsWith("GET ") && !item.startsWith("POST /auth/")).length}</output>
       <nav aria-label="Fixture pages" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <Link to="/daily-expense">Spending</Link><Link to="/daily-expense?tab=education">Education</Link>
