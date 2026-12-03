@@ -36,9 +36,12 @@ State the goal, phase, and authorization. Existing project instructions supply t
 | "Implement the approved plan inline, validate and review it; do not commit." | `executing-plans`, relevant verification skills, and final review |
 | "Implement the approved plan using subagents; do not commit." | `subagent-driven-development` |
 | "Refreshing after login signs me out. Diagnose and fix it." | `systematic-debugging`, `test-driven-development` |
+| "Diagnose this display defect against the maintained contract; do not implement yet." | Diagnosis only; [workflow selection](../project-workflow.md#workflow-selection) controls escalation |
+| "Fix the bounded defect using the hotfix workflow, validate and review; do not commit." | [Hotfix workflow](../project-workflow.md#hotfix-workflow); implementation only |
+| "Push the verified fix on test and monitor configured CI/automatic TEST delivery." | Separately authorized delivery under [delivery scope](../project-workflow.md#delivery-scope-and-workflow); no manual fallback |
 | "Check completion and list remaining TEST release prerequisites." | `verification-before-completion`, review where appropriate |
 
-These are usage examples, not feature approvals. Skill selection follows the installed descriptions and the actual task; routine clear corrections retain the proportional workflow.
+These examples do not grant scope. [Workflow selection](../project-workflow.md#workflow-selection) and [compatibility rules](../project-workflow.md#superpowers-compatibility) adapt upstream design, worktree, commit, TDD and review templates. Reuse current-context readings and batch reviewed checks through their maintained owners. Prefer inline work for bounded/coupled edits and one appropriate review scope while retaining required independent gates. Roles describe responsibilities and observable capabilities, never model tiers or a fixed agent count. Keep client settings and installed packages unchanged unless separately requested; upstream cost advice is not authority to inspect private settings or select models.
 
 ## Windows helpers and review
 

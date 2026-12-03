@@ -24,19 +24,71 @@ Keep maintained specifications focused on durable behavior and repeatable accept
 
 These execution requirements apply to every coding client and selected model. Before acting, read root instructions, this workflow, applicable root-to-target component instructions, and all behavior/dependency contracts from the task-reading routes. Inspect branch, starting HEAD, staged, unstaged and untracked work. Native discovery is supplementary; explicitly include these sources in handoffs. The portable [ledger-workflow skill](../.agents/skills/ledger-workflow/SKILL.md) routes to these owners. Client setup and local handoffs follow [coding environment operations](operations/coding-environment.md).
 
-The following shared requirements also govern the activated desktop workflow. The [adoption record](plans/2026-10-27-superpowers-adoption.md) identifies the selected version, checks, and coverage limits. Apply the host's instruction hierarchy and the user's authorized scope; a skill, generated plan, or agent ruling cannot expand that scope or override project contracts.
+Reuse sources explicitly read in the same active task/context while their contents and applicability remain current. Read relevant sections of large contracts rather than complete secondary histories. Reload changed or newly applicable sources. After compaction or handoff, re-establish original scope/authorization and explicitly load required sources; notes, discovery and hashes alone do not prove understanding or grant authority.
 
-- **Workspace and delivery:** Work in the existing `test` checkout by default. Create a branch or worktree only when explicitly requested; retain the ask-before-switching rule. Use this document's delivery workflow instead of a generic merge/push/PR menu. Design approval and plan execution do not authorize commits. Omit automatic design/per-task commits unless commit authorization covers them; authorized commits require the project issue and `Refs` convention. Existing push authorization includes configured automatic TEST monitoring without another permission prompt.
-- **Review without commits:** Record starting HEAD, branch, and existing staged/unstaged/untracked changes before implementation. Review the final task scope across committed changes since that baseline, `git diff`, `git diff --cached`, and relevant untracked file contents. Identify task changes within already-modified files without reverting unrelated work. A `BASE...HEAD` review alone is insufficient while changes remain uncommitted. Give reviewers the actual scoped diff, new files, relevant contracts, and validation evidence. Keep the progress ledger until its decisions and unresolved findings are recorded in a durable plan or completion report; do not delete it on the assumption that commits exist.
-- **Documents and approval:** Override upstream `docs/superpowers/` defaults with `docs/specs/YYYY-MM-DD-<topic>-design.md` for proposals and `docs/plans/YYYY-MM-DD-<topic>.md` for plans. Mark proposals Draft or Approved and link the stable maintained specifications they affect. Approval does not silently replace the current contract; update the stable specifications when an authorized behavior change is implemented. Use English prose, preserving the root README exception and permitted UI/source text. Formal documents remain version-controlled; temporary briefs and review packages remain ignored local artifacts.
-- **Proportional planning:** A clear small correction that restores an existing contract uses diagnosis, focused verification, and implementation without a retrospective plan or repeated design approval. Use design discussion for material uncertainty or a proposed contract change, and a short plan for complex cross-layer work, data repair, or risky migration. Reuse decisions already approved in the conversation rather than asking again.
-- **Verification:** Prefer a reproducible failing focused check before changing business logic, then demonstrate that the fix passes. Use existing verification scripts rather than adding a test framework solely to satisfy a template. Use the project's Corepack/pnpm setup and verification commands rather than upstream `npm install` examples. Documentation-only changes use semantic/link/diff checks and applicable skill validation; pure styling uses appropriate existing checks and required visual acceptance without artificial unit tests. All code changes still require typecheck/build and affected focused checks. Do not delete existing or user-authored code merely because it was not written through TDD. Classify commands before running them: local fixture checks, isolated database tests, live reads, and live writes have different effects. Generic test or completion steps do not authorize migrations, data repair, or live mutation.
-- **Agents and rulings:** Delegate only when authorized by the user or applicable skill instructions and supported by the host. Give each agent AGENTS.md, this workflow, the applicable maintained specifications/policies from the task-reading routes, the scoped task, and current authorization/validation limits, including in isolated contexts. Provide implementers the starting branch/HEAD and relevant existing changes; give reviewers the actual scoped working/index diffs, relevant new-file contents, and validation evidence. Keep overlapping writes sequential. Agent rulings may resolve implementation details, but cannot alter financial formulas, business-date semantics, permissions, login/viewport requirements, delivery scope, or other explicitly protected contracts. Report unresolved material defects; a review limit or parked finding is not evidence that the contract passed. Use actual available tools and models; do not copy upstream model names or change global model configuration as a prerequisite.
-- **Completion:** Report implementation, deployment, and visual acceptance separately. Preserve user agreement, login/readiness, and all five required viewport checks in [authenticated browser acceptance](local-testing.md#authenticated-browser-acceptance). A mockup, automated test, build, or subagent report cannot substitute for authenticated visual acceptance. Follow the existing completion and issue-closure rules, including deferred acceptance and documentation-only deployment skips.
+Select the path below, then follow [validation](#validation), [review](#review), [delivery scope](#delivery-scope-and-workflow) and [completion reporting](#completion-reporting). These owners apply across agents, clients and models. Client integration and portable handoff mechanics belong to [coding environment operations](operations/coding-environment.md).
+
+## Workflow selection
+
+Choose by affected behavior and risk, not urgency, line/file count, client or model label. Reuse approved decisions; discuss material uncertainty or a proposed contract change before implementing that change.
+
+| Actual task | Default approach | Required evidence or escalation |
+| --- | --- | --- |
+| Read-only review | Scoped source/evidence inspection | Findings; no build/TDD or agent fan-out for ceremony |
+| Documentation/instruction correction | Edit the maintained owner and affected references | Meaning/consistency/link/diff checks; validate changed skills |
+| Bounded contract-restoring defect | [Hotfix workflow](#hotfix-workflow), normally inline | Diagnosis, focused reproduction, applicable checks and review |
+| Clear low-risk additive change | Inline after checking requested behavior/contracts | Reuse agreed decisions; escalate material uncertainty or contract changes |
+| Sensitive defect or material cross-layer feature | Proportional design discussion and short plan | Protected contracts and applicable stronger review gates |
+| Migration, repair or operational incident | Owning operator procedure | Explicit effect-specific authorization; no implied live mutation |
+
+Complex cross-layer work, data repair and risky migrations warrant a short plan before execution. A small correction restoring specified behavior needs no retrospective plan. Use `docs/specs/YYYY-MM-DD-<topic>-design.md` for proposals and `docs/plans/YYYY-MM-DD-<topic>.md` for plans; mark approval/status and link affected maintained contracts. Approval does not silently replace those contracts. Follow [documentation maintenance](#documentation-maintenance).
+
+## Hotfix workflow
+
+### Admission and escalation
+
+A lightweight hotfix restores a known maintained contract, has a bounded cause and patch, and can be verified without changing product policy or mutating shared data. Diagnosis may start before the cause is known; select this implementation path only after establishing those conditions.
+
+New behavior, ambiguous outcomes, financial/date/auth semantic changes, risky migrations, broad refactors or complex cross-layer effects leave this path. Reuse the diagnosis in a short plan before further implementation. Urgency does not weaken protected-contract review. Pure data repair follows its operator procedure and the [UI applicability rule](#completion-reporting).
+
+### Procedure
+
+1. **Triage.** Record symptom, expected contract, impact, branch/HEAD, existing work ownership and authorized scope. Classify actual command effects. A small fix may use local notes or the completion report; no new tracked incident document is mandatory.
+2. **Diagnose.** Load applicable instructions/contracts and trace the failing path. Prefer existing isolated fixtures or synthetic reproduction. Do not probe duplicate financial writes, create shared users, change passwords or bypass login for reproduction.
+3. **Confirm the path.** Record why admission holds. Escalate before changing protected contracts or expanding scope; reuse still-applicable authorization and approved decisions.
+4. **Correct.** Apply the smallest patch using existing abstractions. Prefer a failing focused business-logic check before changing behavior, then demonstrate the corrected result. Prose/styling uses appropriate evidence rather than artificial unit tests. State blocked reproduction honestly.
+5. **Verify and review.** Use affected focused checks during iteration and root lint/typecheck/build for code completion. Follow [review](#review), including uncommitted/new files and any required independent review. UI scope retains real-login/five-viewport acceptance, reported separately if pending or user-deferred.
+6. **Deliver within scope.** Implementation stops at changes/checks/review/summary. Separately authorized delivery follows the issue/`Refs` and automatic TEST workflow below. Failed automation grants no manual-publication permission. Revert, rollback, repair and lock operations require their applicable authorization.
+7. **Close proportionally.** Report cause, correction, checks, review, residual risk and outstanding acceptance. Update specifications only for authorized contract changes, roadmap only for changed progress/acceptance, and dated delivery evidence only when delivery occurs. Record recovery prerequisites without executing unapproved recovery.
+
+### Minimal record
+
+Use existing local notes or the final report; this is not a new tool/schema requirement.
+
+```text
+Symptom / impact / expected contract / cause:
+Baseline / ownership / authorized scope:
+Patch scope / admission or escalation:
+Reproduction / required checks / review:
+Implementation / deployment / UI acceptance:
+Residual risk / recovery prerequisites:
+```
+
+## Review
+
+Review the final task scope across committed changes since the recorded baseline, working/index diffs and relevant untracked contents. A `BASE...HEAD` range alone misses uncommitted work. Identify task changes within modified files without adopting/reverting unrelated work. Give reviewers that scoped evidence, applicable root-to-target instructions/contracts and validation results.
+
+Prefer one appropriate whole-scope review over duplicate reviewer chains; retain task-level or independent gates required by applicable skills. Author review is not independent review. If the required capability is absent, continue unaffected work and report the gate pending/blocked. A review limit or parked material finding does not establish acceptance. Keep progress notes until decisions/findings are recorded durably in the plan or completion report.
+
+Delegate only with actual host support and user/applicable-skill authorization. Prefer inline work for bounded or coupled tasks; use delegation when independent work benefits. Include original scope, branch/HEAD, existing changes, applicable instructions/contracts and authorization/validation limits in every handoff. Keep overlapping writes sequential. Rulings cannot alter protected financial/date/auth contracts, login/viewports or delivery authority.
 
 ## Superpowers compatibility
 
-Superpowers and native client tools apply the shared requirements above; they do not own additional authorization. Preserve the existing Codex installation and its coverage limits. OpenCode integration has separate version/discovery acceptance in [coding environment operations](operations/coding-environment.md).
+Superpowers and native client tools apply this shared workflow; they do not own additional authorization. Installed versions and observed coverage belong to [Superpowers guidance](operations/superpowers.md) and [client integration guidance](operations/coding-environment.md), rather than becoming universal prerequisites.
+
+Apply local workflow selection instead of unconditional upstream design ceremonies. Preserve required review gates; this is not a blanket waiver of independent review. Use the existing `test` checkout, omit automatic design/per-task commits without commit authorization, and use the project delivery workflow instead of generic branch/worktree/merge menus. Formal document locations follow this workflow, not upstream `docs/superpowers/` defaults. Use appropriate documentation/styling evidence and existing verification scripts instead of artificial tests or a new test framework; prefer a failing focused check for business logic and do not delete user code merely because it predates TDD.
+
+Implementer/reviewer are responsibilities, not model assignments or mandatory process counts. Shared policy prescribes observable capabilities and evidence. Client adapters own native tool invocation; clients own providers, model/default selection and reasoning settings. Upstream cost/routing advice must not prescribe model tiers, inspect private catalogs/connections or change global configuration. A model/client change needs no project-rule edit and grants no authority. Use actual available capabilities; labels alone establish neither review independence nor correctness.
 
 For a future separately authorized activation or version verification, follow the [activation and upgrade verification procedure](operations/superpowers.md#activation-and-upgrade-verification). These daily compatibility rules remain the adaptation source.
 
@@ -52,9 +104,11 @@ The deployed web app uses runtime configuration. `scripts/deploy-aws.ts` writes 
 
 ## Validation
 
-Use the [verification entry point](local-testing.md#verification-entry-point) to discover reviewed checks and obtain conservative change-based recommendations. The fixed core is shared with CI; recommendations never replace required typecheck/build, affected verification, or source reading. Review command effects before changing classifications or audit fingerprints. Documentation automation checks deterministic references and metadata only; reconcile semantic conflicts through the owning contract and evidence.
+Use the [verification entry point](local-testing.md#verification-entry-point) for reviewed checks, conservative recommendations and actual effect classification. Batch related registered local fixtures in one runner invocation with repeated `--check` options; database/live/operator checks keep their owning procedures. Stale audits and blocked checks remain blockers, not reasons to bypass the runner.
 
-Run `corepack pnpm lint`, typecheck/build, and the other completion checks required by AGENTS.md. Run focused verification scripts for affected areas; discover current commands in `package.json` and guidance in [local testing](local-testing.md). Existing examples include `verify:holdings`, `verify:dashboard`, `verify:market-data`, and `verify:portfolio-snapshots`. Report any blocker that prevents validation. Do not claim authenticated visual acceptance from a build or deployment check.
+Use focused checks during iteration and required integration checks on the final applicable executable state. Code completion requires root `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build` and affected verification. Documentation-only changes require meaning/consistency/link/diff review and changed-skill validation; read-only analysis uses evidence review. Pure styling retains appropriate checks and applicable visual acceptance. Mixed changes combine requirements. Do not transfer results across changed dependencies or override current fingerprints/CI gates. Documentation automation cannot establish semantic consistency or deployed state.
+
+For useful performance observations, record comparable entry-document character counts, duplicated procedure locations, observed redundant source loads and verification invocations. Record wall time with selected checks/environment when measured. Character counts are not billed tokens; incomparable runs prove no speedup or application latency improvement. No telemetry or benchmark run is mandatory. Tooling/CI optimization remains a [separate follow-up](plans/2026-12-03-agent-workflow-simplification-and-hotfix.md#deferred-opportunities-requiring-a-separate-codeconfiguration-task).
 
 ## Applying database migrations on Windows
 

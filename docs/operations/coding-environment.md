@@ -33,11 +33,11 @@ Use the single [repository skill](../../.agents/skills/ledger-workflow/SKILL.md)
 | Shared requirement | Maintained owner |
 | --- | --- |
 | Workspace/delivery | Workflow workspace and delivery scope |
-| Uncommitted review | Workflow shared bootstrap: review without commits |
-| Documents/approval | Workflow documentation and shared bootstrap |
-| Proportional planning | Workflow shared bootstrap |
+| Uncommitted review | [Workflow review](../project-workflow.md#review) |
+| Documents/approval | Workflow documentation maintenance and selection |
+| Workflow selection and hotfixes | [Workflow selection](../project-workflow.md#workflow-selection) and [hotfix procedure](../project-workflow.md#hotfix-workflow) |
 | Verification | Workflow validation and local testing |
-| Agents/rulings | Workflow shared bootstrap |
+| Agents/rulings | Workflow review and Superpowers compatibility |
 | Completion | Workflow completion reporting |
 
 ## Project configuration and permissions
@@ -65,6 +65,8 @@ corepack pnpm coding:env -- task inspect --id example --json
 `start` writes immutable version-1 `baseline.json`; `save` validates a curated brief then atomically replaces `handoff.json`; `inspect` only recomputes metadata/hashes and returns the current `workspaceFingerprint`, changed path metadata, ownership, source kind and whether each change is since baseline/checkpoint. Record a check against that fingerprint only when it actually ran on that state. Brief schema is defined by exported `TaskBrief` in [handoff.ts](../../scripts/coding-environment/handoff.ts). Scope must equal the baseline scope. To expand it, start a new ID and link the prior record in decisions; checks do not transfer automatically. Brief/evidence paths must resolve inside that task directory. Unknown schemas and malformed fields fail visibly.
 
 Workspace identity includes HEAD/branch, separate index/worktree hashes, untracked content, scoped tracked files, linked contracts/instructions and changed non-private files outside ownership. Drift requires review and invalidates checks tied to other fingerprints. A contract changed before the first save still differs from the immutable baseline. Ownership remains explicit; unrelated work is recorded as metadata, never adopted or reverted. Private paths are excluded from content capture and changes conservatively require review. Notes contain hashes/curated text, never automatic raw diffs or file bodies. Known secret shapes/markers are rejected; manually sanitize arbitrary prose because detection cannot guarantee absence of all private data. Authorization references are evidence to reconcile with original user instructions, never executable grants. Runtime identities stay `unknown` until observed.
+
+Use checkpoints at useful handoff/compaction boundaries rather than after every small edit; keep the immutable baseline and accurate current drift. Current invalidation covers the whole workspace identity: documentation edits, staging and commits can stale earlier checks. There is no check-specific dependency cache. Do not clear stale records or relabel evidence against a fingerprint on which it did not run. Finer invalidation remains a separately scoped tooling change. Source reuse follows [shared bootstrap](../project-workflow.md#shared-task-bootstrap); changing client/model does not transfer stale evidence or require model configuration in the repository.
 
 ## Later acceptance and recovery
 

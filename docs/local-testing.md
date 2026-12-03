@@ -2,7 +2,7 @@
 
 ## UI internationalization local preview
 
-Phase 2 extends authentication, shell/shared controls and the complete group-maintenance pilot; Phase 2 local visual acceptance is complete. See [Phase 2 evidence](releases/2026-11-07-ui-internationalization-phase-2.md). For Phase 1 foundation evidence, see the [contract and glossary](specs/ui-internationalization.md) and [local acceptance evidence](releases/2026-11-07-ui-internationalization-phase-1.md). Run `verify:i18n`, `verify:i18n-resources`, and `verify:i18n-client` through `corepack pnpm verify:checks -- run --check <id>`. They use synthetic storage, resources and bundled browser/client fixtures; no credentials or ledger requests. Also run time-policy, dashboard, portfolio-trend, auth, session-reads, tooling, lint, root typecheck/build and docs checks.
+Use the [contract and glossary](specs/ui-internationalization.md) for bilingual behavior and the [roadmap](roadmap.md#ui-internationalization-ordinary-build-bilingual-support) for current progress and dated acceptance limits. Run `verify:i18n`, `verify:i18n-resources`, and `verify:i18n-client` through the reviewed runner below. They use synthetic storage, resources and bundled browser/client fixtures; no credentials or ledger requests. Also run affected time-policy, dashboard, portfolio-trend, auth, session-reads, tooling and docs checks plus required code checks.
 
 For local preview, run `corepack pnpm --filter @family-ledger/web exec vite --host 127.0.0.1 --port 5181 --strictPort`. Use the shared language menu (`中文` / `English`); the preview theme selector affects only the synthetic panel/dialog, without saving an account theme. Exercise draft, selected ID, page, filter, dialog/focus and parameterized error retention. Inspect both languages/themes at all five required viewports. Authenticated read-only regression still requires agreement and real user login/readiness under the procedure below; never submit ledger forms. Ordinary production and development builds honor validated stored Chinese/English choices; only diagnostics/fixture entries require exact loopback DEV. Phase 3 also covers investment workflow bodies in loopback development. Phase 4 covers remaining workflows. Run `verify:i18n-phase4`, `verify:i18n-phase4-client` and `verify:i18n-phase4-cashflow` through the reviewed runner. The development fixtures are available at `/fixtures/i18n-phase4.html` and `/fixtures/import-workspace.html`. Their transport uses synthetic data and never falls through to the connected ledger.
 
@@ -18,18 +18,18 @@ Also run the existing holdings, portfolio snapshots/trend, time policy, transact
 
 ## Account visibility verification
 
-Run corepack pnpm verify:account-access, verify:account-access-client, verify:account-access-db, and verify:auth. The first two are synthetic local fixtures; the database command creates a disposable local PostgreSQL cluster and never uses project credentials. Investment route fixtures assert authorized SQL filters and visible-only dashboard/snapshot values, hidden-account not-found responses, original-file denial, missing-policy denial, dependency 503, and next-request revision changes. Existing spending/education DB checks include empty authorization before totals/options. Backup full-table restoration covers all real migrations and version-10 policies/grants. Also run the affected financial suites, typecheck, and build.
+Run reviewed local fixtures `verify:account-access`, `verify:account-access-client` and `verify:auth`, plus disposable `verify:account-access-db`. The database command creates a disposable local PostgreSQL cluster and never uses project credentials. Investment route fixtures assert authorized SQL filters and visible-only dashboard/snapshot values, hidden-account not-found responses, original-file denial, missing-policy denial, dependency 503, and next-request revision changes. Existing spending/education DB checks include empty authorization before totals/options. Backup full-table restoration covers all real migrations and version-10 policies/grants. Also run the affected financial suites, typecheck, and build.
 
-Real-login visual acceptance remains required at all five viewports. It has not been run for account visibility: no shared TEST schema changes, user edits, or auth bypass are authorized. Describe it as pending, separately from local implementation verification.
+The [TEST delivery and scoped real-login acceptance record](releases/2026-11-01-account-visibility-validation.md) documents completed schema, publication, responsive/revocation and backup checks. Production remains pending. That historical authorization grants no new schema/user edits; future UI changes follow [authenticated acceptance](#authenticated-browser-acceptance).
 
-Transaction balance hotfix checks: run `corepack pnpm verify:transaction-table` for investment/daily-expense balances, explicit zero accounts, malformed responses, cash-configuration failures, and opening-balance create/edit rules. Run `corepack pnpm exec tsx scripts/verify-opening-balance-db.ts` for the partial unique index in a disposable local PostgreSQL cluster. Schema application is an operator operation requiring separate authorization; it is not part of routine verification.
+Transaction balance hotfix checks: run `verify:transaction-table` for investment/daily-expense balances, explicit zero accounts, malformed responses, cash-configuration failures, and opening-balance create/edit rules. Run `corepack pnpm exec tsx scripts/verify-opening-balance-db.ts` for the partial unique index in a disposable local PostgreSQL cluster. Schema application is an operator operation requiring separate authorization; it is not part of routine verification.
 Only with explicit test-write authorization, `corepack pnpm exec tsx scripts/smoke-transaction-hotfix-test.ts` checks live authentication, viewer/admin balances, account-detail parity and duplicate-opening rejection after deployment. It sends a real duplicate-create request; rejection is expected, but the command is not read-only and cannot guarantee no mutation if protections regress. Prefer isolated verification. Temporary authentication sessions send no email and are signed out afterward.
 
 ## Education reserve acceptance
 
-Run `corepack pnpm verify:education-reserve`, `corepack pnpm verify:education-reserve-db`, `corepack pnpm verify:backup`, and existing spending/account-purpose/time checks before typecheck/build. The PostgreSQL verification creates an isolated temporary local database without using project credentials; it covers concurrent refunds, stale updates, legacy guards, exact values, RLS, combined reports, and rollback-only backup restoration.
+Run `verify:education-reserve`, `corepack pnpm verify:education-reserve-db`, `verify:backup`, and existing spending/account-purpose/time checks before typecheck/build. The PostgreSQL verification creates an isolated temporary local database without using project credentials; it covers concurrent refunds, stale updates, legacy guards, exact values, RLS, combined reports, and rollback-only backup restoration.
 
-For browser acceptance, keep auth bypass disabled. Start the local API and web app at `http://127.0.0.1:5181`; ask the user to log in and confirm `/daily-expense` is ready before accessing authenticated pages. Verify layouts at the [five required viewports](#authenticated-browser-acceptance), including filters, currency totals, manual entry drawer, pagination, daily spending filters, and the 收支查询 range buttons. Recording test payments against the connected test database requires an explicit test-data decision; responsive inspection itself is read-only.
+Follow [authenticated browser acceptance](#authenticated-browser-acceptance) with `/daily-expense` as the target. Inspect filters, currency totals, manual entry drawer, pagination and 收支查询 range buttons. Recording payments against connected TEST requires explicit write authorization; responsive inspection itself is read-only.
 
 Use this runbook when starting the app locally for browser testing against the configured test Supabase project.
 
@@ -132,7 +132,7 @@ Use the application login with operator-provisioned credentials. Password change
 
 ## Authenticated browser acceptance
 
-Pure data repairs with no changes to UI code, layout, copy, interactions, or display behavior do not require visual acceptance. Corrected values appearing in the existing UI alone do not change this classification. Report visual acceptance as not applicable, not passed; data correctness checks and operator authorization still apply. For mixed data/UI work, apply the procedure below to the UI scope.
+Use [completion reporting](project-workflow.md#completion-reporting) to determine UI applicability for pure repairs and mixed data/UI work. This section owns the login and viewport procedure when acceptance applies.
 
 Use real application session authentication for browser verification. Obtain the user's agreement, provide the local URL, and wait for their login and target-page confirmation before inspecting authenticated pages. Keep both local auth-bypass flags disabled in the API/web processes and local environment files. Existing bypass sessions and mockups do not satisfy authenticated visual acceptance.
 
@@ -187,27 +187,20 @@ Check `public.user_roles` in the test project and assign the intended active rol
 
 ## Validation
 
-Dashboard and shared investment valuation changes require the applicable `corepack pnpm verify:dashboard` and `corepack pnpm verify:portfolio-trend` checks. Their protected behavior is defined in [investment overview](specs/investment-overview.md#dashboard-composition-and-trends); date/time changes also follow [time policy](time-policy.md#verification).
+Dashboard and shared investment valuation changes require the applicable `verify:dashboard` and `verify:portfolio-trend` checks. Their protected behavior is defined in [investment overview](specs/investment-overview.md#dashboard-composition-and-trends); date/time changes also follow [time policy](time-policy.md#verification).
 
 Snapshot/profit regression checks:
 
 ```powershell
-corepack pnpm verify:portfolio-snapshots
-corepack pnpm verify:portfolio-trend
-corepack pnpm verify:monthly-summary
-corepack pnpm verify:time-policy
+corepack pnpm verify:checks -- run --check verify:portfolio-snapshots --check verify:portfolio-trend --check verify:monthly-summary --check verify:time-policy
 ```
 
 Market-data source and Kernel estimate checks:
 
 ```powershell
-corepack pnpm verify:market-data
-corepack pnpm verify:yahoo-finance-provider
-corepack pnpm verify:stock-etf-price-ingestion
-corepack pnpm verify:kernel-price-estimation
+corepack pnpm verify:checks -- run --check verify:market-data --check verify:yahoo-finance-provider --check verify:stock-etf-price-ingestion --check verify:kernel-price-estimation
 corepack pnpm verify:kernel-price-estimation-db
-corepack pnpm verify:time-policy
-corepack pnpm verify:backup
+corepack pnpm verify:checks -- run --check verify:time-policy --check verify:backup
 ```
 
 The in-process Kernel check uses synthetic NZX NTA lists. It verifies published-time eligibility, amendments, cross-year requests, same-date mapping including Monday, legacy-reference exclusion, missing-date omission, direct decimal anchor ratios and actual revision priority. The database check applies the historical Kernel migrations and the new independent actual-anchor migration in an isolated loopback PostgreSQL cluster and verifies atomic replacement, manual-price protection, repeated refreshes, failed-write rollback, pending snapshot state and restricted RPC access. See [Kernel NTA repair](operations/kernel-nta-repair.md) for test-only dry-run and cutover commands.
@@ -216,17 +209,12 @@ The in-process Kernel check uses synthetic NZX NTA lists. It verifies published-
 
 `corepack pnpm verify:signed-snapshots-db` creates a disposable loopback PostgreSQL cluster. It verifies signed net account values and uses the real transaction-write migration to test successful create/update/delete, cash/price/late-snapshot rollback, stale revisions, note-only updates, cascaded delete rollback, and service-role-only RPC access. It never connects to the test ledger.
 
-After making code changes, run:
-
-```powershell
-corepack pnpm typecheck
-corepack pnpm build
-```
+For mandatory final code checks and documentation-only applicability, follow [workflow validation](project-workflow.md#validation).
 
 Transaction price backfill has a focused verification script:
 
 ```powershell
-corepack pnpm verify:transaction-price-backfill
+corepack pnpm verify:checks -- run --check verify:transaction-price-backfill
 ```
 
 It checks the intentional consistency trade-off where a past-date buy/sell can create a best-effort `manual` instrument price from the transaction price when no same-day price exists.
@@ -237,7 +225,7 @@ Snapshot audit is dry-run by default and is intended for the test Supabase proje
 corepack pnpm verify:snapshot-audit
 ```
 
-Only after reviewing the dry-run output, rewrite all missing or mismatched derived snapshot valuations with:
+Only with separate explicit repair authorization and after reviewing the dry-run output, rewrite missing or mismatched derived snapshot valuations with:
 
 ```powershell
 corepack pnpm fix:snapshot-audit
@@ -251,7 +239,7 @@ Historical market-close repair is dry-run by default:
 corepack pnpm repair:market-close-history -- --env test
 ```
 
-After reviewing suspect unconfirmed close rows:
+Only with separate explicit repair authorization and after reviewing suspect unconfirmed close rows:
 
 ```powershell
 corepack pnpm repair:market-close-history -- --env test --apply
@@ -268,13 +256,13 @@ Run `verify:account-purposes`, `verify:backup`, and `pnpm exec tsx scripts/verif
 
 The completed cutover was rehearsed by restoring a pre-cutover public-schema archive into an isolated local Postgres cluster and applying the actual cutover SQL. Future restore rehearsals use post-cutover version-2 backups as described in `operations/backup-restore.md`; do not rerun the cutover migration against a database already using the view. Run `scripts/verify-snapshot-atomicity.sql` and `scripts/verify-snapshot-permissions.sql` against the isolated post-cutover database. The permission test uses local Auth fixtures. `pnpm exec tsx scripts/verify-snapshot-concurrency.ts` targets only the rehearsal cluster on loopback port 55439.
 
-`corepack pnpm verify:dashboard-quote-timeout` checks both live providers without network calls: the real six-second deadline for a stalled first request, preservation of completed quotes when fetch or body reading times out, no new requests after expiry, and continued rejection of non-timeout HTTP/invalid-response errors. This complements `verify:dashboard`, which checks quote caching and stored-close fallback.
+`verify:dashboard-quote-timeout` checks both live providers without network calls: the real six-second deadline for a stalled first request, preservation of completed quotes when fetch or body reading times out, no new requests after expiry, and continued rejection of non-timeout HTTP/invalid-response errors. This complements `verify:dashboard`, which checks quote caching and stored-close fallback.
 
 Authenticated browser checks cover dashboard, account purpose selection/filtering, and both purpose pages at the [five required viewports](#authenticated-browser-acceptance). Let the user log in; inspect forms without saving changes to real accounts. Inspect current purpose assignments without changing them; reclassification requires an explicit user decision.
 
 ## Spending imports (local)
 
-Run `corepack pnpm verify:spending`, `verify:spending-db`, `verify:time-policy`, `verify:backup`, then typecheck/build. Parser tests use anonymous fixtures for every bank/encoding pair, malformed input, explicit CN/NZ dates, signs and classification. Storage tests mock AWS boundaries and exercise version pinning/failures. The database test uses an isolated loopback PostgreSQL cluster with the actual old/new migrations, no deployment credentials or personal files. It checks empty-table guards, atomicity, retries, concurrent duplicates, exact totals, undo, RLS, and backup restoration. Windows PostgreSQL is discovered under Program Files; SPENDING_TEST_PG_BIN can override it.
+Run `verify:spending`, `verify:spending-db`, `verify:time-policy`, `verify:backup`, then typecheck/build. Parser tests use anonymous fixtures for every bank/encoding pair, malformed input, explicit CN/NZ dates, signs and classification. Storage tests mock AWS boundaries and exercise version pinning/failures. The database test uses an isolated loopback PostgreSQL cluster with the actual old/new migrations, no deployment credentials or personal files. It checks empty-table guards, atomicity, retries, concurrent duplicates, exact totals, undo, RLS, and backup restoration. Windows PostgreSQL is discovered under Program Files; SPENDING_TEST_PG_BIN can override it.
 
 The web entry is `/daily-expense?tab=spending`; existing investment account flows remain at `?tab=accounts`. Verify upload/encoding retry, invalid rows, duplicate keep/skip, import confirmation/history/undo, manual entries, bulk tags/classification, multi-currency charts and drill-down. BNZ 01/02/26 must display 2026-02-01. Refunds reduce spending in their own transaction month; transfers/review remain excluded. Test fixtures only in an isolated environment.
 
@@ -288,7 +276,7 @@ Spending suffix/cancellation changes: run verify:spending, verify:spending-db, v
 
 ### Transaction table regression checks
 
-Run `corepack pnpm verify:transaction-table` to check numeric DTO normalization,
+Run `verify:transaction-table` to check numeric DTO normalization,
 legacy numeric buy/sell balance inputs, all sort query directions, combined filters,
 pagination beyond 200 records, empty results, and separately fetched linked cash rows.
 This uses the real Supabase query builder with mocked HTTP responses and requires no
@@ -313,7 +301,7 @@ Historical cashflow checks are recorded in [release evidence](releases/test-rele
 
 Run typecheck/build and verify:holdings, verify:dashboard, verify:dashboard-quote-timeout, verify:portfolio-trend, verify:portfolio-snapshots, verify:account-purposes, and verify:time-policy. Dashboard verification covers a sold loss followed by a new profitable position, fully closed positions, cash income/fees/tax, internal/external flows, opening entries, exact FX, and unavailable ratios. Trend verification covers snapshot comparison across pagination and filter boundaries. Time-policy verification covers independent live markers without fabricated midpoints and clamped calendar-month date defaults.
 
-For authenticated UI acceptance, obtain the user's agreement, start the local app at http://127.0.0.1:5181, and wait for the user to log in and confirm the target page. Check dashboard, holdings, and the data-maintenance asset-snapshot tab at the [five required viewports](#authenticated-browser-acceptance). Verify four main cards, fixed cumulative profit while changing ranges/filters, default period-profit view, no fetch on view-only toggles, complete price/FX status, horizontal tables, twenty-row snapshot pagination, and 44px controls. Do not bypass login.
+Follow [authenticated browser acceptance](#authenticated-browser-acceptance) for dashboard, holdings and the data-maintenance asset-snapshot tab. Verify four main cards, fixed cumulative profit while changing ranges/filters, default period-profit view, no fetch on view-only toggles, complete price/FX status, horizontal tables, twenty-row snapshot pagination and 44px controls.
 
 Dashboard trend defaults to one year with profit/assets tabs. Preserve every stored curve point and allow tooltips on every valid dated point. Synthetic color crossings have no tooltip; retain real gaps and the connected live endpoint. Follow the [investment contract](specs/investment-overview.md#dashboard-composition-and-trends).
 
@@ -323,15 +311,15 @@ Historical acceptance scope is recorded in [local verification observations](rel
 
 With authorization covering temporary Auth sessions and operational observation writes, `corepack pnpm exec tsx scripts/smoke-api-errors-test.ts` checks live API health, admin/viewer authorization, CloudWatch observation, summaries and event-detail reads after TEST deployment. It creates temporary test authentication sessions without sending email and signs out only those sessions. It saves newly observed event metadata but does not edit handling states or financial records. It is not a read-only check or browser acceptance.
 
-Run `corepack pnpm verify:api-error-logging` for diagnostic fields/causes, redaction, levels, request isolation, legacy ERROR parsing, query cursors, real route authorization, account-scope failures (403/503), and sanitized role-query dependency failures (503). SDK/auth responses are synthetic; no external account is used. Run `corepack pnpm verify:api-error-db` for the actual migration, concurrent deduplication, recurrence after resolution, old-event behavior, state editing, constraints and restricted database access in a disposable local PostgreSQL cluster. It never uses project database credentials. Set `POSTGRES_BIN` if PostgreSQL server tools are outside the default Windows installation or PATH.
+Run `verify:api-error-logging` for diagnostic fields/causes, redaction, levels, request isolation, legacy ERROR parsing, query cursors, real route authorization, account-scope failures (403/503), and sanitized role-query dependency failures (503). SDK/auth responses are synthetic; no external account is used. Run `corepack pnpm verify:api-error-db` for the actual migration, concurrent deduplication, recurrence after resolution, old-event behavior, state editing, constraints and restricted database access in a disposable local PostgreSQL cluster. It never uses project database credentials. Set `POSTGRES_BIN` if PostgreSQL server tools are outside the default Windows installation or PATH.
 
 Also run typecheck/build, `verify:log-retention`, `verify:api-health`, `verify:dashboard-quote-timeout`, `verify:spending`, `verify:account-secrets`, and `sam validate --lint --template infra/aws/template.yaml --region <configured-region>`. The retention verification executes the actual inline handler with synthetic AWS/CloudFormation responses and performs no cloud mutation. After deployment, an admin can query new errors, continue every CloudWatch page, inspect original diagnostics, resolve a group and confirm genuine later recurrence reopens it. A viewer must not see the tab or access its endpoints. Inspect the table, filters, pagination and detail drawer at the [five required viewports](#authenticated-browser-acceptance) after user login confirmation. Historical deferral is recorded in [release evidence](releases/test-release-history.md#historical-local-verification-observations).
 
 ## Loading and Account Detail Verification (2026-10-12)
 
-Run `corepack pnpm verify:session-reads` for concurrent session restoration and private reads. It bundles the real browser clients with isolated storage and controlled HTTP responses, covering settings, accounts, transactions, balances, session/access invalidation and transport/scope error classification without live access. During real-login acceptance, compare first reads after reload with in-page refresh and inspect the transaction balance drawer without saving. A successful HTTP response may still be rejected by client invalidation; record both outcomes. See the [first-read investigation](plans/2026-11-02-first-read-investigation.md).
+Run `verify:session-reads` for concurrent session restoration and private reads. It bundles the real browser clients with isolated storage and controlled HTTP responses, covering settings, accounts, transactions, balances, session/access invalidation and transport/scope error classification without live access. During real-login acceptance, compare first reads after reload with in-page refresh and inspect the transaction balance drawer without saving. A successful HTTP response may still be rejected by client invalidation; record both outcomes. See the [first-read investigation](plans/2026-11-02-first-read-investigation.md).
 
-Run `corepack pnpm verify:loading` for bounded read retries, cancellation, read deduplication, cache bypass, and user/write invalidation. Also run account-detail, account-secrets, dashboard, holdings, portfolio-trend, transaction-table, dashboard-quote-timeout, API-error-logging, typecheck, and build checks.
+Run `verify:loading` for bounded read retries, cancellation, read deduplication, cache bypass, and user/write invalidation. Also run account-detail, account-secrets, dashboard, holdings, portfolio-trend, transaction-table, dashboard-quote-timeout, API-error-logging, typecheck, and build checks.
 
 The additive batch-price function is delivered in `202610120002_loading_performance.sql`. Schema application is separately authorized operator work, not a validation step.
 
@@ -341,17 +329,19 @@ Historical acceptance scope is recorded in [local verification observations](rel
 
 ### Verification entry point
 
-`corepack pnpm verify:checks -- run --check verify:coding-environment` runs offline project configuration, generic client readiness and temporary-Git handoff fixtures. It uses synthetic executable discovery without launching client runtimes, inspecting personal connection configuration/credentials or calling models. Project configuration rejects personal provider/model overrides; no connection-specific fixtures or provider option remain. The dedicated CI check is separate from the unchanged 15-check core. Changes under `.opencode`, the repository skill or coding-environment utility select this check plus documentation and baseline checks. [Coding environment operations](operations/coding-environment.md) owns the repository/client boundary and bounded native acceptance coverage.
+`verify:coding-environment` runs offline project configuration, generic client readiness and temporary-Git handoff fixtures. It uses synthetic executable discovery without launching client runtimes, inspecting personal connection configuration/credentials or calling models. Project configuration rejects personal provider/model overrides; no connection-specific fixtures or provider option remain. The dedicated CI check is separate from the unchanged 15-check core. Changes under `.opencode`, the repository skill or coding-environment utility select this check plus documentation and baseline checks. [Coding environment operations](operations/coding-environment.md) owns the repository/client boundary and bounded native acceptance coverage.
 
 Use `corepack pnpm verify:checks -- list` to inspect the checked-in inventory, `corepack pnpm verify:checks -- plan --changed` for the working tree/index/untracked union, or `corepack pnpm verify:checks -- plan --base <ref>` to include committed changes since the merge-base. Planning reports reasons, unresolved paths, blocked checks, and required typecheck/build commands; it is not complete dependency analysis. Renames include both endpoints. Missing bases fail explicitly.
 
 Run the same fixed CI checks locally with `corepack pnpm verify:checks -- run --profile core`. A single reviewed check can be selected with `run --check <id>`; repeat that option for multiple IDs. `--json` returns versioned results with captured child output. The runner validates the whole selection before execution, stops after the first failure, and reports remaining checks as not run. Exit codes are 0 for complete success, 1 for executed failure/timeout/cancellation, and 2 for invalid input, stale review, unresolved coverage, or missing prerequisites.
 
+Batch related registered local fixtures to reduce repeated startup, for example `corepack pnpm verify:checks -- run --check verify:holdings --check verify:dashboard`. Bare check IDs elsewhere in this runbook use this runner when classified as audited local fixtures; disposable database, live and operator commands retain their effect-specific procedures. Focused iteration does not replace final required checks or the current full CI. A stale audit is a blocker: review/reconcile through the owning procedure without direct-execution bypass, automatic refresh or non-Markdown audit edits outside authorized scope.
+
 Only audited local-fixture checks can run through this entry point. Database, live, operator, and unreviewed entries remain discoverable but cannot execute, including through explicit selection. Registry metadata is not an OS security boundary: the runner filters inherited credentials/preload settings and uses fixed Node argument arrays, but does not isolate filesystem or network access. Review entry points, imported code, dynamic bundles and subprocesses before changing effects or manually updating review fingerprints. New dependencies in the reviewed source scopes and changed command definitions invalidate review. There is no approve-all or automatic refresh command.
 
 The fixed core preserves the original health, holdings, dashboard, trend, time-policy and deployment checks, and adds auth, account access/client isolation, transaction idempotency/timeline/cash legs, snapshots, backup fixtures and session reads. Fixtures do not establish real database, AWS, or authenticated browser acceptance. Other checks remain required when affected; use their owning procedures.
 
-`corepack pnpm verify:tooling` checks the new tooling types and regression fixtures. `corepack pnpm verify:docs-tests` checks document-checker fixtures, and `corepack pnpm verify:docs` validates offline maintained links/anchors, explicit root-script examples and new-plan metadata. Draft plans may name future commands. Semantic consistency and deployed state still require evidence review. The documentation policy lists maintained sources and grandfathered plans; new plan files need a status and maintained-contract link. Exact exceptions require a reason/removal condition and fail once unused.
+`verify:tooling` checks the new tooling types and regression fixtures. `corepack pnpm verify:docs-tests` checks document-checker fixtures, and `verify:docs` validates offline maintained links/anchors, explicit root-script examples and new-plan metadata. Draft plans may name future commands. Semantic consistency and deployed state still require evidence review. The documentation policy lists maintained sources and grandfathered plans; new plan files need a status and maintained-contract link. Exact exceptions require a reason/removal condition and fail once unused.
 
 Classify by behavior, not command name. Local ports do not isolate the shared TEST database. Existing authorization persists within its scope.
 
@@ -368,9 +358,9 @@ Schema application is never an implicit prerequisite to running routine checks a
 
 ## Backup precision verification
 
-Run `corepack pnpm verify:backup` and `corepack pnpm verify:backup-precision-db` for format-8 changes. The DB check uses only a disposable loopback cluster and synthetic records, not project credentials. It validates the new migration/RPC path and exact numeric round-trip; it is not a full ledger restore rehearsal.
+Run `verify:backup` and `corepack pnpm verify:backup-precision-db` for format-8 changes. The DB check uses only a disposable loopback cluster and synthetic records, not project credentials. It validates the new migration/RPC path and exact numeric round-trip; it is not a full ledger restore rehearsal.
 
-Snapshot scope regression is included in `corepack pnpm verify:portfolio-trend`. It injects synthetic service reads, covers omitted/investment/daily-expense/legacy-education scopes with trend/pagination/comparison flags, ordering/latest limits and cache bypass, and performs no live reads or writes. `corepack pnpm verify:loading` separately verifies history-cache identity, deduplication and invalidation.
+Snapshot scope regression is included in `verify:portfolio-trend`. It injects synthetic service reads, covers omitted/investment/daily-expense/legacy-education scopes with trend/pagination/comparison flags, ordering/latest limits and cache bypass, and performs no live reads or writes. `verify:loading` separately verifies history-cache identity, deduplication and invalidation.
 
 For the current-format full-schema/full-table synthetic recovery rehearsal, run `corepack pnpm verify:backup-restore-db`. It uses two databases in a temporary loopback PostgreSQL cluster, real migrations and exporter, gzip/CLI decoding, exact re-export equality, Auth dependency rejection and late-failure rollback. It performs no cloud or shared TEST access; external recovery dependencies remain separately unverified.
 
@@ -380,7 +370,7 @@ During authenticated acceptance, follow Settings -> 修改登录密码 without r
 
 ### Instrument activity
 
-Run `corepack pnpm verify:instrument-active` for local fixtures covering activity defaults, invalid input, retained inactive transaction references, and automatic quote exclusion/re-enable behavior. `corepack pnpm verify:backup` covers explicit false preservation and version-10 activity default compatibility. These checks do not contact shared databases. Migration `20261101100000_instrument_active.sql` was applied to TEST under separate authorization; see the [dated application evidence](releases/2026-11-01-manual-testing-follow-up.md). Consult current release evidence for application deployment and migration-registration status.
+Run `verify:instrument-active` for local fixtures covering activity defaults, invalid input, retained inactive transaction references, and automatic quote exclusion/re-enable behavior. `verify:backup` covers explicit false preservation and version-10 activity default compatibility. These checks do not contact shared databases. Migration `20261101100000_instrument_active.sql` was applied to TEST under separate authorization; see the [dated application evidence](releases/2026-11-01-manual-testing-follow-up.md). Consult current release evidence for application deployment and migration-registration status.
 
 ## ESLint
 
