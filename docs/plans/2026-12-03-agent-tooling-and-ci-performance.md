@@ -1,6 +1,6 @@
 # Agent Tooling and CI Performance Implementation Plan
 
-**Status:** Implemented locally and validated; independent review findings addressed. TEST delivery authorized and pending; see the [delivery record](../releases/2026-12-03-agent-tooling-and-ci-performance-test.md).
+**Status:** Implemented and delivered to TEST at source commit 9ff2c3d4c639b9c0889a17c478ca12ef66c55ad0. Full hosted CI and automatic publication/live verification passed; see the [delivery record](../releases/2026-12-03-agent-tooling-and-ci-performance-test.md).
 **Created:** 2026-12-03 (Pacific/Auckland).
 **Goal:** Reduce redundant verification and CI work while preserving conservative evidence, authorization and agent/client/model independence.
 **Architecture:** Extend the existing audited runner and portable handoff utility; separate full workspace review from bounded per-check input currency, batch local checks and select reduced CI only for an explicit narrative allowlist.
@@ -88,13 +88,13 @@ Passed on the final executable state:
 - Five final repetitions of registry planning, combined/separate coding-environment/docs, root typecheck, standalone tooling, fixture-only tooling and opt-in actual-run evidence
 - Maintained documentation/links/anchors, full starting-HEAD/working/index/new-file review and `git diff --check`
 
-Review explicitly covered new applicable dependencies/contracts, narrowing/mismatched evidence, scoped currency with task drift, current-input/stale-effect guards and uncertain CI discovery. Root AGENTS.md and scripts/AGENTS.md plus all owning contracts were included. Source-inspected validation counts supplement the focused process/selection tests; no production validation bypass or new test framework was introduced. Native/hardware/hosted behavior was not inferred from Windows fixtures.
+Review explicitly covered new applicable dependencies/contracts, narrowing/mismatched evidence, scoped currency with task drift, current-input/stale-effect guards and uncertain CI discovery. Root AGENTS.md and scripts/AGENTS.md plus all owning contracts were included. Source-inspected validation counts supplement the focused process/selection tests; no production validation bypass or new test framework was introduced. Hosted Ubuntu/Node 22 full-mode execution passed separately in the linked delivery record. Native/client behavior and any hosted speedup are not inferred from local timings.
 
 ## Completion and remaining external acceptance
 
-Implementation: complete locally, including the independent review fix pass and measurements. Validated changes are being delivered from `test` under issue #146.
+Implementation: complete locally, including the independent review fix pass and measurements. Validated changes were committed and delivered from `test` under issue #146.
 
-Deployment: authorized and pending through configured automation; exact source-commit/run evidence belongs in the [delivery record](../releases/2026-12-03-agent-tooling-and-ci-performance-test.md). Read-only preflight verified existing build/deployment job identity and repository gate configuration without modification. No probe push, manual deployment, branch-protection change or gate bypass occurred.
+Deployment: passed through configured automation for source commit 9ff2c3d4c639b9c0889a17c478ca12ef66c55ad0 in CI run 47031919164; see exact source/run/artifact evidence in the [delivery record](../releases/2026-12-03-agent-tooling-and-ci-performance-test.md). Read-only preflight verified existing build/deployment job identity and repository gate configuration without modification. No probe push, manual deployment, branch-protection change or gate bypass occurred.
 
 Native runtime acceptance: not performed; historical Codex/OpenCode acceptance is not extended to v2. No client/provider/model configuration or runtime was inspected or changed.
 
