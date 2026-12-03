@@ -51,6 +51,8 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 
 ## Plans and decisions
 
+- The [agent tooling and CI performance plan](plans/2026-12-03-agent-tooling-and-ci-performance.md) implements bounded check-input evidence, compatible handoffs, removal of repeated verification work and conservative documentation CI selection. Local validation/review status is recorded in the plan; application performance and agent/client/model configuration are excluded.
+
 - The [agent workflow simplification and hotfix plan](plans/2026-12-03-agent-workflow-simplification-and-hotfix.md) records documentation-only policy consolidation, the dedicated hotfix flow and agent/client/model independence. See its execution status and checks; code/CI performance changes remain separately scoped follow-ups.
 
 - [Model-agnostic coding environment design](specs/2026-12-01-model-agnostic-coding-environment-design.md) defines repository/client ownership. The [completed plan](plans/2026-12-01-model-agnostic-coding-environment.md) links [Phases 1–3 evidence](releases/2026-12-01-coding-environment.md) and [bounded Phase 4 native API/model acceptance](releases/2026-12-02-opencode-native-acceptance.md). Terminal UI/OpenAI-specific requests remain untested; the Codex CLI discovery gap remains open.

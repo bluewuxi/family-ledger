@@ -124,7 +124,10 @@
     "verify:i18n-phase5": "tsx apps/web/verify-i18n-phase5.ts",
     "verify:source-archive": "tsx scripts/verify-market-data-source-archive.ts",
     "verify:coding-environment": "tsx scripts/verify-coding-environment.ts",
-    "coding:env": "tsx scripts/coding-environment/cli.ts"
+    "coding:env": "tsx scripts/coding-environment/cli.ts",
+    "verify:ci-policy": "tsx scripts/verify-ci-policy.ts",
+    "verify:tooling-fixtures": "tsx scripts/verify-verification-tooling.ts",
+    "verify:input-evidence": "tsx scripts/verify-input-evidence.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-ssm": "^3.1052.0",

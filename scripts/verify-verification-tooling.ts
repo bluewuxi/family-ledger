@@ -7,6 +7,7 @@ import { selectChecks } from './verification/selection';
 import { runChecks, executionEnvironment, nodeProcessAdapter } from './verification/runner';
 import { changedPaths } from './verification/cli-git';
 import { execFileSync } from 'node:child_process';
+import { parse } from 'yaml';
 const root = mkdtempSync(join(tmpdir(), 'ledger verification registry '));
 async function assertProcessExited(pid:number, message:string):Promise<void> {
   const deadline=Date.now()+5000;
@@ -72,7 +73,15 @@ async function main(){try {
   const paths=changedPaths(root);assert(paths.includes('scripts/verify-one.ts'));assert(paths.includes('scripts/renamed check.ts'));assert(paths.includes('untracked file.ts'));assert.throws(()=>changedPaths(root,'does-not-exist'));
   const repository=loadRegistry(process.cwd());assert.deepEqual(repository.checks.filter(c=>c.profiles.includes('core')).map(c=>c.id).sort(),[...coreCheckIds].sort());
   const action=await import('node:fs').then(fs=>fs.readFileSync(join(process.cwd(),'.github/actions/validate/action.yml'),'utf8'));
-  for(const command of ['pnpm typecheck','pnpm build','pnpm verify:tooling','pnpm verify:docs-tests','pnpm verify:docs','pnpm verify:checks -- run --profile core'])assert(action.includes(command));
+  const steps = parse(action).runs.steps as { run?: string }[];
+  const commands = steps.flatMap(s => s.run?.split('\n') ?? []);
+  assert(commands.includes('pnpm typecheck')); assert(commands.includes('pnpm build'));
+  assert(commands.includes('pnpm verify:docs-tests'));
+  assert(commands.some(c => c.includes('pnpm verify:checks -- run') && c.includes('--profile core') && c.includes('--check verify:tooling-fixtures') && c.includes('--check verify:coding-environment') && c.includes('--check verify:docs')));
+  assert(!commands.includes('pnpm verify:tooling'));
+  assert.equal(repository.checks.find(c => c.id === 'verify:tooling')?.steps[0].tool, 'tsc');
+  assert.deepEqual(repository.checks.find(c => c.id === 'verify:tooling-fixtures')?.steps, [{tool:'tsx',args:['scripts/verify-verification-tooling.ts']}]);
+  assert.equal(selectChecks({ checks: repository.checks, profile: 'core', ids: ['verify:holdings', 'verify:holdings'] }).checks.filter(c => c.id === 'verify:holdings').length, 1);
   assert(!action.includes('continue-on-error'));assert(!action.includes('configure-aws-credentials'));
   // Tool resolution uses this checkout's dependencies while the child script path contains spaces.
   const child=join(root,'benign child.ts');writeFileSync(child,'console.log("benign child output");');

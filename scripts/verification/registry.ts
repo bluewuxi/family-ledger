@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { normalizePath, privatePath } from '../coding-environment/paths';
 
 export type CheckEffect = 'local-fixture' | 'disposable-db' | 'live-read' | 'live-write' | 'operator' | 'unreviewed';
 export interface Diagnostic { rule: string; file: string; message: string; line?: number; target?: string }
@@ -10,7 +11,8 @@ export interface VerificationCheck {
   domains: string[]; contracts: string[]; effect: CheckEffect; auditFiles: string[];
   requirements: string[]; timeoutMs: number; profiles: string[];
 }
-export interface Registry { version: 1; checks: VerificationCheck[]; auditFiles: Record<string,string>; auditScopes: string[] }
+export interface CheckInputDefinition { version: 1; files: string[]; trees: string[] }
+export interface Registry { version: 1 | 2; checks: VerificationCheck[]; auditFiles: Record<string,string>; auditScopes: string[]; checkInputs?: Record<string, CheckInputDefinition> }
 export const coreCheckIds = ['verify:api-health','verify:holdings','verify:dashboard','verify:portfolio-trend','verify:time-policy','verify:deployment','verify:auth','verify:account-access','verify:account-access-client','verify:transaction-idempotency','verify:transaction-timeline','verify:dividend-cash-leg','verify:portfolio-snapshots','verify:backup','verify:session-reads'];
 export function readScripts(root: string): Record<string,string> { return JSON.parse(readFileSync(join(root,'package.json'),'utf8')).scripts; }
 export function filesBelow(root: string, directory: string): string[] {
@@ -37,7 +39,21 @@ export function safePath(root:string,path:string):boolean {
 export function validateRegistry(root:string,data:Registry = loadRegistry(root)):Diagnostic[] {
   const errors:Diagnostic[]=[];
   const error=(rule:string,file:string,message:string)=>errors.push({rule,file,message});
-  if(data.version!==1) error('version','registry','Unsupported registry version.');
+  if(data.version!==1 && data.version!==2) error('version','registry','Unsupported registry version.');
+  if(data.version===1 && data.checkInputs!==undefined) error('inputs','registry','Version 1 cannot define scoped inputs.');
+  if(data.version===2) {
+    if(!data.checkInputs || typeof data.checkInputs!=='object' || Array.isArray(data.checkInputs)) error('inputs','registry','Version 2 needs input definitions.');
+    else for(const [id,definition] of Object.entries(data.checkInputs)) {
+      try {
+        if(!data.checks.some(c=>c.id===id&&c.effect==='local-fixture') || !definition || Object.keys(definition).sort().join(',')!=='files,trees,version' || definition.version!==1) throw new Error();
+        for(const list of [definition.files,definition.trees]) {
+          if(!Array.isArray(list)||list.length>2000)throw new Error();
+          for(const path of list)if(typeof path!=='string'||normalizePath(path)!==path||privatePath(path))throw new Error();
+        }
+        if(!definition.files.length&&!definition.trees.length)throw new Error();
+      } catch { error('inputs',id,'Malformed or unsupported scoped input definition.'); }
+    }
+  }
   const scripts=readScripts(root), discovered=discoverChecks(root), ids=new Set<string>();
   for(const [path,digest] of Object.entries(data.auditFiles)) {
     if(!safePath(root,path)||!existsSync(join(root,path)))error('audit',path,'Missing or unsafe shared audit dependency.');

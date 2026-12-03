@@ -15,7 +15,7 @@ async function main(): Promise<void> {
   } else {
     const id = options.id[0];
     if (args.command === 'task start') { startTask(root, id, { ownedPaths: options.path, contracts: options.contract }); result = { version: 1, status: 'started', id }; }
-    else if (args.command === 'task save') { saveTask(root, id, readBriefFile(root, id, options.brief[0]) as TaskBrief); result = { version: 1, status: 'saved', id }; }
+    else if (args.command === 'task save') { const saved = saveTask(root, id, readBriefFile(root, id, options.brief[0]) as TaskBrief); result = { version: saved.version, status: 'saved', id }; }
     else { const inspection = inspectTask(root, id); result = inspection; if (inspection.status === 'review-required') process.exitCode = 2; }
   }
   console.log(JSON.stringify(result, null, args.json ? undefined : 2));

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "checks": [
     {
       "id": "file:scripts/smoke-api-errors-test.ts",
@@ -898,18 +898,27 @@
       "entryPoints": [
         "scripts/verify-docs-consistency.ts"
       ],
-      "steps": [],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "scripts/verify-docs-consistency.ts"
+          ]
+        }
+      ],
       "domains": [
         "general"
       ],
       "contracts": [
         "docs/local-testing.md"
       ],
-      "effect": "unreviewed",
-      "auditFiles": [],
-      "requirements": [
-        "effect review"
+      "effect": "local-fixture",
+      "auditFiles": [
+        "scripts/verify-docs-consistency.ts",
+        "scripts/verification/docs.ts",
+        "scripts/verification/registry.ts"
       ],
+      "requirements": [],
       "timeoutMs": 180000,
       "profiles": []
     },
@@ -1843,7 +1852,13 @@
         "scripts/verification/selection.ts",
         "scripts/verification/runner.ts",
         "scripts/verification/cli-git.ts",
-        "tsconfig.verification.json"
+        "tsconfig.verification.json",
+        "scripts/verification/inputs.ts",
+        "scripts/verification/evidence.ts",
+        "scripts/verification/cli.ts",
+        "scripts/coding-environment/handoff.ts",
+        "scripts/coding-environment/cli.ts",
+        "scripts/coding-environment/records.ts"
       ],
       "requirements": [],
       "timeoutMs": 180000,
@@ -2877,7 +2892,124 @@
         "scripts/coding-environment/handoff.ts",
         "scripts/coding-environment/paths.ts",
         "scripts/verification/selection.ts",
-        "scripts/verification/registry.ts"
+        "scripts/verification/registry.ts",
+        "scripts/verification/inputs.ts",
+        "scripts/verification/evidence.ts",
+        "scripts/verification/runner.ts",
+        "scripts/verification/cli.ts",
+        "scripts/coding-environment/cli.ts",
+        "scripts/coding-environment/records.ts"
+      ],
+      "requirements": [],
+      "timeoutMs": 60000,
+      "profiles": []
+    },
+    {
+      "id": "verify:ci-policy",
+      "packageScript": "verify:ci-policy",
+      "command": "tsx scripts/verify-ci-policy.ts",
+      "entryPoints": [
+        "scripts/verify-ci-policy.ts"
+      ],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "scripts/verify-ci-policy.ts"
+          ]
+        }
+      ],
+      "domains": [
+        "tooling"
+      ],
+      "contracts": [
+        "docs/local-testing.md",
+        "docs/test-auto-deployment.md"
+      ],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "scripts/verify-ci-policy.ts",
+        "scripts/verification/ci-policy.ts",
+        "scripts/verification/ci-changes.ts",
+        "scripts/verification/ci-cli.ts"
+      ],
+      "requirements": [],
+      "timeoutMs": 60000,
+      "profiles": []
+    },
+    {
+      "id": "verify:tooling-fixtures",
+      "packageScript": "verify:tooling-fixtures",
+      "command": "tsx scripts/verify-verification-tooling.ts",
+      "entryPoints": [
+        "scripts/verify-verification-tooling.ts"
+      ],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "scripts/verify-verification-tooling.ts"
+          ]
+        }
+      ],
+      "domains": [
+        "general"
+      ],
+      "contracts": [
+        "docs/local-testing.md"
+      ],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "scripts/verify-verification-tooling.ts",
+        "scripts/verification/registry.ts",
+        "scripts/verification/selection.ts",
+        "scripts/verification/runner.ts",
+        "scripts/verification/cli-git.ts",
+        "tsconfig.verification.json",
+        "scripts/verification/inputs.ts",
+        "scripts/verification/evidence.ts",
+        "scripts/verification/cli.ts",
+        "scripts/coding-environment/handoff.ts",
+        "scripts/coding-environment/cli.ts",
+        "scripts/coding-environment/records.ts"
+      ],
+      "requirements": [],
+      "timeoutMs": 180000,
+      "profiles": []
+    },
+    {
+      "id": "verify:input-evidence",
+      "packageScript": "verify:input-evidence",
+      "command": "tsx scripts/verify-input-evidence.ts",
+      "entryPoints": [
+        "scripts/verify-input-evidence.ts"
+      ],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "scripts/verify-input-evidence.ts"
+          ]
+        }
+      ],
+      "domains": [
+        "tooling",
+        "coding-environment"
+      ],
+      "contracts": [
+        "docs/local-testing.md",
+        "docs/operations/coding-environment.md"
+      ],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "scripts/verify-input-evidence.ts",
+        "scripts/verification/inputs.ts",
+        "scripts/verification/evidence.ts",
+        "scripts/verification/runner.ts",
+        "scripts/verification/cli.ts",
+        "scripts/coding-environment/handoff.ts",
+        "scripts/coding-environment/cli.ts",
+        "scripts/coding-environment/records.ts"
       ],
       "requirements": [],
       "timeoutMs": 60000,
@@ -2885,7 +3017,7 @@
     }
   ],
   "auditFiles": {
-    ".github/actions/validate/action.yml": "e2d334a440cd2fbc91a41147eb25fb1b11a6d7e4efb9fcb9c10136ded1ba3f6d",
+    ".github/actions/validate/action.yml": "16dd43d958051f8b2254cd3036cd501076baa2ca088bc6afabe004f3db72242e",
     "apps/api/src/auth/accountAccess.ts": "c5c21ce309d94425cc022a74de63a47bcc1a1f5c028f980359e8f60d00b86015",
     "apps/api/src/auth/accountAccessContext.ts": "99c027e31e1fcad21ddd547a401201844a254e57d9e7547eef2b888b881bb7c3",
     "apps/api/src/auth/auth.ts": "97b33fabf1052dee2ca56f6c4149bb79e832e4ce61e46b79971e282ed79e97ed",
@@ -3061,12 +3193,12 @@
     "scripts/deployment-schedules.ts": "7004c37a4a897da7e92240e364598f3d90899563beb57c6d822f0f4dbb4881bb",
     "scripts/local-api.ts": "a08b21702e138b3a480dec69d8e8a6467bdd11e0d02940cd6e8c15e30e9545b3",
     "scripts/verification/cli-git.ts": "a784e880ced598d1f7eb285ad13a30b4e22e581d95ca6d23bcc7fb6d68651572",
-    "scripts/verification/cli.ts": "465c601991ec1cf2fb3f6b5c2985be7cf0a51f51f98263b0276574bc21e45a38",
+    "scripts/verification/cli.ts": "aba1cfe5b0732c28ad8e9bcf2f07445793690e776855432f733bad1fcfdf158e",
     "scripts/verification/docs-cli.ts": "f72cb9feb84a59671a470525cb185a2ee7d50141dd087eff3469497ae79acb28",
     "scripts/verification/docs-policy.json": "c3983c1ec69652eda7ab2dfdcb2986ba9aebfce575d2405f014dd26fe6a2abcc",
     "scripts/verification/docs.ts": "b139af453605145cab6c6c970e78de9ff6d2c0a826f3e36a2687f57763f34f05",
-    "scripts/verification/registry.ts": "d942bf6d2bd5851f607c13fe635b615de3f541311345aa62593dbb33ba588fb3",
-    "scripts/verification/runner.ts": "f63c686da6f21f8e8ff4c3a088b32f0d6bae39158d1d6aec9384a55314ed50a4",
+    "scripts/verification/registry.ts": "e7ea5b6a80b1e7ffd26fd40f87b128f35754e1e1e9b0ced83302589620bea876",
+    "scripts/verification/runner.ts": "57764862366fc93fd806974cf445bff440c746ac98d9a44f92911e594b8baa7d",
     "scripts/verification/selection.ts": "c7eb9bedac7c62d10a191fc515fb4fb6e317c0a380c7450319adc46377cb12e3",
     "scripts/verify-account-access-context.ts": "7ac0a887ac63268e87edc2b4b9e000562c6e5a154a0a0cef0ff2d5f28cfd3b2d",
     "scripts/verify-account-access.ts": "f8b1622b69bb62a8c161d7f5489f86bcc7b612f0cd74e191c890eab3cfd41a1b",
@@ -3088,10 +3220,10 @@
     "scripts/verify-transaction-idempotency.ts": "b4a5decd588ffe979069f07a45ab81c56de857a79c22b913f83122f8b3b041ad",
     "scripts/verify-transaction-timeline.ts": "d882de8cd570f1c320616832a3337ca4f9f44026535e99660109ba33645df41f",
     "scripts/verify-user-access.ts": "4059805ef3b54e1b3dfe2b0744121141173dcb100a3c444d23cd2157866fb045",
-    "scripts/verify-verification-tooling.ts": "ba4f06d414304cd157947a3dce819999c7b383f306fc10310d934f1b92d16dab",
+    "scripts/verify-verification-tooling.ts": "26c6065f97c06c25b6b47f6979eb54b8161d40c14ed39518a56bd9818d7643f1",
     "tsconfig.deployment.json": "ffe1db6d12a02433a99dde76af8ad1d2baec26782c5dc57cc3dce5c8f18a21da",
-    "tsconfig.verification.json": "454b427f52a032c722e5b316f412d5f719175c95dd2c55370779902d111a7461",
-    "package.json": "0dd6ba6b77154d3a4badcb48aa4617b700ffc4d2057804a1f88d5c3b063185fa",
+    "tsconfig.verification.json": "c7c5f0a1e6ed126ff044aed230c1e89e47f9fc574380f35d18180c74b2a5daef",
+    "package.json": "211c7eab50f5c081a582a4ab39ef6588124c33792efab73c7de52c5b82ab8942",
     "apps/api/package.json": "0282f75bd8944ce8948b76a38c292e62bfada6e179a39a900754ad82d1006e05",
     "apps/jobs/package.json": "4834d1a6ef1e567eb244607e97356d7031c046e16068588fe926b3effaa89ba1",
     "apps/web/package.json": "d9c61d3c459554ef42627a44fe4cc544aef379fd84ff59e56ea977344053f571",
@@ -3237,9 +3369,18 @@
     "scripts/coding-environment/arguments.ts": "fee5fe03c16ae637f357203041c87bc61deb091ec9fddff57e5dcd02c64806fc",
     "scripts/coding-environment/tools.ts": "bfb16291bbd7c5ca7b7ba78a2fa5350ff3ca34c49dca376a566508e329ff4b44",
     "scripts/coding-environment/workspace.ts": "07c73f70cbe760881dddb854f89f4346c94028a90557ad9240d85da491ae84bb",
-    "scripts/coding-environment/handoff.ts": "25248e0071532ae52f620ee9121ebe9b486065c73304ea413766b80ef3d54832",
+    "scripts/coding-environment/handoff.ts": "d8369e8b30be0dc86909c91cfdea0b52dc9c14e598c33dde718151a2dd103188",
     "scripts/coding-environment/paths.ts": "8d87eaf8c3c55d44e51379369c8547063447029a955eb7b951829b7be57f808c",
-    "scripts/coding-environment/cli.ts": "8d0b3a552e3d8adfcc1155079380606d06ed298c53227eb17c3cc3170591ed18"
+    "scripts/coding-environment/cli.ts": "c9155eb8fa06924fea1c1216f94300845e88874bf484fae3e1c8eb0d23812f5e",
+    "scripts/verify-ci-policy.ts": "b02a6481456eda2ed466053aa17248ae5a08d490ae729495f8f7552f5de0262d",
+    "scripts/verification/ci-policy.ts": "9439d5f3b641496369bbb0189d988e654d95a81e81731062b81a5e8b86b44d80",
+    "scripts/verification/ci-changes.ts": "e73edbdb8289767a5645e40e98a6e572a5de588e7db5e968c88b30d72ba64742",
+    "scripts/verification/ci-cli.ts": "c49b1f807e6f41aa9443dabb21becd310e08f543e4cec52894a142aa1325ff5a",
+    "scripts/verify-input-evidence.ts": "13ae46bb4c4ad23014dedce13495a52da9885d71d13d6de21e1fee54fe7eec25",
+    "scripts/verification/inputs.ts": "8d17e083ddf8c91e2e7206b94baac3edbb81882a83729a9746e5e66480d2d4b4",
+    "scripts/verification/evidence.ts": "8e47bcebc43f05d1a662e2c77210c0ab958f3bbb3be2fd9aef9b21357536d234",
+    "scripts/coding-environment/records.ts": "40198a724b6828be6d859138954fced2c119a841ed99dfa3cab8bcdcbf2b2296",
+    ".github/workflows/ci.yml": "5f38da2c1c53010975427eb4725263388a329c0baa9033a97572634d36af065d"
   },
   "auditScopes": [
     "apps/api/src",
@@ -3247,5 +3388,49 @@
     "packages/shared/src",
     "apps/web/src/lib",
     "scripts/coding-environment"
-  ]
+  ],
+  "checkInputs": {
+    "verify:tooling-fixtures": {
+      "version": 1,
+      "files": [
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "tsconfig.json",
+        "tsconfig.verification.json",
+        "eslint.config.mjs",
+        "docs/specs/2026-12-01-model-agnostic-coding-environment-design.md"
+      ],
+      "trees": [
+        "scripts",
+        "apps/web",
+        "apps/api/src",
+        "apps/jobs/src",
+        "packages/shared/src",
+        ".github",
+        ".opencode",
+        ".agents"
+      ]
+    },
+    "verify:coding-environment": {
+      "version": 1,
+      "files": [
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "tsconfig.json",
+        "tsconfig.verification.json",
+        "eslint.config.mjs",
+        "docs/specs/2026-12-01-model-agnostic-coding-environment-design.md"
+      ],
+      "trees": [
+        "scripts",
+        "apps/web",
+        "apps/api/src",
+        "apps/jobs/src",
+        "packages/shared/src",
+        ".github",
+        ".opencode",
+        ".agents"
+      ]
+    }
+  }
 }

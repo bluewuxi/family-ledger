@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { delimiter } from 'node:path';
 import type { VerificationPlan } from './selection';
 import { loadRegistry, validateRegistry, type CheckStep } from './registry';
+import { captureCheckInputs, type CheckInputSnapshot } from './inputs';
+import { persistEvidence, taskWorkspace } from './evidence';
 export interface ProcessResult { exitCode:number|null; output:string; timedOut?:boolean }
 export interface ProcessAdapter { preflight?(root:string,steps:CheckStep[]):void; run(root:string,step:CheckStep,timeoutMs:number,signal?:AbortSignal):Promise<ProcessResult> }
-export interface CheckResult { id:string; status:'passed'|'failed'|'blocked'|'not-run'; durationMs:number; exitCode:number|null; output:string }
+export interface CheckResult { id:string; status:'passed'|'failed'|'blocked'|'not-run'; durationMs:number; exitCode:number|null; output:string; inputEvidenceRef?:string; workspaceFingerprint?:string }
 export interface VerificationReport { version:1; results:CheckResult[]; exitCode:0|1|2; diagnostics:string[] }
 export function executionEnvironment(env:NodeJS.ProcessEnv):NodeJS.ProcessEnv {
   const allowed=new Set(['path','systemroot','windir','temp','tmp','tmpdir','comspec','pathext','lang','lc_all','systemdrive']);
@@ -34,8 +36,10 @@ export const nodeProcessAdapter:ProcessAdapter={preflight(root,steps){for(const 
     child.once('close',exitCode=>{clearTimeout(timer);signal?.removeEventListener('abort',stop);resolve({exitCode,output,timedOut:timedOut||signal?.aborted});});
   });
 }};
-export async function runChecks(root:string,plan:VerificationPlan,adapter:ProcessAdapter=nodeProcessAdapter,signal?:AbortSignal):Promise<VerificationReport> {
+export async function runChecks(root:string,plan:VerificationPlan,adapter:ProcessAdapter=nodeProcessAdapter,signal?:AbortSignal,options?:{task:string}):Promise<VerificationReport> {
   const data=loadRegistry(root), diagnostics=validateRegistry(root,data).map(d=>`${d.rule}: ${d.file}: ${d.message}`);
+  const task=options?.task, initialWorkspace=task ? taskWorkspace(root,task).fingerprint : undefined;
+  const inputs=new Map<string,{before?:CheckInputSnapshot;after?:CheckInputSnapshot}>();
   if(plan.unmappedPaths.length) diagnostics.push(`Unmapped paths: ${plan.unmappedPaths.join(', ')}`);
   for(const c of plan.checks) {
     const original=data.checks.find(item=>item.id===c.id);
@@ -43,19 +47,36 @@ export async function runChecks(root:string,plan:VerificationPlan,adapter:Proces
   }
   if(!diagnostics.length)try {adapter.preflight?.(root,plan.checks.flatMap(c=>c.steps));}catch{diagnostics.push('Missing workspace runtime/tool dependency; install locked dependencies separately.');}
   const results:CheckResult[]=plan.checks.map(c=>({id:c.id,status:diagnostics.length?'blocked':'not-run',durationMs:0,exitCode:null,output:''}));
-  if(diagnostics.length)return {version:1,results,exitCode:2,diagnostics};
+  const finish=(exitCode:0|1|2,messages:string[]):VerificationReport=>{
+    if(task)for(const [i,result] of results.entries()) {
+      result.workspaceFingerprint??=initialWorkspace!;
+      result.inputEvidenceRef=persistEvidence(root,task,plan.checks[i],{status:result.status,workspaceFingerprint:result.workspaceFingerprint,...inputs.get(result.id)});
+    }
+    return {version:1,results,exitCode,diagnostics:messages};
+  };
+  if(diagnostics.length)return finish(2,diagnostics);
   for(const [i,check] of plan.checks.entries()) {
-    if(signal?.aborted) return {version:1,results,exitCode:1,diagnostics:['Execution cancelled.']};
+    if(signal?.aborted) return finish(1,['Execution cancelled.']);
     const start=Date.now(), result=results[i];
     try {
+      if(task) {
+        result.workspaceFingerprint=taskWorkspace(root,task).fingerprint;
+        inputs.set(check.id,{before:captureCheckInputs(root,check.id)});
+      }
       for(const step of check.steps) {
         const part=await adapter.run(root,step,check.timeoutMs,signal);result.output+=part.output;result.exitCode=part.exitCode;
         if(part.exitCode!==0||part.timedOut) {result.status='failed';break;}
       }
       if(result.status!=='failed')result.status='passed';
     }catch(error){result.status='blocked';result.output=error instanceof Error?error.message:'Process could not start.';}
+    if(task&&inputs.get(check.id)?.before) {
+      let after:CheckInputSnapshot;
+      try {after=captureCheckInputs(root,check.id);}
+      catch {after={version:1,mode:'workspace',checkId:check.id,workspaceFingerprint:taskWorkspace(root,task).fingerprint,reasons:['Effect audit/input capture unavailable after execution.']};}
+      inputs.get(check.id)!.after=after;
+    }
     result.durationMs=Date.now()-start;
-    if(result.status!=='passed')return {version:1,results,exitCode:result.status==='blocked'?2:1,diagnostics:[]};
+    if(result.status!=='passed')return finish(result.status==='blocked'?2:1,[]);
   }
-  return {version:1,results,exitCode:0,diagnostics:[]};
+  return finish(0,[]);
 }

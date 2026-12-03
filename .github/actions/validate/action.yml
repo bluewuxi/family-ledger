@@ -1,5 +1,10 @@
 name: Validate release
 description: Locked build and deterministic core regression checks without cloud credentials
+inputs:
+  selection:
+    description: Full validation, or conservative event-based narrative selection
+    required: false
+    default: full
 runs:
   using: composite
   steps:
@@ -12,16 +17,29 @@ runs:
         cache: pnpm
     - shell: bash
       run: pnpm install --frozen-lockfile
+    - id: selection
+      shell: bash
+      env:
+        VALIDATION_SELECTION: ${{ inputs.selection }}
+      run: pnpm exec tsx scripts/verification/ci-cli.ts "$VALIDATION_SELECTION"
     - shell: bash
+      if: success() && steps.selection.outputs.mode != 'documentation'
       run: pnpm lint
     - shell: bash
+      if: success() && steps.selection.outputs.mode != 'documentation'
       run: pnpm typecheck
     - shell: bash
+      if: success() && steps.selection.outputs.mode != 'documentation'
       run: pnpm build
     - shell: bash
+      run: pnpm verify:docs-tests
+    - shell: bash
+      if: success() && steps.selection.outputs.mode != 'documentation'
+      run: pnpm verify:checks -- run --check verify:ci-policy --check verify:tooling-fixtures --check verify:input-evidence --check verify:docs --check verify:coding-environment --profile core
+    - shell: bash
+      if: success() && steps.selection.outputs.mode == 'documentation'
+      run: pnpm verify:checks -- run --check verify:ci-policy --check verify:docs
+    - shell: bash
+      if: success() && steps.selection.outputs.mode == 'documentation'
       run: |
-        pnpm verify:tooling
-        pnpm verify:docs-tests
-        pnpm verify:docs
-        pnpm verify:checks -- run --check verify:coding-environment
-        pnpm verify:checks -- run --profile core
+        printf '%s\n' 'Narrative documentation validation completed.' 'Lint, typecheck, build, tooling/input-evidence/coding-environment fixtures and the 15 core checks were intentionally not run.' >> "$GITHUB_STEP_SUMMARY"
