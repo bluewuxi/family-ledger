@@ -1,4 +1,5 @@
 import { logCaughtError } from "../utils/errorLogging";
+import { runtimeBucketName } from "@family-ledger/shared";
 import { createHash, randomUUID } from "node:crypto";
 import {
   GetObjectCommand,
@@ -69,7 +70,7 @@ function bucket(): string {
       "PDF 存储尚未配置，请联系管理员。",
       503,
     );
-  return value;
+  return runtimeBucketName(process.env, "attachments");
 }
 export function validatePdfBytes(
   bytes: Uint8Array,

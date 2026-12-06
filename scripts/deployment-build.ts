@@ -4,7 +4,7 @@ import { basename, resolve } from "node:path";
 import { parseTemplate, type JsonObject } from "./deployment-policy";
 
 /** Bundle with the locked workspace dependencies, avoiding SAM's pnpm source-tree copier. */
-export async function buildLambdaArtifacts(): Promise<string> {
+export async function buildLambdaArtifacts(outputRoot = resolve(".aws-sam", "ci-build")): Promise<string> {
   const template = parseTemplate(readFileSync("infra/aws/template.yaml", "utf8"));
   for (const [name, resource] of Object.entries(template.Resources as Record<string, JsonObject>)) {
     if (resource.Type !== "AWS::Serverless::Function") continue;
@@ -17,13 +17,13 @@ export async function buildLambdaArtifacts(): Promise<string> {
     const module = basename(entries[0]).replace(/\.ts$/, "");
     const handler = String(props.Handler).split("/").at(-1);
     if (!handler?.startsWith(`${module}.`)) throw new Error("Lambda handler does not match its bundled entry point.");
-    const directory = resolve(".aws-sam", "ci-build", name);
+    const directory = resolve(outputRoot, name);
     mkdirSync(directory, { recursive: true });
     await build({ entryPoints: [entries[0]], outfile: resolve(directory, `${module}.js`), bundle: true, platform: "node", format: "cjs", target: String(config.Target), minify: config.Minify === true, sourcemap: config.Sourcemap === true, logLevel: "silent" });
     props.CodeUri = directory;
     props.Handler = handler;
   }
-  const path = resolve(".aws-sam", "ci-build", "template.json");
+  const path = resolve(outputRoot, "template.json");
   writeFileSync(path, JSON.stringify(template));
   return path;
 }

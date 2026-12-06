@@ -1,3 +1,5 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
+rejectLegacyOperation();
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import dotenv from 'dotenv';

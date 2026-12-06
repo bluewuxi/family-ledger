@@ -1,3 +1,5 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
+rejectLegacyOperation();
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { createClient } from "@supabase/supabase-js";
 import Decimal from "decimal.js";

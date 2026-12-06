@@ -1,9 +1,11 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolveSecureParameter } from "../apps/api/src/config/ssm";
 
 /** Test environment only; credentials stay in the child process environment. */
 export async function testDatabaseSql() {
+  rejectLegacyOperation();
   const psql = "C:/Program Files/PostgreSQL/17/bin/psql.exe";
   if (!existsSync(psql)) throw new Error("PostgreSQL 17 psql was not found.");
   const required = (name: string) => { const value = process.env[name]; if (!value) throw new Error(`Missing ${name}.`); return value; };

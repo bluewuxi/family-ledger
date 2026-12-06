@@ -60,6 +60,11 @@
     "scripts/verify-ci-policy.ts",
     "scripts/verify-input-evidence.ts",
     "apps/web/verify-distribution-client.ts",
-    "apps/web/verify-chart-presentation.ts"
+    "apps/web/verify-chart-presentation.ts",
+    "scripts/fl-rebuild/**/*.ts",
+    "scripts/verify-fl-*.ts",
+    "scripts/bootstrap-fl-test.ts",
+    "scripts/deploy-fl-test-ci.ts",
+    "scripts/fl-inventory.ts"
   ]
 }

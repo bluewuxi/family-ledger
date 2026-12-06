@@ -1,5 +1,7 @@
 import { AuthStateRepository } from "../repositories/authStateRepository";
+import { runtimeAuthTableName } from "@family-ledger/shared";
 let repository: AuthStateRepository | undefined;
 export function getAuthStateRepository(): AuthStateRepository {
- return repository ??= new AuthStateRepository(process.env.AUTH_TABLE_NAME ?? "");
+ const tableName = runtimeAuthTableName(process.env);
+ return repository ??= new AuthStateRepository(tableName);
 }

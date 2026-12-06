@@ -346,7 +346,7 @@ async function main() {
   const csvBytes = Buffer.from(fixtures.bnz),
     csvHash = createHash("sha256").update(csvBytes).digest("hex");
   const priorBucket = process.env.STATEMENT_BUCKET_NAME;
-  process.env.STATEMENT_BUCKET_NAME = "synthetic-test-only";
+  Object.assign(process.env, {PROJECT_ID:"family-ledger",RESOURCE_PREFIX:"fl",ENVIRONMENT_NAME:"test",DATABASE_BINDING_STATE:"bound",ENABLE_RUNTIME:"true",ENDPOINT_BINDING_STATE:"resolved",EXPECTED_AWS_ACCOUNT_ID:"000000000000",AWS_REGION:"ap-southeast-2",STATEMENT_BUCKET_NAME:"fl-test-attachments-000000000000-ap-southeast-2"});
   const deps = {
     ...importDependencies,
     getBatch: async () => batch,

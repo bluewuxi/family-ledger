@@ -1,7 +1,9 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { infrastructureManifest, migrationManifest, approval } from "./deployment-manifests";
 import { acquireLock, command, getStack, headSha, isStableStack, putState, summary } from "./deployment-runtime";
 
 function main(): void {
+  rejectLegacyOperation();
   if (process.env.GITHUB_ACTIONS) throw new Error("Registration is operator-only, never a deployment workflow operation.");
   const [kind, commit, evidence] = process.argv.slice(2);
   if (!["migrations", "infrastructure", "bootstrap"].includes(kind) || !/^[a-f0-9]{40}$/.test(commit ?? "") || commit !== headSha() || !evidence) throw new Error("Usage: register-test-deployment <migrations|infrastructure|bootstrap> <full HEAD SHA> <verification-evidence-reference>");

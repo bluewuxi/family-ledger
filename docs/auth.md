@@ -42,7 +42,7 @@ Revalidating an unchanged browser session does not invalidate in-flight private 
 
 No public registration, invitations, email editing UI, email recovery or social login. Operators provision users and recover the administrator using masked-input tooling; see [recovery](operations/auth-recovery.md). Settings lists existing app users, manages roles/active status, changes the caller's password and resets another user's password. Login recovery guidance asks users to contact an administrator.
 
-Ledger backups contain stable application identities, roles and preferences, not credentials/sessions. Old backups need explicit reviewed identity mappings. DDB recovery must discard all old verifiers and sessions, including inactive users, before fresh credential provisioning. Do not directly reconnect a restored auth table.
+Ledger backups contain stable application identities, roles and preferences, not credentials/sessions. Old backups need explicit reviewed identity mappings. Historical DDB/PITR recovery must discard all old verifiers and sessions, including inactive users, before fresh credential provisioning; never directly reconnect a restored auth table. A separately authorized [current-verifier transfer](operations/auth-recovery.md#current-verifier-transfer-into-an-isolated-environment) may instead copy only enabled users' current live-source verifiers into an isolated environment with matching identities, advancing target versions and importing no sessions/rate counters. This does not restore historical passwords or synchronize future changes.
 
 ## Secret boundaries
 
@@ -54,6 +54,12 @@ Server database/service credentials and the trading-password gate verifier remai
 
 Trading account passwords retain the independent shared extra-password gate. Its SSM SecureString is `empty` before setup or a salted scrypt verifier. Only the explicitly gated reveal endpoint may return an account trading password. Ordinary DTOs, logs, backups and persistent browser storage exclude it. Admin alone updates account trading passwords and the gate. Extra-password throttling remains a separate open hardening decision.
 
+For the separately authorized [new TEST dependency copy](operations/fl-test-rebuild.md#one-time-external-dependency-copy), the operator may transfer account trading-password parameters and the gate verifier directly between verified SSM namespaces in memory, without exposing values or storing plaintext backups. This preserves the gate requirement. That SSM/S3 copy leaves DDB unchanged; the separately authorized current-verifier transfer changes only enabled users' target credentials and never imports old sessions/rate counters.
+
 ## Investment group authorization (local implementation)
 
 GET/POST /investment-groups and PUT/DELETE /investment-groups/:id are administrator-only, including global configuration reads. Restricted sessions remain denied. Viewer/admin dashboard reads expose classification only for contributing authorized holdings, with no hidden member names or configured counts. SQL mutation additionally requires an active administrator. This introduces no new role, grant domain or permission model.
+
+## Rebuild resource binding
+
+The feature rebuild validates runtime identity, bound/activated readiness and the exact `fl-test-auth` table before constructing real authentication storage, including rate-limit writes. Injected repositories remain available to isolated fixtures. Trading paths use `/fl/{environment}/secrets/trading/gate-verifier` and `/fl/{environment}/secrets/trading/accounts/{uuid}/password`, with tags on initial creation and unchanged reveal/extra-password/role gates. No credentials, sessions or old trading secrets are imported by offline implementation; initialization is a separately authorized handoff. See the [rebuild runbook](operations/fl-test-rebuild.md).

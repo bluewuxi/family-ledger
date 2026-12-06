@@ -1,3 +1,4 @@
+import { runtimeJobFunction } from "@family-ledger/shared";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import type {
   AuthenticatedUser,
@@ -230,8 +231,8 @@ function parseRetrievalRequest(body: unknown): DataMaintenanceRetrievalRequest {
 }
 
 function getTargetFunctions(kind: DataMaintenanceRetrievalKind): string[] {
-  const fxFunctionName = process.env.UPDATE_FX_RATES_FUNCTION_NAME;
-  const priceFunctionName = process.env.UPDATE_PRICES_FUNCTION_NAME;
+  const fxFunctionName = runtimeJobFunction(process.env, "update-fx-rates");
+  const priceFunctionName = runtimeJobFunction(process.env, "update-prices");
 
   if (kind === "exchange_rates") {
     return fxFunctionName ? [fxFunctionName] : [];

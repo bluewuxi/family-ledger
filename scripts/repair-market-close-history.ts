@@ -1,3 +1,4 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { createClient } from "@supabase/supabase-js";
 import { config as loadDotenv } from "dotenv";
@@ -61,6 +62,7 @@ if (isMainModule()) {
 }
 
 async function main(): Promise<void> {
+  rejectLegacyOperation();
   loadDotenv({ path: `.env.${envName}`, quiet: true });
   const supabaseUrl = requiredEnv("SUPABASE_URL");
   const supabaseProjectRef = getSupabaseProjectRef(supabaseUrl);

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { runtimeBucketName } from "@family-ledger/shared";
 import {
   CopyObjectCommand,
   GetObjectCommand,
@@ -29,7 +30,7 @@ const client = new S3Client({});
 function bucket(): string {
   if (!process.env.STATEMENT_BUCKET_NAME)
     throw new ApiRequestError("INTERNAL_ERROR", "文件存储尚未配置。", 503);
-  return process.env.STATEMENT_BUCKET_NAME;
+  return runtimeBucketName(process.env, "attachments");
 }
 export const importDependencies = {
   getBatch: repo.getStatement,

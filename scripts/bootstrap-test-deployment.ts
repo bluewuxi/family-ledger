@@ -1,8 +1,10 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { acquireLock, aws, command, getStack, isStableStack, jsonFile, output, readParameters, region, stackName, statePrefix, summary } from "./deployment-runtime";
 import { parseTemplate, type JsonObject } from "./deployment-policy";
 
 /** Operator-run bootstrap, separate from the application stack and inaccessible to CI. */
 function main(): void {
+  rejectLegacyOperation();
   if (process.env.GITHUB_ACTIONS) throw new Error("Bootstrap is operator-only.");
   const repo = JSON.parse(command("gh", ["repo", "view", "--json", "nameWithOwner"])).nameWithOwner as string;
   const oidc = JSON.parse(command("gh", ["api", `repos/${repo}/actions/oidc/customization/sub`])) as { use_default: boolean; sub_claim_prefix: string };
@@ -85,6 +87,7 @@ function main(): void {
 }
 let releaseLock: (() => void) | undefined;
 try {
+  rejectLegacyOperation();
   if (process.env.GITHUB_ACTIONS) throw new Error("Bootstrap is operator-only.");
   releaseLock = acquireLock(`operator:bootstrap:${Date.now()}`);
   main();

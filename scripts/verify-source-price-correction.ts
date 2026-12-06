@@ -5,9 +5,10 @@ import { insertInstrumentPriceIfNotExists } from "../apps/jobs/src/repositories/
 /** Exercise the real repository against synthetic HTTP/RPC transports only. */
 async function main() {
   const originalFetch = globalThis.fetch, originalSend = SSMClient.prototype.send;
-  process.env.SUPABASE_URL = "https://price.fixture.invalid";
+  Object.assign(process.env, { PROJECT_ID: "family-ledger", RESOURCE_PREFIX: "fl", ENVIRONMENT_NAME: "test", DATABASE_BINDING_STATE: "bound", ENDPOINT_BINDING_STATE: "resolved", ENABLE_RUNTIME: "true", EXPECTED_SUPABASE_PROJECT_REF: "fixtureproject" });
+  process.env.SUPABASE_URL = "https://fixtureproject.supabase.co";
   process.env.AWS_REGION = "ap-southeast-2";
-  process.env.SUPABASE_SECRET_KEY_SSM_PARAM = "/fixture/key";
+  process.env.SUPABASE_SECRET_KEY_SSM_PARAM = "/fl/test/secrets/supabase/service-key";
   SSMClient.prototype.send = (async () => ({ Parameter: { Value: "fixture-key" } })) as typeof SSMClient.prototype.send;
   let claims = 0, revisions = 0;
   const row = { id: "fixture-price", instrument_id: "fixture", price_date: "2026-11-02", close_price: "100.0000000000", currency: "USD", provider: "Yahoo Finance", source_symbol: "TEST", is_adjusted: false, is_estimated: false, fetched_at: "2026-11-03T00:00:00Z", created_at: "2026-11-03T00:00:00Z", updated_at: "2026-11-03T00:00:00Z" };

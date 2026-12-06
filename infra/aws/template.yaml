@@ -1,7 +1,6 @@
-AWSTemplateFormatVersion: "2010-09-09"
+AWSTemplateFormatVersion: 2010-09-09
 Transform: AWS::Serverless-2016-10-31
-Description: family-ledger serverless web, API, and scheduled jobs infrastructure.
-
+Description: Family Ledger isolated, initially disconnected serverless environment.
 Parameters:
   EnvironmentName:
     Type: String
@@ -9,73 +8,126 @@ Parameters:
       - test
       - prod
     Description: Deployment environment.
-
   HostedZoneId:
-    Type: AWS::Route53::HostedZone::Id
+    Type: String
     Description: Route 53 hosted zone id for kidrawer.com.
-
+    Default: ""
   WebDomainName:
     Type: String
     Description: Web app domain name.
-
+    Default: test-fund.kidrawer.com
+    AllowedPattern: (test-)?fund[.]kidrawer[.]com
   ApiDomainName:
     Type: String
     Description: API custom domain name.
-
+    Default: test-fund-api.kidrawer.com
+    AllowedPattern: (test-)?fund-api[.]kidrawer[.]com
   CloudFrontCertificateArn:
     Type: String
     Description: ACM certificate ARN in us-east-1 for CloudFront.
-
+    Default: ""
   SupabaseUrl:
     Type: String
     Default: ""
     Description: Supabase project URL. Leave empty when using SupabaseUrlSsmParam.
-
   SupabaseUrlSsmParam:
     Type: String
     Default: ""
     Description: Optional SSM SecureString parameter path for the Supabase project URL.
-
   SupabaseServiceKeySsmParam:
     Type: String
     Description: SSM SecureString parameter path for the Supabase service role key.
-
+    Default: ""
   EnableScheduledJobs:
     Type: String
     AllowedValues:
       - "true"
       - "false"
-    Default: "true"
+    Default: "false"
     Description: Whether EventBridge schedules should be enabled after deploy.
-
   ScheduledJobsTimezone:
     Type: String
     Default: Asia/Shanghai
     Description: Time zone used to evaluate scheduled market data and snapshot jobs.
-
   UpdateFxRatesScheduleExpression:
     Type: String
-    Default: "cron(5 6 ? * TUE-SAT *)"
+    Default: cron(5 6 ? * TUE-SAT *)
     Description: EventBridge Scheduler cron expression for the FX rate update job.
-
   UpdatePricesScheduleExpression:
     Type: String
-    Default: "cron(10 6 ? * TUE-SAT *)"
+    Default: cron(10 6 ? * TUE-SAT *)
     Description: EventBridge Scheduler cron expression for the instrument price update job.
-
   GeneratePortfolioSnapshotsScheduleExpression:
     Type: String
-    Default: "cron(30 6 * * ? *)"
+    Default: cron(30 6 * * ? *)
     Description: EventBridge Scheduler cron expression for the portfolio snapshot job.
-
   BackupLedgerDataScheduleExpression:
     Type: String
-    Default: "cron(0 7 * * ? *)"
+    Default: cron(0 7 * * ? *)
     Description: EventBridge Scheduler cron expression for the ledger data backup job.
-
+  DomainMode:
+    Type: String
+    AllowedValues:
+      - generated
+      - custom
+    Default: generated
+  DatabaseBindingState:
+    Type: String
+    AllowedValues:
+      - unbound
+      - bound
+    Default: unbound
+  EndpointBindingState:
+    Type: String
+    AllowedValues:
+      - unresolved
+      - resolved
+    Default: unresolved
+  EnableRuntime:
+    Type: String
+    AllowedValues:
+      - "true"
+      - "false"
+    Default: "false"
+  ExpectedSupabaseProjectRef:
+    Type: String
+    Default: ""
+  DatabaseReadinessEvidence:
+    Type: String
+    Default: ""
+  BoundWebOrigin:
+    Type: String
+    Default: ""
+  BoundApiOrigin:
+    Type: String
+    Default: ""
+  BoundStorageOrigin:
+    Type: String
+    Default: ""
+  ProvisioningAttempt:
+    Type: String
+    AllowedPattern: "[a-zA-Z0-9-]{8,80}"
 Conditions:
-  ScheduledJobsEnabled: !Equals [!Ref EnableScheduledJobs, "true"]
-
+  ScheduledJobsEnabled:
+    Fn::Equals:
+      - Ref: EnableScheduledJobs
+      - "true"
+  CustomDomains:
+    Fn::Equals:
+      - Ref: DomainMode
+      - custom
+  DatabaseBound:
+    Fn::Equals:
+      - Ref: DatabaseBindingState
+      - bound
+  RuntimeEnabled:
+    Fn::Equals:
+      - Ref: EnableRuntime
+      - "true"
+  EndpointsResolved:
+    Fn::Equals:
+      - Ref: EndpointBindingState
+      - resolved
 Globals:
   Function:
     Runtime: nodejs22.x
@@ -86,64 +138,151 @@ Globals:
     Environment:
       Variables:
         NODE_OPTIONS: --enable-source-maps
-        SUPABASE_URL: !Ref SupabaseUrl
-        SUPABASE_URL_PARAM: !Ref SupabaseUrlSsmParam
-        SUPABASE_SECRET_KEY_SSM_PARAM: !Ref SupabaseServiceKeySsmParam
-        TRADING_PASSWORD_SSM_PREFIX: !Sub /family-ledger/${EnvironmentName}_trading_account_password_
-        TRADING_PASSWORD_GATE_SSM_PARAM: !Sub /family-ledger/${EnvironmentName}_trading_password_gate
-
+        SUPABASE_URL:
+          Fn::If:
+            - DatabaseBound
+            - Ref: SupabaseUrl
+            - &a1
+              Ref: AWS::NoValue
+        SUPABASE_URL_PARAM:
+          Fn::If:
+            - DatabaseBound
+            - Fn::Sub: /fl/${EnvironmentName}/secrets/supabase/url
+            - *a1
+        SUPABASE_SECRET_KEY_SSM_PARAM:
+          Fn::If:
+            - DatabaseBound
+            - Fn::Sub: /fl/${EnvironmentName}/secrets/supabase/service-key
+            - *a1
+        TRADING_PASSWORD_SSM_PREFIX:
+          Fn::Sub: /fl/${EnvironmentName}/secrets/trading/accounts/
+        TRADING_PASSWORD_GATE_SSM_PARAM:
+          Fn::Sub: /fl/${EnvironmentName}/secrets/trading/gate-verifier
+        PROJECT_ID: family-ledger
+        RESOURCE_PREFIX: fl
+        ENVIRONMENT_NAME:
+          Ref: EnvironmentName
+        DATABASE_BINDING_STATE:
+          Ref: DatabaseBindingState
+        ENABLE_RUNTIME:
+          Ref: EnableRuntime
+        ENDPOINT_BINDING_STATE:
+          Ref: EndpointBindingState
+        EXPECTED_SUPABASE_PROJECT_REF:
+          Fn::If:
+            - DatabaseBound
+            - Ref: ExpectedSupabaseProjectRef
+            - *a1
+        EXPECTED_AWS_ACCOUNT_ID:
+          Ref: AWS::AccountId
 Resources:
   LogRetentionRole:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
-        Version: "2012-10-17"
+        Version: 2012-10-17
         Statement:
           - Effect: Allow
-            Principal: { Service: lambda.amazonaws.com }
+            Principal:
+              Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
         - PolicyName: ManageProjectLogRetention
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: 2012-10-17
             Statement:
               - Effect: Allow
-                Action: [logs:CreateLogGroup, logs:PutRetentionPolicy, logs:CreateLogStream, logs:PutLogEvents]
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - logs:TagResource
+                  - logs:ListTagsForResource
                 Resource:
-                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/family-ledger-${EnvironmentName}-api:*
-                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/family-ledger-${EnvironmentName}-update-fx-rates:*
-                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/family-ledger-${EnvironmentName}-update-prices:*
-                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/family-ledger-${EnvironmentName}-portfolio-snapshots:*
-                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/family-ledger-${EnvironmentName}-backup-ledger-data:*
-                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/family-ledger-${EnvironmentName}-log-retention:*
-
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-api:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-update-fx-rates:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-update-prices:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-portfolio-snapshots:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-backup-ledger-data:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-log-retention:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-api
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-update-fx-rates
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-update-prices
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-portfolio-snapshots
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-backup-ledger-data
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-log-retention
+        - PolicyName: WriteOwnedLogs
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-update-fx-rates:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-update-prices:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-portfolio-snapshots:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-backup-ledger-data:*
+      RoleName:
+        Fn::Sub: fl-${EnvironmentName}-log-retention-role
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: observability
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
   LogRetentionFunction:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: !Sub family-ledger-${EnvironmentName}-log-retention
+      FunctionName:
+        Fn::Sub: fl-${EnvironmentName}-log-retention
       Runtime: nodejs22.x
       Handler: index.handler
-      Role: !GetAtt LogRetentionRole.Arn
+      Role:
+        Fn::GetAtt:
+          - LogRetentionRole
+          - Arn
       Timeout: 60
       Code:
-        ZipFile: |
-          const { CloudWatchLogsClient, CreateLogGroupCommand, PutRetentionPolicyCommand } = require('@aws-sdk/client-cloudwatch-logs');
+        ZipFile: >
+          const { CloudWatchLogsClient, CreateLogGroupCommand, PutRetentionPolicyCommand, ListTagsForResourceCommand } =
+          require('@aws-sdk/client-cloudwatch-logs');
+
           const https = require('node:https');
+
           exports.handler = async event => {
             let status = 'SUCCESS';
             let reason = 'Project log retention configured.';
             try {
               if (event.RequestType !== 'Delete') {
                 const client = new CloudWatchLogsClient({});
+                const prefix = event.ResourceProperties.NamePrefix;
+                if (!/^\/aws\/lambda\/fl-(test|prod)-$/.test(prefix)) throw new Error('Invalid new-log namespace');
                 for (const logGroupName of event.ResourceProperties.LogGroupNames) {
-                  try { await client.send(new CreateLogGroupCommand({ logGroupName })); }
-                  catch (error) { if (error.name !== 'ResourceAlreadyExistsException') throw error; }
+                  if (!logGroupName.startsWith(prefix) || !event.ResourceProperties.LogGroupTags[logGroupName.slice(prefix.length)]) throw new Error('Unapproved log group');
+                  try { await client.send(new CreateLogGroupCommand({ logGroupName, tags: event.ResourceProperties.LogGroupTags[logGroupName.slice(prefix.length)] })); }
+                  catch (error) {
+                    if (error.name !== 'ResourceAlreadyExistsException') throw error;
+                    const existing = await client.send(new ListTagsForResourceCommand({ resourceArn: event.ResourceProperties.LogArnPrefix + logGroupName }));
+                    const expected = event.ResourceProperties.LogGroupTags[logGroupName.slice(prefix.length)];
+                    if (Object.entries(expected).some(([key, value]) => existing.tags?.[key] !== value)) throw new Error('Unowned existing log group');
+                  }
                   await client.send(new PutRetentionPolicyCommand({ logGroupName, retentionInDays: Number(event.ResourceProperties.RetentionInDays) }));
                 }
               }
             } catch (error) {
               status = 'FAILED'; reason = 'Project log retention configuration failed.';
-              console.error(JSON.stringify({ level: 'ERROR', operation: 'log-retention', name: error.name, code: error.code, message: error.message }));
+              console.error(JSON.stringify({ level: 'ERROR', operation: 'log-retention', name: error.name }));
             }
             const body = JSON.stringify({ Status: status, Reason: reason, PhysicalResourceId: event.PhysicalResourceId || 'project-log-retention',
               StackId: event.StackId, RequestId: event.RequestId, LogicalResourceId: event.LogicalResourceId });
@@ -154,155 +293,272 @@ Resources:
               req.on('error', reject); req.end(body);
             });
           };
-
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: observability
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      LoggingConfig:
+        LogGroup:
+          Ref: LogRetentionLogGroup
   ProjectLogRetention:
     Type: Custom::ProjectLogRetention
     Properties:
-      ServiceToken: !GetAtt LogRetentionFunction.Arn
+      ServiceToken:
+        Fn::GetAtt:
+          - LogRetentionFunction
+          - Arn
       RetentionInDays: 30
       LogGroupNames:
-        - !Sub /aws/lambda/family-ledger-${EnvironmentName}-api
-        - !Sub /aws/lambda/family-ledger-${EnvironmentName}-update-fx-rates
-        - !Sub /aws/lambda/family-ledger-${EnvironmentName}-update-prices
-        - !Sub /aws/lambda/family-ledger-${EnvironmentName}-portfolio-snapshots
-        - !Sub /aws/lambda/family-ledger-${EnvironmentName}-backup-ledger-data
-        - !Sub /aws/lambda/family-ledger-${EnvironmentName}-log-retention
-
+        - Fn::Sub: /aws/lambda/fl-${EnvironmentName}-api
+        - Fn::Sub: /aws/lambda/fl-${EnvironmentName}-update-fx-rates
+        - Fn::Sub: /aws/lambda/fl-${EnvironmentName}-update-prices
+        - Fn::Sub: /aws/lambda/fl-${EnvironmentName}-portfolio-snapshots
+        - Fn::Sub: /aws/lambda/fl-${EnvironmentName}-backup-ledger-data
+        - Fn::Sub: /aws/lambda/fl-${EnvironmentName}-log-retention
+      LogGroupTags:
+        api:
+          Project: family-ledger
+          Environment:
+            Ref: EnvironmentName
+          Component: api
+          Deployment:
+            Fn::Sub: fl-${EnvironmentName}
+          ProvisioningAttempt:
+            Ref: ProvisioningAttempt
+        update-fx-rates:
+          Project: family-ledger
+          Environment:
+            Ref: EnvironmentName
+          Component: jobs
+          Deployment:
+            Fn::Sub: fl-${EnvironmentName}
+          ProvisioningAttempt:
+            Ref: ProvisioningAttempt
+        update-prices:
+          Project: family-ledger
+          Environment:
+            Ref: EnvironmentName
+          Component: jobs
+          Deployment:
+            Fn::Sub: fl-${EnvironmentName}
+          ProvisioningAttempt:
+            Ref: ProvisioningAttempt
+        portfolio-snapshots:
+          Project: family-ledger
+          Environment:
+            Ref: EnvironmentName
+          Component: jobs
+          Deployment:
+            Fn::Sub: fl-${EnvironmentName}
+          ProvisioningAttempt:
+            Ref: ProvisioningAttempt
+        backup-ledger-data:
+          Project: family-ledger
+          Environment:
+            Ref: EnvironmentName
+          Component: backup
+          Deployment:
+            Fn::Sub: fl-${EnvironmentName}
+          ProvisioningAttempt:
+            Ref: ProvisioningAttempt
+        log-retention:
+          Project: family-ledger
+          Environment:
+            Ref: EnvironmentName
+          Component: observability
+          Deployment:
+            Fn::Sub: fl-${EnvironmentName}
+          ProvisioningAttempt:
+            Ref: ProvisioningAttempt
+      NamePrefix:
+        Fn::Sub: /aws/lambda/fl-${EnvironmentName}-
+      LogArnPrefix:
+        Fn::Sub: "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:"
+    DependsOn:
+      - ApiLogGroup
+      - UpdateFxRatesLogGroup
+      - UpdatePricesLogGroup
+      - PortfolioSnapshotsLogGroup
+      - BackupLedgerDataLogGroup
+      - LogRetentionLogGroup
   LambdaExecutionRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: !Sub family-ledger-${EnvironmentName}-lambda-role
+      RoleName:
+        Fn::Sub: fl-${EnvironmentName}-jobs-role
       AssumeRolePolicyDocument:
-        Version: "2012-10-17"
+        Version: 2012-10-17
         Statement:
           - Effect: Allow
             Principal:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
-      ManagedPolicyArns:
-        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
       Policies:
-        - PolicyName: ReadApiErrors
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action: [logs:FilterLogEvents]
-                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/family-ledger-${EnvironmentName}-api:*
-        - PolicyName: ReadFamilyLedgerParameters
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action:
-                  - ssm:GetParameter
-                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/family-ledger/${EnvironmentName}_*
-              - Effect: Allow
-                Action:
-                  - ssm:PutParameter
-                  - ssm:DeleteParameter
-                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/family-ledger/${EnvironmentName}_trading_account_password_*
-              - Effect: Allow
-                Action:
-                  - ssm:PutParameter
-                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/family-ledger/${EnvironmentName}_trading_password_gate
-        - PolicyName: StatementAttachments
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [s3:PutObject, s3:GetObject, s3:GetObjectVersion]
-                Resource: !Sub ${StatementBucket.Arn}/statements/*
         - PolicyName: ArchiveFundRockSourceDocuments
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: 2012-10-17
             Statement:
               - Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub ${MarketDataSourceArchiveBucket.Arn}/source-responses/${EnvironmentName}/fundrock/*
+                Resource:
+                  Fn::Sub: ${MarketDataSourceArchiveBucket.Arn}/source-responses/${EnvironmentName}/fundrock/*
               - Effect: Allow
                 Action: s3:GetObject
-                Resource: !Sub ${MarketDataSourceArchiveBucket.Arn}/source-responses/${EnvironmentName}/fundrock/*/bodies/*
+                Resource:
+                  Fn::Sub: ${MarketDataSourceArchiveBucket.Arn}/source-responses/${EnvironmentName}/fundrock/*/bodies/*
         - PolicyName: WriteFamilyLedgerBackups
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: 2012-10-17
             Statement:
               - Effect: Allow
                 Action:
                   - s3:PutObject
-                Resource: !Sub ${LedgerBackupBucket.Arn}/backups/${EnvironmentName}/*
+                Resource:
+                  Fn::Sub: ${LedgerBackupBucket.Arn}/backups/${EnvironmentName}/*
+        - PolicyName: WriteOwnedLogs
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-update-fx-rates:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-update-prices:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-portfolio-snapshots:*
+                  - Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-backup-ledger-data:*
+        - PolicyName: ReadOwnedDatabase
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/secrets/supabase/url
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/secrets/supabase/service-key
       Tags:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: jobs
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
   ApiExecutionRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: !Sub family-ledger-${EnvironmentName}-api-role
+      RoleName:
+        Fn::Sub: fl-${EnvironmentName}-api-role
       AssumeRolePolicyDocument:
-        Version: "2012-10-17"
+        Version: 2012-10-17
         Statement:
           - Effect: Allow
             Principal:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
-      ManagedPolicyArns:
-        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
       Policies:
         - PolicyName: ReadApiErrors
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: 2012-10-17
             Statement:
               - Effect: Allow
-                Action: [logs:FilterLogEvents]
-                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/family-ledger-${EnvironmentName}-api:*
+                Action:
+                  - logs:FilterLogEvents
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-api:*
         - PolicyName: ReadFamilyLedgerParameters
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: 2012-10-17
             Statement:
               - Effect: Allow
                 Action:
                   - ssm:GetParameter
-                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/family-ledger/${EnvironmentName}_*
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/secrets/supabase/url
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/secrets/supabase/service-key
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/secrets/trading/gate-verifier
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/secrets/trading/accounts/*/password
               - Effect: Allow
                 Action:
                   - ssm:PutParameter
                   - ssm:DeleteParameter
-                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/family-ledger/${EnvironmentName}_trading_account_password_*
+                  - ssm:AddTagsToResource
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/secrets/trading/accounts/*/password
               - Effect: Allow
                 Action:
                   - ssm:PutParameter
-                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/family-ledger/${EnvironmentName}_trading_password_gate
+                  - ssm:AddTagsToResource
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/secrets/trading/gate-verifier
         - PolicyName: StatementAttachments
           PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [s3:PutObject, s3:GetObject, s3:GetObjectVersion]
-                Resource: !Sub ${StatementBucket.Arn}/statements/*
-        - PolicyName: WriteFamilyLedgerBackups
-          PolicyDocument:
-            Version: "2012-10-17"
+            Version: 2012-10-17
             Statement:
               - Effect: Allow
                 Action:
                   - s3:PutObject
-                Resource: !Sub ${LedgerBackupBucket.Arn}/backups/${EnvironmentName}/*
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                Resource:
+                  Fn::Sub: ${StatementBucket.Arn}/statements/*
         - PolicyName: AuthenticationState
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: 2012-10-17
             Statement:
               - Effect: Allow
-                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:ConditionCheckItem]
-                Resource: !GetAtt AuthTable.Arn
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:ConditionCheckItem
+                Resource:
+                  Fn::GetAtt:
+                    - AuthTable
+                    - Arn
+        - PolicyName: WriteOwnedLogs
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-api:*
       Tags:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: api
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
   AuthTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
@@ -326,8 +582,18 @@ Resources:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: auth
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      TableName:
+        Fn::Sub: fl-${EnvironmentName}-auth
   StatementBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -355,31 +621,52 @@ Resources:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
       CorsConfiguration:
-        CorsRules:
-          - AllowedOrigins:
-              - !Sub https://${WebDomainName}
-              - http://127.0.0.1:5181
-            AllowedMethods: [POST]
-            AllowedHeaders: ['*']
-            MaxAge: 300
-
+        Fn::If:
+          - EndpointsResolved
+          - CorsRules:
+              - AllowedOrigins:
+                  - Ref: BoundWebOrigin
+                AllowedMethods:
+                  - POST
+                AllowedHeaders:
+                  - content-type
+                MaxAge: 300
+          - *a1
+      BucketName:
+        Fn::Sub: fl-${EnvironmentName}-attachments-${AWS::AccountId}-${AWS::Region}
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: attachments
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
   StatementBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
-      Bucket: !Ref StatementBucket
+      Bucket:
+        Ref: StatementBucket
       PolicyDocument:
-        Version: '2012-10-17'
+        Version: 2012-10-17
         Statement:
           - Effect: Deny
-            Principal: '*'
+            Principal: "*"
             Action: s3:*
             Resource:
-              - !GetAtt StatementBucket.Arn
-              - !Sub ${StatementBucket.Arn}/*
+              - Fn::GetAtt:
+                  - StatementBucket
+                  - Arn
+              - Fn::Sub: ${StatementBucket.Arn}/*
             Condition:
               Bool:
-                aws:SecureTransport: 'false'
-
+                aws:SecureTransport: "false"
   WebBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -394,8 +681,24 @@ Resources:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: web
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      BucketName:
+        Fn::Sub: fl-${EnvironmentName}-web-${AWS::AccountId}-${AWS::Region}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
   MarketDataSourceArchiveBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -414,32 +717,45 @@ Resources:
         Rules:
           - Id: ExpireFundRockEvidence
             Status: Enabled
-            Prefix: !Sub source-responses/${EnvironmentName}/fundrock/
+            Prefix:
+              Fn::Sub: source-responses/${EnvironmentName}/fundrock/
             ExpirationInDays: 90
       Tags:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: market-data
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      BucketName:
+        Fn::Sub: fl-${EnvironmentName}-market-data-${AWS::AccountId}-${AWS::Region}
   MarketDataSourceArchiveBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
-      Bucket: !Ref MarketDataSourceArchiveBucket
+      Bucket:
+        Ref: MarketDataSourceArchiveBucket
       PolicyDocument:
-        Version: "2012-10-17"
+        Version: 2012-10-17
         Statement:
           - Sid: RequireTls
             Effect: Deny
             Principal: "*"
             Action: s3:*
             Resource:
-              - !GetAtt MarketDataSourceArchiveBucket.Arn
-              - !Sub ${MarketDataSourceArchiveBucket.Arn}/*
+              - Fn::GetAtt:
+                  - MarketDataSourceArchiveBucket
+                  - Arn
+              - Fn::Sub: ${MarketDataSourceArchiveBucket.Arn}/*
             Condition:
               Bool:
                 aws:SecureTransport: false
-
   LedgerBackupBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -461,37 +777,61 @@ Resources:
             ExpirationInDays: 30
             NoncurrentVersionExpiration:
               NoncurrentDays: 30
-            Prefix: !Sub backups/${EnvironmentName}/
+            Prefix:
+              Fn::Sub: backups/${EnvironmentName}/
           - Id: DeleteExpiredLedgerBackupMarkers
             Status: Enabled
             ExpiredObjectDeleteMarker: true
-            Prefix: !Sub backups/${EnvironmentName}/
+            Prefix:
+              Fn::Sub: backups/${EnvironmentName}/
       Tags:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: backup
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      BucketName:
+        Fn::Sub: fl-${EnvironmentName}-backup-${AWS::AccountId}-${AWS::Region}
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
   WebOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
       OriginAccessControlConfig:
-        Name: !Sub family-ledger-${EnvironmentName}-web-oac
-        Description: !Sub CloudFront access to family-ledger ${EnvironmentName} web bucket.
+        Name:
+          Fn::Sub: fl-${EnvironmentName}-web-oac
+        Description:
+          Fn::Sub: CloudFront access to family-ledger ${EnvironmentName} web bucket.
         OriginAccessControlOriginType: s3
         SigningBehavior: always
         SigningProtocol: sigv4
-
   WebSecurityHeadersPolicy:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
       ResponseHeadersPolicyConfig:
-        Name: !Sub family-ledger-${EnvironmentName}-web-security-headers
-        Comment: !Sub Security headers for the family-ledger ${EnvironmentName} web app.
+        Name:
+          Fn::Sub: fl-${EnvironmentName}-web-security-headers
+        Comment:
+          Fn::Sub: Security headers for the family-ledger ${EnvironmentName} web app.
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             Override: true
-            ContentSecurityPolicy: !Sub "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://${ApiDomainName} https://${StatementBucket.RegionalDomainName}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+            ContentSecurityPolicy:
+              Fn::If:
+                - EndpointsResolved
+                - Fn::Sub: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;
+                    connect-src 'self' ${BoundApiOrigin} ${BoundStorageOrigin}; object-src 'none'; base-uri 'self'; form-action 'self';
+                    frame-ancestors 'none'; upgrade-insecure-requests"
+                - "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self';
+                  object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
           ContentTypeOptions:
             Override: true
           FrameOptions:
@@ -509,27 +849,38 @@ Resources:
             Override: true
             Protection: true
             ModeBlock: true
-
   WebDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
         Enabled: true
-        Comment: !Sub family-ledger ${EnvironmentName} web distribution
+        Comment:
+          Fn::Sub: family-ledger ${EnvironmentName} web distribution
         Aliases:
-          - !Ref WebDomainName
+          Fn::If:
+            - CustomDomains
+            - - Ref: WebDomainName
+            - *a1
         DefaultRootObject: index.html
         HttpVersion: http2and3
         IPV6Enabled: true
         PriceClass: PriceClass_100
         ViewerCertificate:
-          AcmCertificateArn: !Ref CloudFrontCertificateArn
-          MinimumProtocolVersion: TLSv1.2_2021
-          SslSupportMethod: sni-only
+          Fn::If:
+            - CustomDomains
+            - AcmCertificateArn:
+                Ref: CloudFrontCertificateArn
+              MinimumProtocolVersion: TLSv1.2_2021
+              SslSupportMethod: sni-only
+            - CloudFrontDefaultCertificate: true
         Origins:
           - Id: web-bucket-origin
-            DomainName: !GetAtt WebBucket.RegionalDomainName
-            OriginAccessControlId: !Ref WebOriginAccessControl
+            DomainName:
+              Fn::GetAtt:
+                - WebBucket
+                - RegionalDomainName
+            OriginAccessControlId:
+              Ref: WebOriginAccessControl
             S3OriginConfig:
               OriginAccessIdentity: ""
         DefaultCacheBehavior:
@@ -544,7 +895,8 @@ Resources:
             - HEAD
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
-          ResponseHeadersPolicyId: !Ref WebSecurityHeadersPolicy
+          ResponseHeadersPolicyId:
+            Ref: WebSecurityHeadersPolicy
         CustomErrorResponses:
           - ErrorCode: 403
             ResponseCode: 200
@@ -554,76 +906,114 @@ Resources:
             ResponseCode: 200
             ResponsePagePath: /index.html
             ErrorCachingMinTTL: 0
-
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: web
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
   WebBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
-      Bucket: !Ref WebBucket
+      Bucket:
+        Ref: WebBucket
       PolicyDocument:
-        Version: "2012-10-17"
+        Version: 2012-10-17
         Statement:
           - Sid: AllowCloudFrontRead
             Effect: Allow
             Principal:
               Service: cloudfront.amazonaws.com
             Action: s3:GetObject
-            Resource: !Sub ${WebBucket.Arn}/*
+            Resource:
+              Fn::Sub: ${WebBucket.Arn}/*
             Condition:
               StringEquals:
-                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}
-
+                AWS:SourceArn:
+                  Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}
   WebAliasRecord:
     Type: AWS::Route53::RecordSet
     Properties:
-      HostedZoneId: !Ref HostedZoneId
-      Name: !Ref WebDomainName
+      HostedZoneId:
+        Ref: HostedZoneId
+      Name:
+        Ref: WebDomainName
       Type: A
       AliasTarget:
-        DNSName: !GetAtt WebDistribution.DomainName
+        DNSName:
+          Fn::GetAtt:
+            - WebDistribution
+            - DomainName
         HostedZoneId: Z2FDTNDATAQYW2
-
+    Condition: CustomDomains
   WebAliasIpv6Record:
     Type: AWS::Route53::RecordSet
     Properties:
-      HostedZoneId: !Ref HostedZoneId
-      Name: !Ref WebDomainName
+      HostedZoneId:
+        Ref: HostedZoneId
+      Name:
+        Ref: WebDomainName
       Type: AAAA
       AliasTarget:
-        DNSName: !GetAtt WebDistribution.DomainName
+        DNSName:
+          Fn::GetAtt:
+            - WebDistribution
+            - DomainName
         HostedZoneId: Z2FDTNDATAQYW2
-
+    Condition: CustomDomains
   ApiCertificate:
     Type: AWS::CertificateManager::Certificate
     Properties:
-      DomainName: !Ref ApiDomainName
+      DomainName:
+        Ref: ApiDomainName
       ValidationMethod: DNS
       DomainValidationOptions:
-        - DomainName: !Ref ApiDomainName
-          HostedZoneId: !Ref HostedZoneId
+        - DomainName:
+            Ref: ApiDomainName
+          HostedZoneId:
+            Ref: HostedZoneId
       Tags:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: api
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+    Condition: CustomDomains
   LedgerHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: $default
       RouteSettings:
-        "POST /auth/login":
+        POST /auth/login:
           ThrottlingRateLimit: 5
           ThrottlingBurstLimit: 10
-        "POST /auth/change-password":
+        POST /auth/change-password:
           ThrottlingRateLimit: 5
           ThrottlingBurstLimit: 10
-        "POST /settings/users/{id}/reset-password":
+        POST /settings/users/{id}/reset-password:
           ThrottlingRateLimit: 5
           ThrottlingBurstLimit: 10
       DefinitionBody:
         openapi: 3.0.1
         info:
-          title: !Ref AWS::StackName
+          title:
+            Ref: AWS::StackName
           version: "1.0"
         paths:
           /auth/login:
@@ -633,7 +1023,8 @@ Resources:
                 httpMethod: POST
                 type: aws_proxy
                 payloadFormatVersion: "2.0"
-                uri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-api/invocations
+                uri:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-api/invocations
           /auth/change-password:
             post:
               responses: {}
@@ -641,7 +1032,8 @@ Resources:
                 httpMethod: POST
                 type: aws_proxy
                 payloadFormatVersion: "2.0"
-                uri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-api/invocations
+                uri:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-api/invocations
           /settings/users/{id}/reset-password:
             post:
               responses: {}
@@ -649,7 +1041,8 @@ Resources:
                 httpMethod: POST
                 type: aws_proxy
                 payloadFormatVersion: "2.0"
-                uri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-api/invocations
+                uri:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-api/invocations
           /{proxy+}:
             x-amazon-apigateway-any-method:
               responses: {}
@@ -657,7 +1050,8 @@ Resources:
                 httpMethod: POST
                 type: aws_proxy
                 payloadFormatVersion: "2.0"
-                uri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-api/invocations
+                uri:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-api/invocations
           /:
             x-amazon-apigateway-any-method:
               responses: {}
@@ -665,55 +1059,100 @@ Resources:
                 httpMethod: POST
                 type: aws_proxy
                 payloadFormatVersion: "2.0"
-                uri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-api/invocations
+                uri:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-api/invocations
       CorsConfiguration:
-        AllowOrigins:
-          - !Sub https://${WebDomainName}
-        AllowMethods:
-          - GET
-          - POST
-          - PUT
-          - PATCH
-          - DELETE
-          - OPTIONS
-        AllowHeaders:
-          - idempotency-key
-          - authorization
-          - content-type
-          - accept
-        ExposeHeaders:
-          - x-account-scope
-        MaxAge: 86400
-
+        Fn::If:
+          - EndpointsResolved
+          - AllowOrigins:
+              - Ref: BoundWebOrigin
+            AllowMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            AllowHeaders:
+              - idempotency-key
+              - authorization
+              - content-type
+              - accept
+            ExposeHeaders:
+              - x-account-scope
+            MaxAge: 86400
+          - *a1
+      Tags:
+        Project: family-ledger
+        Environment:
+          Ref: EnvironmentName
+        Component: api
+        Deployment:
+          Fn::Sub: fl-${EnvironmentName}
+        ProvisioningAttempt:
+          Ref: ProvisioningAttempt
+      Name:
+        Fn::Sub: fl-${EnvironmentName}-api
+      PropagateTags: true
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub family-ledger-${EnvironmentName}-api
+      FunctionName:
+        Fn::Sub: fl-${EnvironmentName}-api
       CodeUri: ../..
       Handler: apps/api/src/handlers/lambda.handler
-      Description: !Sub family-ledger ${EnvironmentName} Lambda API.
-      Role: !GetAtt ApiExecutionRole.Arn
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} Lambda API.
+      Role:
+        Fn::GetAtt:
+          - ApiExecutionRole
+          - Arn
       Environment:
         Variables:
-          AUTH_TABLE_NAME: !Ref AuthTable
-          ALLOWED_ORIGIN: !Sub https://${WebDomainName}
-          API_ERROR_LOG_GROUP: !Sub /aws/lambda/family-ledger-${EnvironmentName}-api
-          STATEMENT_BUCKET_NAME: !Ref StatementBucket
-          UPDATE_FX_RATES_FUNCTION_NAME: !Ref UpdateFxRatesFunction
-          UPDATE_PRICES_FUNCTION_NAME: !Ref UpdatePricesFunction
+          AUTH_TABLE_NAME:
+            Ref: AuthTable
+          ALLOWED_ORIGIN:
+            Fn::If:
+              - EndpointsResolved
+              - Ref: BoundWebOrigin
+              - ""
+          API_ERROR_LOG_GROUP:
+            Fn::Sub: /aws/lambda/fl-${EnvironmentName}-api
+          STATEMENT_BUCKET_NAME:
+            Ref: StatementBucket
+          UPDATE_FX_RATES_FUNCTION_NAME:
+            Ref: UpdateFxRatesFunction
+          UPDATE_PRICES_FUNCTION_NAME:
+            Ref: UpdatePricesFunction
       Events:
         ApiProxy:
           Type: HttpApi
           Properties:
-            ApiId: !Ref LedgerHttpApi
+            ApiId:
+              Ref: LedgerHttpApi
             Path: /{proxy+}
             Method: ANY
         ApiRoot:
           Type: HttpApi
           Properties:
-            ApiId: !Ref LedgerHttpApi
+            ApiId:
+              Ref: LedgerHttpApi
             Path: /
             Method: ANY
+      ReservedConcurrentExecutions:
+        Fn::If:
+          - RuntimeEnabled
+          - *a1
+          - 0
+      Tags:
+        Project: family-ledger
+        Environment:
+          Ref: EnvironmentName
+        Component: api
+        Deployment:
+          Fn::Sub: fl-${EnvironmentName}
+        ProvisioningAttempt:
+          Ref: ProvisioningAttempt
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -722,52 +1161,90 @@ Resources:
         Minify: true
         Sourcemap: true
         Target: es2022
-
   ApiCustomDomain:
     Type: AWS::ApiGatewayV2::DomainName
     Properties:
-      DomainName: !Ref ApiDomainName
+      DomainName:
+        Ref: ApiDomainName
       DomainNameConfigurations:
-        - CertificateArn: !Ref ApiCertificate
+        - CertificateArn:
+            Ref: ApiCertificate
           EndpointType: REGIONAL
           SecurityPolicy: TLS_1_2
-
+    Condition: CustomDomains
   ApiMapping:
     Type: AWS::ApiGatewayV2::ApiMapping
     Properties:
-      ApiId: !Ref LedgerHttpApi
-      DomainName: !Ref ApiCustomDomain
+      ApiId:
+        Ref: LedgerHttpApi
+      DomainName:
+        Ref: ApiCustomDomain
       Stage: $default
-
+    Condition: CustomDomains
   ApiAliasRecord:
     Type: AWS::Route53::RecordSet
     Properties:
-      HostedZoneId: !Ref HostedZoneId
-      Name: !Ref ApiDomainName
+      HostedZoneId:
+        Ref: HostedZoneId
+      Name:
+        Ref: ApiDomainName
       Type: A
       AliasTarget:
-        DNSName: !GetAtt ApiCustomDomain.RegionalDomainName
-        HostedZoneId: !GetAtt ApiCustomDomain.RegionalHostedZoneId
-
+        DNSName:
+          Fn::GetAtt:
+            - ApiCustomDomain
+            - RegionalDomainName
+        HostedZoneId:
+          Fn::GetAtt:
+            - ApiCustomDomain
+            - RegionalHostedZoneId
+    Condition: CustomDomains
   ApiAliasIpv6Record:
     Type: AWS::Route53::RecordSet
     Properties:
-      HostedZoneId: !Ref HostedZoneId
-      Name: !Ref ApiDomainName
+      HostedZoneId:
+        Ref: HostedZoneId
+      Name:
+        Ref: ApiDomainName
       Type: AAAA
       AliasTarget:
-        DNSName: !GetAtt ApiCustomDomain.RegionalDomainName
-        HostedZoneId: !GetAtt ApiCustomDomain.RegionalHostedZoneId
-
+        DNSName:
+          Fn::GetAtt:
+            - ApiCustomDomain
+            - RegionalDomainName
+        HostedZoneId:
+          Fn::GetAtt:
+            - ApiCustomDomain
+            - RegionalHostedZoneId
+    Condition: CustomDomains
   UpdateFxRatesFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub family-ledger-${EnvironmentName}-update-fx-rates
+      FunctionName:
+        Fn::Sub: fl-${EnvironmentName}-update-fx-rates
       CodeUri: ../..
       Handler: apps/jobs/src/handlers/updateFxRates.handler
-      Description: !Sub family-ledger ${EnvironmentName} Frankfurter FX rate update job.
-      Role: !GetAtt LambdaExecutionRole.Arn
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} Frankfurter FX rate update job.
+      Role:
+        Fn::GetAtt:
+          - LambdaExecutionRole
+          - Arn
       Timeout: 300
+      ReservedConcurrentExecutions:
+        Fn::If:
+          - RuntimeEnabled
+          - *a1
+          - 0
+      Tags:
+        Project: family-ledger
+        Environment:
+          Ref: EnvironmentName
+        Component: jobs
+        Deployment:
+          Fn::Sub: fl-${EnvironmentName}
+        ProvisioningAttempt:
+          Ref: ProvisioningAttempt
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -776,20 +1253,40 @@ Resources:
         Minify: true
         Sourcemap: true
         Target: es2022
-
   UpdatePricesFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub family-ledger-${EnvironmentName}-update-prices
+      FunctionName:
+        Fn::Sub: fl-${EnvironmentName}-update-prices
       CodeUri: ../..
       Handler: apps/jobs/src/handlers/updatePrices.handler
-      Description: !Sub family-ledger ${EnvironmentName} instrument price update job.
-      Role: !GetAtt LambdaExecutionRole.Arn
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} instrument price update job.
+      Role:
+        Fn::GetAtt:
+          - LambdaExecutionRole
+          - Arn
       Timeout: 300
       Environment:
         Variables:
-          ENVIRONMENT_NAME: !Ref EnvironmentName
-          MARKET_DATA_SOURCE_ARCHIVE_BUCKET_NAME: !Ref MarketDataSourceArchiveBucket
+          ENVIRONMENT_NAME:
+            Ref: EnvironmentName
+          MARKET_DATA_SOURCE_ARCHIVE_BUCKET_NAME:
+            Ref: MarketDataSourceArchiveBucket
+      ReservedConcurrentExecutions:
+        Fn::If:
+          - RuntimeEnabled
+          - *a1
+          - 0
+      Tags:
+        Project: family-ledger
+        Environment:
+          Ref: EnvironmentName
+        Component: jobs
+        Deployment:
+          Fn::Sub: fl-${EnvironmentName}
+        ProvisioningAttempt:
+          Ref: ProvisioningAttempt
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -798,16 +1295,34 @@ Resources:
         Minify: true
         Sourcemap: true
         Target: es2022
-
   GeneratePortfolioSnapshotsFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub family-ledger-${EnvironmentName}-portfolio-snapshots
+      FunctionName:
+        Fn::Sub: fl-${EnvironmentName}-portfolio-snapshots
       CodeUri: ../..
       Handler: apps/jobs/src/handlers/generatePortfolioSnapshots.handler
-      Description: !Sub family-ledger ${EnvironmentName} portfolio snapshot generation job.
-      Role: !GetAtt LambdaExecutionRole.Arn
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} portfolio snapshot generation job.
+      Role:
+        Fn::GetAtt:
+          - LambdaExecutionRole
+          - Arn
       Timeout: 300
+      ReservedConcurrentExecutions:
+        Fn::If:
+          - RuntimeEnabled
+          - *a1
+          - 0
+      Tags:
+        Project: family-ledger
+        Environment:
+          Ref: EnvironmentName
+        Component: jobs
+        Deployment:
+          Fn::Sub: fl-${EnvironmentName}
+        ProvisioningAttempt:
+          Ref: ProvisioningAttempt
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -816,20 +1331,40 @@ Resources:
         Minify: true
         Sourcemap: true
         Target: es2022
-
   BackupLedgerDataFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub family-ledger-${EnvironmentName}-backup-ledger-data
+      FunctionName:
+        Fn::Sub: fl-${EnvironmentName}-backup-ledger-data
       CodeUri: ../..
       Handler: apps/jobs/src/handlers/backupLedgerData.handler
-      Description: !Sub family-ledger ${EnvironmentName} encrypted ledger data backup job.
-      Role: !GetAtt LambdaExecutionRole.Arn
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} encrypted ledger data backup job.
+      Role:
+        Fn::GetAtt:
+          - LambdaExecutionRole
+          - Arn
       Timeout: 300
       Environment:
         Variables:
-          ENVIRONMENT_NAME: !Ref EnvironmentName
-          BACKUP_BUCKET_NAME: !Ref LedgerBackupBucket
+          ENVIRONMENT_NAME:
+            Ref: EnvironmentName
+          BACKUP_BUCKET_NAME:
+            Ref: LedgerBackupBucket
+      ReservedConcurrentExecutions:
+        Fn::If:
+          - RuntimeEnabled
+          - *a1
+          - 0
+      Tags:
+        Project: family-ledger
+        Environment:
+          Ref: EnvironmentName
+        Component: backup
+        Deployment:
+          Fn::Sub: fl-${EnvironmentName}
+        ProvisioningAttempt:
+          Ref: ProvisioningAttempt
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -838,29 +1373,28 @@ Resources:
         Minify: true
         Sourcemap: true
         Target: es2022
-
   ApiInvokeMarketDataJobsPolicy:
     Type: AWS::IAM::Policy
     Properties:
       PolicyName: InvokeFamilyLedgerMarketDataJobs
       Roles:
-        - !Ref ApiExecutionRole
+        - Ref: ApiExecutionRole
       PolicyDocument:
-        Version: "2012-10-17"
+        Version: 2012-10-17
         Statement:
           - Effect: Allow
             Action:
               - lambda:InvokeFunction
             Resource:
-              - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-update-fx-rates
-              - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-update-prices
-
+              - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-fx-rates
+              - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-prices
   SchedulerExecutionRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: !Sub family-ledger-${EnvironmentName}-scheduler-role
+      RoleName:
+        Fn::Sub: fl-${EnvironmentName}-scheduler-role
       AssumeRolePolicyDocument:
-        Version: "2012-10-17"
+        Version: 2012-10-17
         Statement:
           - Effect: Allow
             Principal:
@@ -869,141 +1403,631 @@ Resources:
       Policies:
         - PolicyName: InvokeFamilyLedgerScheduledJobs
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: 2012-10-17
             Statement:
               - Effect: Allow
                 Action:
                   - lambda:InvokeFunction
                 Resource:
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-update-fx-rates
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-update-prices
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-portfolio-snapshots
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:family-ledger-${EnvironmentName}-backup-ledger-data
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-fx-rates
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-prices
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-portfolio-snapshots
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-backup-ledger-data
       Tags:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: jobs
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
   UpdateFxRatesSchedulerSchedule:
     Type: AWS::Scheduler::Schedule
     Properties:
-      Name: !Sub family-ledger-${EnvironmentName}-update-fx-rates
-      Description: !Sub family-ledger ${EnvironmentName} FX rate update schedule.
-      ScheduleExpression: !Ref UpdateFxRatesScheduleExpression
-      ScheduleExpressionTimezone: !Ref ScheduledJobsTimezone
+      Name:
+        Fn::Sub: fl-${EnvironmentName}-update-fx-rates
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} FX rate update schedule.
+      ScheduleExpression:
+        Ref: UpdateFxRatesScheduleExpression
+      ScheduleExpressionTimezone:
+        Ref: ScheduledJobsTimezone
       FlexibleTimeWindow:
         Mode: "OFF"
-      State: !If [ScheduledJobsEnabled, ENABLED, DISABLED]
+      State:
+        Fn::If:
+          - ScheduledJobsEnabled
+          - ENABLED
+          - DISABLED
       Target:
-        Arn: !GetAtt UpdateFxRatesFunction.Arn
-        RoleArn: !GetAtt SchedulerExecutionRole.Arn
+        Arn:
+          Fn::GetAtt:
+            - UpdateFxRatesFunction
+            - Arn
+        RoleArn:
+          Fn::GetAtt:
+            - SchedulerExecutionRole
+            - Arn
         Input: '{"id":"<aws.scheduler.execution-id>","time":"<aws.scheduler.scheduled-time>","triggerSource":"schedule"}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 3600
           MaximumRetryAttempts: 2
-
+      GroupName:
+        Ref: JobsScheduleGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
   UpdatePricesSchedulerSchedule:
     Type: AWS::Scheduler::Schedule
     Properties:
-      Name: !Sub family-ledger-${EnvironmentName}-update-prices
-      Description: !Sub family-ledger ${EnvironmentName} instrument price update schedule.
-      ScheduleExpression: !Ref UpdatePricesScheduleExpression
-      ScheduleExpressionTimezone: !Ref ScheduledJobsTimezone
+      Name:
+        Fn::Sub: fl-${EnvironmentName}-update-prices
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} instrument price update schedule.
+      ScheduleExpression:
+        Ref: UpdatePricesScheduleExpression
+      ScheduleExpressionTimezone:
+        Ref: ScheduledJobsTimezone
       FlexibleTimeWindow:
         Mode: "OFF"
-      State: !If [ScheduledJobsEnabled, ENABLED, DISABLED]
+      State:
+        Fn::If:
+          - ScheduledJobsEnabled
+          - ENABLED
+          - DISABLED
       Target:
-        Arn: !GetAtt UpdatePricesFunction.Arn
-        RoleArn: !GetAtt SchedulerExecutionRole.Arn
+        Arn:
+          Fn::GetAtt:
+            - UpdatePricesFunction
+            - Arn
+        RoleArn:
+          Fn::GetAtt:
+            - SchedulerExecutionRole
+            - Arn
         Input: '{"id":"<aws.scheduler.execution-id>","time":"<aws.scheduler.scheduled-time>","triggerSource":"schedule","detail":{"providerScope":"standard"}}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 3600
           MaximumRetryAttempts: 2
-
+      GroupName:
+        Ref: JobsScheduleGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
   FundRockNavSchedulerSchedule:
     Type: AWS::Scheduler::Schedule
     Properties:
-      Name: !Sub family-ledger-${EnvironmentName}-fundrock-nav
+      Name:
+        Fn::Sub: fl-${EnvironmentName}-fundrock-nav
       Description: One daily check of the shared FundRock published NAV document.
       ScheduleExpression: cron(0 20 * * ? *)
       ScheduleExpressionTimezone: Pacific/Auckland
       FlexibleTimeWindow:
         Mode: "OFF"
-      State: !If [ScheduledJobsEnabled, ENABLED, DISABLED]
+      State:
+        Fn::If:
+          - ScheduledJobsEnabled
+          - ENABLED
+          - DISABLED
       Target:
-        Arn: !GetAtt UpdatePricesFunction.Arn
-        RoleArn: !GetAtt SchedulerExecutionRole.Arn
+        Arn:
+          Fn::GetAtt:
+            - UpdatePricesFunction
+            - Arn
+        RoleArn:
+          Fn::GetAtt:
+            - SchedulerExecutionRole
+            - Arn
         Input: '{"id":"<aws.scheduler.execution-id>","time":"<aws.scheduler.scheduled-time>","triggerSource":"schedule","detail":{"providerScope":"fundrock"}}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 3600
           MaximumRetryAttempts: 2
-
+      GroupName:
+        Ref: JobsScheduleGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
   GeneratePortfolioSnapshotsSchedulerSchedule:
     Type: AWS::Scheduler::Schedule
     Properties:
-      Name: !Sub family-ledger-${EnvironmentName}-portfolio-snapshots
-      Description: !Sub family-ledger ${EnvironmentName} portfolio snapshot generation schedule.
-      ScheduleExpression: !Ref GeneratePortfolioSnapshotsScheduleExpression
-      ScheduleExpressionTimezone: !Ref ScheduledJobsTimezone
+      Name:
+        Fn::Sub: fl-${EnvironmentName}-portfolio-snapshots
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} portfolio snapshot generation schedule.
+      ScheduleExpression:
+        Ref: GeneratePortfolioSnapshotsScheduleExpression
+      ScheduleExpressionTimezone:
+        Ref: ScheduledJobsTimezone
       FlexibleTimeWindow:
         Mode: "OFF"
-      State: !If [ScheduledJobsEnabled, ENABLED, DISABLED]
+      State:
+        Fn::If:
+          - ScheduledJobsEnabled
+          - ENABLED
+          - DISABLED
       Target:
-        Arn: !GetAtt GeneratePortfolioSnapshotsFunction.Arn
-        RoleArn: !GetAtt SchedulerExecutionRole.Arn
+        Arn:
+          Fn::GetAtt:
+            - GeneratePortfolioSnapshotsFunction
+            - Arn
+        RoleArn:
+          Fn::GetAtt:
+            - SchedulerExecutionRole
+            - Arn
         Input: '{"id":"<aws.scheduler.execution-id>","time":"<aws.scheduler.scheduled-time>"}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 3600
           MaximumRetryAttempts: 2
-
+      GroupName:
+        Ref: JobsScheduleGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
   BackupLedgerDataSchedulerSchedule:
     Type: AWS::Scheduler::Schedule
     Properties:
-      Name: !Sub family-ledger-${EnvironmentName}-backup-ledger-data
-      Description: !Sub family-ledger ${EnvironmentName} ledger data backup schedule.
-      ScheduleExpression: !Ref BackupLedgerDataScheduleExpression
-      ScheduleExpressionTimezone: !Ref ScheduledJobsTimezone
+      Name:
+        Fn::Sub: fl-${EnvironmentName}-backup-ledger-data
+      Description:
+        Fn::Sub: family-ledger ${EnvironmentName} ledger data backup schedule.
+      ScheduleExpression:
+        Ref: BackupLedgerDataScheduleExpression
+      ScheduleExpressionTimezone:
+        Ref: ScheduledJobsTimezone
       FlexibleTimeWindow:
         Mode: "OFF"
-      State: !If [ScheduledJobsEnabled, ENABLED, DISABLED]
+      State:
+        Fn::If:
+          - ScheduledJobsEnabled
+          - ENABLED
+          - DISABLED
       Target:
-        Arn: !GetAtt BackupLedgerDataFunction.Arn
-        RoleArn: !GetAtt SchedulerExecutionRole.Arn
+        Arn:
+          Fn::GetAtt:
+            - BackupLedgerDataFunction
+            - Arn
+        RoleArn:
+          Fn::GetAtt:
+            - SchedulerExecutionRole
+            - Arn
         Input: '{"id":"<aws.scheduler.execution-id>","time":"<aws.scheduler.scheduled-time>"}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 3600
           MaximumRetryAttempts: 2
-
+      GroupName:
+        Ref: JobsScheduleGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+  JobsScheduleGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name:
+        Fn::Sub: fl-${EnvironmentName}-jobs
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: jobs
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+  ProjectResourceGroup:
+    Type: AWS::ResourceGroups::Group
+    Properties:
+      Name:
+        Fn::Sub: fl-${EnvironmentName}
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: application
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      ResourceQuery:
+        Type: TAG_FILTERS_1_0
+        Query:
+          ResourceTypeFilters:
+            - AWS::AllSupported
+          TagFilters:
+            - Key: Project
+              Values:
+                - family-ledger
+            - Key: Environment
+              Values:
+                - Ref: EnvironmentName
+            - Key: Deployment
+              Values:
+                - Fn::Sub: fl-${EnvironmentName}
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName:
+        Fn::Sub: /aws/lambda/fl-${EnvironmentName}-api
+      RetentionInDays: 30
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: api
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+  UpdateFxRatesLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName:
+        Fn::Sub: /aws/lambda/fl-${EnvironmentName}-update-fx-rates
+      RetentionInDays: 30
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: jobs
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+  UpdatePricesLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName:
+        Fn::Sub: /aws/lambda/fl-${EnvironmentName}-update-prices
+      RetentionInDays: 30
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: jobs
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+  PortfolioSnapshotsLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName:
+        Fn::Sub: /aws/lambda/fl-${EnvironmentName}-portfolio-snapshots
+      RetentionInDays: 30
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: jobs
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+  BackupLedgerDataLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName:
+        Fn::Sub: /aws/lambda/fl-${EnvironmentName}-backup-ledger-data
+      RetentionInDays: 30
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: backup
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+  LogRetentionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName:
+        Fn::Sub: /aws/lambda/fl-${EnvironmentName}-log-retention
+      RetentionInDays: 30
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: observability
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
 Outputs:
   MarketDataSourceArchiveBucketName:
     Description: Private source evidence bucket for authorized operator diagnostics.
-    Value: !Ref MarketDataSourceArchiveBucket
+    Value:
+      Ref: MarketDataSourceArchiveBucket
   AuthTableName:
     Description: Authentication table name for authorized operator tooling and local API configuration.
-    Value: !Ref AuthTable
+    Value:
+      Ref: AuthTable
   StatementBucketName:
-    Value: !Ref StatementBucket
+    Value:
+      Ref: StatementBucket
   WebBucketName:
     Description: S3 bucket that stores the built frontend assets.
-    Value: !Ref WebBucket
-
+    Value:
+      Ref: WebBucket
   WebDistributionId:
     Description: CloudFront distribution id for frontend invalidations.
-    Value: !Ref WebDistribution
-
+    Value:
+      Ref: WebDistribution
   BackupBucketName:
     Description: S3 bucket that stores encrypted ledger backup objects.
-    Value: !Ref LedgerBackupBucket
-
+    Value:
+      Ref: LedgerBackupBucket
   WebUrl:
     Description: HTTPS web app URL.
-    Value: !Sub https://${WebDomainName}
-
+    Value:
+      Fn::If:
+        - CustomDomains
+        - Fn::Sub: https://${WebDomainName}
+        - Fn::Sub: https://${WebDistribution.DomainName}
   ApiUrl:
     Description: HTTPS API base URL.
-    Value: !Sub https://${ApiDomainName}
-
+    Value:
+      Fn::If:
+        - CustomDomains
+        - Fn::Sub: https://${ApiDomainName}
+        - Fn::Sub: https://${LedgerHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
   HttpApiId:
     Description: API Gateway HTTP API id.
-    Value: !Ref LedgerHttpApi
+    Value:
+      Ref: LedgerHttpApi
+  StatementOrigin:
+    Value:
+      Fn::Sub: https://${StatementBucket.RegionalDomainName}
+  DatabaseBindingState:
+    Value:
+      Ref: DatabaseBindingState
+  EndpointBindingState:
+    Value:
+      Ref: EndpointBindingState
+  EnableRuntime:
+    Value:
+      Ref: EnableRuntime
+  EnableScheduledJobs:
+    Value:
+      Ref: EnableScheduledJobs
+  ExpectedSupabaseProjectRef:
+    Value:
+      Ref: ExpectedSupabaseProjectRef
+  DatabaseReadinessEvidence:
+    Value:
+      Ref: DatabaseReadinessEvidence
+  ApiFunctionArn:
+    Value:
+      Fn::GetAtt:
+        - ApiFunction
+        - Arn
+  JobsFunctionArns:
+    Value:
+      Fn::Join:
+        - ","
+        - - Fn::GetAtt:
+              - UpdateFxRatesFunction
+              - Arn
+          - Fn::GetAtt:
+              - UpdatePricesFunction
+              - Arn
+          - Fn::GetAtt:
+              - GeneratePortfolioSnapshotsFunction
+              - Arn
+          - Fn::GetAtt:
+              - BackupLedgerDataFunction
+              - Arn
+  HeadersPolicyId:
+    Value:
+      Ref: WebSecurityHeadersPolicy
+  OriginAccessControlId:
+    Value:
+      Ref: WebOriginAccessControl
+Rules:
+  UnboundHeld:
+    RuleCondition:
+      Fn::Equals:
+        - Ref: DatabaseBindingState
+        - unbound
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals:
+                - Ref: EnableRuntime
+                - "false"
+            - Fn::Equals:
+                - Ref: EnableScheduledJobs
+                - "false"
+            - Fn::Equals:
+                - Ref: SupabaseUrl
+                - ""
+            - Fn::Equals:
+                - Ref: ExpectedSupabaseProjectRef
+                - ""
+            - Fn::Equals:
+                - Ref: SupabaseUrlSsmParam
+                - ""
+            - Fn::Equals:
+                - Ref: SupabaseServiceKeySsmParam
+                - ""
+        AssertDescription: Unbound preparation must hold runtime/schedules and omit database values.
+  RuntimeReady:
+    RuleCondition:
+      Fn::Equals:
+        - Ref: EnableRuntime
+        - "true"
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals:
+                - Ref: DatabaseBindingState
+                - bound
+            - Fn::Equals:
+                - Ref: EndpointBindingState
+                - resolved
+        AssertDescription: Runtime requires verified database and endpoints.
+  SchedulesReady:
+    RuleCondition:
+      Fn::Equals:
+        - Ref: EnableScheduledJobs
+        - "true"
+    Assertions:
+      - Assert:
+          Fn::Equals:
+            - Ref: EnableRuntime
+            - "true"
+        AssertDescription: Schedules require accepted runtime.
+  BoundEvidence:
+    RuleCondition:
+      Fn::Equals:
+        - Ref: DatabaseBindingState
+        - bound
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: ExpectedSupabaseProjectRef
+                    - ""
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: DatabaseReadinessEvidence
+                    - ""
+        AssertDescription: Bound targets require the real project and readiness evidence.
+  EndpointEvidence:
+    RuleCondition:
+      Fn::Equals:
+        - Ref: EndpointBindingState
+        - resolved
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: BoundWebOrigin
+                    - ""
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: BoundApiOrigin
+                    - ""
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: BoundStorageOrigin
+                    - ""
+        AssertDescription: Resolved endpoints require literal observed origins.
+  CustomDomainEvidence:
+    RuleCondition:
+      Fn::Equals:
+        - Ref: DomainMode
+        - custom
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: HostedZoneId
+                    - ""
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: WebDomainName
+                    - ""
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: ApiDomainName
+                    - ""
+            - Fn::Not:
+                - Fn::Equals:
+                    - Ref: CloudFrontCertificateArn
+                    - ""
+        AssertDescription: Custom domains require separate reviewed certificates and DNS authorization.
+  FinalDomainstest:
+    RuleCondition:
+      Fn::And:
+        - Fn::Equals:
+            - Ref: DomainMode
+            - custom
+        - Fn::Equals:
+            - Ref: EnvironmentName
+            - test
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals:
+                - Ref: WebDomainName
+                - test-fund.kidrawer.com
+            - Fn::Equals:
+                - Ref: ApiDomainName
+                - test-fund-api.kidrawer.com
+        AssertDescription: Only the reserved environment domains are supported.
+  FinalDomainsprod:
+    RuleCondition:
+      Fn::And:
+        - Fn::Equals:
+            - Ref: DomainMode
+            - custom
+        - Fn::Equals:
+            - Ref: EnvironmentName
+            - prod
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals:
+                - Ref: WebDomainName
+                - fund.kidrawer.com
+            - Fn::Equals:
+                - Ref: ApiDomainName
+                - fund-api.kidrawer.com
+        AssertDescription: Only the reserved environment domains are supported.

@@ -1,6 +1,5 @@
-AWSTemplateFormatVersion: "2010-09-09"
+AWSTemplateFormatVersion: 2010-09-09
 Description: family-ledger CloudFront ACM certificate stack. Deploy this stack in us-east-1.
-
 Parameters:
   EnvironmentName:
     Type: String
@@ -8,33 +7,56 @@ Parameters:
       - test
       - prod
     Description: Deployment environment.
-
   HostedZoneId:
     Type: AWS::Route53::HostedZone::Id
     Description: Route 53 hosted zone id for kidrawer.com.
-
   WebDomainName:
     Type: String
     Description: Web app domain name covered by this CloudFront certificate.
-
+  DomainMode:
+    Type: String
+    AllowedValues:
+      - generated
+      - custom
+    Default: generated
+  ProvisioningAttempt:
+    Type: String
+    AllowedPattern: "[a-zA-Z0-9-]{8,80}"
 Resources:
   WebCertificate:
     Type: AWS::CertificateManager::Certificate
     Properties:
-      DomainName: !Ref WebDomainName
+      DomainName:
+        Ref: WebDomainName
       ValidationMethod: DNS
       DomainValidationOptions:
-        - DomainName: !Ref WebDomainName
-          HostedZoneId: !Ref HostedZoneId
+        - DomainName:
+            Ref: WebDomainName
+          HostedZoneId:
+            Ref: HostedZoneId
       Tags:
         - Key: Project
           Value: family-ledger
         - Key: Environment
-          Value: !Ref EnvironmentName
-
+          Value:
+            Ref: EnvironmentName
+        - Key: Component
+          Value: web
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+    Condition: CustomDomains
 Outputs:
   WebCertificateArn:
     Description: ACM certificate ARN for the CloudFront distribution.
-    Value: !Ref WebCertificate
-    Export:
-      Name: !Sub family-ledger-${EnvironmentName}-web-certificate-arn
+    Value:
+      Ref: WebCertificate
+    Condition: CustomDomains
+Conditions:
+  CustomDomains:
+    Fn::Equals:
+      - Ref: DomainMode
+      - custom

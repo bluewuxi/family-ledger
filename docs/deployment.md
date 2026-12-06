@@ -1,8 +1,14 @@
 # Deployment
 
+## Isolated feature lineage
+
+On `codex/fl-test-rebuild`, the [new TEST runbook](operations/fl-test-rebuild.md#application-preparation-and-execution-checklist) owns the rebuild route. The authorized R4 operational scope is complete as of 2026-12-07 (Pacific/Auckland): the restored database is bound, runtime is enabled, fresh authentication is initialized, and schedules remain disabled. The user reported successful manual login and acceptance of the main pages on 2026-12-07; see the [scoped acceptance record](releases/2026-12-07-fl-test-user-acceptance.md). The separately authorized one-time trading-password and retained-file copy is complete: 12 SSM parameters, seven S3 versions and two CSV reference updates passed acceptance; current password verifiers for the two enabled users are also transferred, without source sessions or rate counters. Existing TEST, GitHub, domains and Git refs remain unchanged; no commit/push or normal release registration occurred. Historical legacy commands remain fail-closed in this lineage.
+
 ## Launch and database lifecycle
 
 The project has not formally launched. The current database connected to the `test` branch / TEST environment contains real family records. Formal launch will promote this existing TEST database directly to PROD and create a separate new TEST database. This direction does not authorize the cutover now; promotion, provisioning, configuration changes and any data operations require their separately approved operator procedure. Continue using isolated local fixtures for acceptance until then.
+
+The selected [PROD dependency handoff](specs/2026-12-04-aws-project-environment-isolation-design.md#prod-database-and-external-dependency-handoff) and [R8 checklist](plans/2026-12-04-aws-project-environment-isolation.md#r8-prod-dependency-migration-and-handover) retain that original RDB, provision new `fl-prod` AWS resources, transfer enabled users' current verifiers without source sessions/rate counters, create `/fl/prod/` secrets and copy retained files with verified version mappings. Final source capture and original-RDB reference updates require old-writer/file-route containment; new TEST data is never a PROD source. This is a pending design, not a live migration or release approval.
 
 ## Automatic TEST delivery
 
@@ -36,7 +42,7 @@ This migration adds resources, IAM and runtime settings and requires separately 
 - Deploy `apps/jobs` handlers as Lambda functions.
 - Trigger scheduled jobs with EventBridge Scheduler.
 - Current handlers include price updates, FX updates, portfolio snapshots, and ledger backups.
-- Schedules are enabled by default in new stacks through `EnableScheduledJobs=true`. Set `EnableScheduledJobs=false` only when a test stack should not run unattended market-data, snapshot, and backup jobs.
+- Rebuild stacks default to `EnableScheduledJobs=false` and `EnableRuntime=false`. Database binding, runtime activation and scheduled activation are separate operator gates; preserve all schedule expressions, timezones, retry settings and event context below.
 
 ## Domains
 
@@ -188,25 +194,19 @@ Do not log decrypted SSM parameter values, Supabase service keys, JWT secrets, d
 
 Use AWS Secrets Manager or SSM Parameter Store for production secrets such as Supabase service keys and database passwords. Do not hard-code account IDs, ARNs, credentials, or secret values.
 
-Use checked-in `.env.test` for test deployment, checked-in `.env.prod` for production deployment, and ignored `.env.local` for local debugging.
+Feature `.env.test` and `.env.prod` are deliberately unbound and contain no database project/connection or Vite API fallback. Independently verified protected target metadata and a real late handoff are required before connection. Public browser configuration remains exactly `{ apiBaseUrl }`, selected from validated new-stack outputs by `publishNewWeb`; a production browser build fails closed if runtime configuration is missing and never falls back to an inherited Vite API URL. Local development retains its Vite fallback.
 
-The deployed web app reads public browser configuration from `/config.json` before calling the Lambda API. `scripts/deploy-aws.ts` creates that file after the Vite build from:
-
-- `ApiDomainName` in `infra/aws/parameters.<env>.json`
-
-Vite `VITE_*` variables remain useful for local dev and as a fallback when `/config.json` is absent, but deployment must not depend on Vite embedding the API URL into the JavaScript bundle.
-
-Environment files may store SSM parameter paths, not secret values:
+New runtime reservations are:
 
 ```text
-SUPABASE_SECRET_KEY_SSM_PARAM=/family-ledger/test_supabase_secret_key
-SUPABASE_URL_PARAM=/family-ledger/test_supabase_url
-SUPABASE_DB_PASSWORD_SSM_PARAM=/family-ledger/test_db_password
-TRADING_PASSWORD_GATE_SSM_PARAM=/family-ledger/test_trading_password_gate
-TRADING_PASSWORD_SSM_PREFIX=/family-ledger/test_trading_account_password_
+SUPABASE_SECRET_KEY_SSM_PARAM=/fl/test/secrets/supabase/service-key
+SUPABASE_URL_PARAM=/fl/test/secrets/supabase/url
+SUPABASE_DB_PASSWORD_SSM_PARAM=/fl/test/secrets/supabase/database-password
+TRADING_PASSWORD_GATE_SSM_PARAM=/fl/test/secrets/trading/gate-verifier
+TRADING_PASSWORD_SSM_PREFIX=/fl/test/secrets/trading/accounts/
 ```
 
-Production uses the same names with the `prod_` prefix. Test resource names use the `test_` prefix. The Lambda infrastructure sets `TRADING_PASSWORD_GATE_SSM_PARAM` and `TRADING_PASSWORD_SSM_PREFIX`; local API debugging should provide matching values.
+These paths do not authorize creating credentials during unbound preparation. PROD uses the separate `/fl/prod/` root only under its future operator procedure; no PROD database project is guessed. Runtime-created new trading parameters carry Project/Environment/Component/Deployment tags. Original service parameters remain untouched. Legacy gate/backfill command examples below belong only to the still-serving legacy lineage and must not be run from the feature checkout.
 
 The extra-password gate parameter is an SSM SecureString. It starts as `empty`; after an admin sets the extra password from Settings, the API stores a salted scrypt verifier for that password. Prefer initializing it through the Settings UI. If it must be initialized manually, generate an equivalent verifier with the API code or a one-off trusted script and store it as SecureString:
 

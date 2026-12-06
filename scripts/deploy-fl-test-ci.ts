@@ -1,0 +1,100 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readFile, readdir, mkdir, writeFile, appendFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { createAwsCommand, createTargetProbe, readOperatorInputs, packageSam } from "./fl-rebuild/aws";
+import { assertFeatureDeliveryEvent, releaseNewTestCode, type ReleaseManifests } from "./fl-rebuild/delivery";
+import { collectDeliveryManifest } from "./fl-rebuild/release-manifest";
+import { createCodeReleaseBackend } from "./fl-rebuild/release-backend";
+import { verifyBoundTarget, verifiedContext, type BoundExpectations } from "./fl-rebuild/target";
+import { acquireNewLock, deploymentPaths, putReleaseState } from "./fl-rebuild/ssm";
+import { createStateTransport } from "./fl-rebuild/parameters";
+import { createRebuildRuntime, type RebuildDependencies } from "./fl-rebuild/runtime";
+import { createProvisioningDependencies } from "./fl-rebuild/aws";
+import { publishNewWeb } from "./fl-rebuild/publish-web";
+import { buildLambdaArtifacts } from "./deployment-build";
+import { canonical, decodeState, parseTemplate, sha256, type JsonObject } from "./deployment-policy";
+
+const exec = promisify(execFile);
+export async function deployFlTestCi(env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  assertFeatureDeliveryEvent(env);
+  const required = (key: string) => { if (!env[key]) throw new Error("Missing protected new-delivery configuration."); return env[key]!; };
+  const inputs = await readOperatorInputs(required("FL_TARGET_FILE"), required("FL_EXPECTATIONS_FILE"));
+  const aws = createAwsCommand(inputs.target.appRegion, true);
+  const proof = await verifyBoundTarget(inputs.target, inputs.expectations as BoundExpectations, createTargetProbe(inputs.target, aws), "code-release");
+  const context = verifiedContext(proof), app = context.stacks.find(s => s.name === "fl-test")!, delivery = context.stacks.find(s => s.name === "fl-test-delivery")!;
+  const commit = (await exec("git", ["rev-parse", "HEAD"], { windowsHide: true })).stdout.trim();
+  if (commit !== required("GITHUB_SHA") || (await exec("git", ["status", "--porcelain"], { windowsHide: true })).stdout.trim()) throw new Error("Release requires the clean exact triggering commit.");
+  const state = createStateTransport(proof), paths = deploymentPaths(proof);
+  const directory = resolve(".local/fl-rebuild/ci", commit, `${required("GITHUB_RUN_ID")}-${required("GITHUB_RUN_ATTEMPT")}`);
+  await mkdir(directory, { recursive: true });
+  const authorize = async (operation: string) => { if (operation !== "code-release") throw new Error("CI cannot provision or bind the new environment."); };
+  const preparation = createProvisioningDependencies(inputs.target, inputs.expectations, aws, "code-release", commit.slice(0, 16), {}, proof);
+  const runtimeDependencies: RebuildDependencies = { ...preparation, authorize };
+  const runtime = createRebuildRuntime(proof, runtimeDependencies);
+  let packaged: JsonObject;
+  const backend = createCodeReleaseBackend(aws, { stackId: app.id, account: inputs.expectations.accountId, region: inputs.target.appRegion, changeSetName: `release-${required("GITHUB_RUN_ID")}-${required("GITHUB_RUN_ATTEMPT")}`, tags: app.tags }, {
+    requestFile: resolve(directory, "change-request.json"),
+    journal: async entry => { await appendFile(resolve(directory, "backend-journal.jsonl"), JSON.stringify(entry) + "\n", { flush: true }); }
+  });
+  const owner = `${required("GITHUB_SERVER_URL")}/${required("GITHUB_REPOSITORY")}/actions/runs/${required("GITHUB_RUN_ID")}/attempts/${required("GITHUB_RUN_ATTEMPT")}`;
+  async function manifests(): Promise<ReleaseManifests> {
+    const migrations: Record<string, string> = {};
+    for (const path of (await exec("git", ["ls-tree", "-r", "--name-only", "HEAD", "supabase/migrations"], { windowsHide: true })).stdout.trim().split(/\r?\n/).filter(Boolean)) migrations[path] = sha256(await readFile(path));
+    const infrastructure: Record<string, string> = {};
+    for (const path of ["infra/aws/template.yaml", "infra/aws/certificates.yaml", "infra/aws/rebuild-delivery.yaml", "infra/aws/parameters.test.json"]) infrastructure[path] = sha256(await readFile(path));
+    infrastructure["protected-runtime-target"] = sha256(canonical(inputs.target));
+    const deliveryManifest = await collectDeliveryManifest();
+    return { migrations, infrastructure, delivery: deliveryManifest };
+  }
+  await releaseNewTestCode(proof, {
+    authorize,
+    async assertHeadCurrent() { const latest = (await exec("git", ["ls-remote", "origin", "refs/heads/codex/fl-test-rebuild"], { windowsHide: true })).stdout.split(/\s/)[0]; if (latest !== commit) throw new Error("Release was superseded."); },
+    manifests,
+    async approvals() {
+      const migrations = await state.get(paths.migrations), infrastructure = await state.get(paths.infrastructure);
+      if (!migrations || !infrastructure) throw new Error("Independent complete new-database and infrastructure approvals are required.");
+      const m = decodeState<{ files: ReleaseManifests["migrations"] }>(migrations), i = decodeState<{ files: ReleaseManifests["infrastructure"]; delivery: ReleaseManifests["delivery"] }>(infrastructure);
+      if (!m.files || !i.files || !i.delivery) throw new Error("Incomplete approval manifests.");
+      return { migrations: m.files, infrastructure: i.files, delivery: i.delivery };
+    },
+    lock: () => acquireNewLock(proof, state, owner),
+    async liveTemplate() { const value = (await aws<{ TemplateBody: string | JsonObject }>("cloudformation", "get-template", ["--stack-name", app.id, "--template-stage", "Original"])).TemplateBody; return typeof value === "string" ? parseTemplate(value) : value; },
+    async package() {
+      const bucket = delivery.outputs.ArtifactBucket;
+      if (bucket !== `fl-test-artifacts-${inputs.expectations.accountId}-${inputs.target.appRegion}`) throw new Error("Invalid new artifact bucket.");
+      const built = await buildLambdaArtifacts(), output = resolve(directory, "packaged.yaml");
+      await packageSam(["--template-file", built, "--s3-bucket", bucket, "--s3-prefix", `releases/${commit}`, "--output-template-file", output, "--region", inputs.target.appRegion]);
+      packaged = parseTemplate(await readFile(output, "utf8")); return packaged;
+    },
+    async preview() {
+      const key = `templates/${commit}-${required("GITHUB_RUN_ID")}-${required("GITHUB_RUN_ATTEMPT")}.json`, path = resolve(directory, "template.json");
+      await writeFile(path, JSON.stringify(packaged));
+      await aws("s3api", "put-object", ["--bucket", delivery.outputs.ArtifactBucket, "--key", key, "--body", path]);
+      const raw = await aws<{ Stacks: { Parameters: { ParameterKey: string }[] }[] }>("cloudformation", "describe-stacks", ["--stack-name", app.id]);
+      const role = delivery.outputs.CodeExecutionRoleArn;
+      if (role !== `arn:aws:iam::${inputs.expectations.accountId}:role/fl-test-code-execution-role`) throw new Error("Invalid new code execution role.");
+      const request = { StackName: app.id, ChangeSetName: `release-${required("GITHUB_RUN_ID")}-${required("GITHUB_RUN_ATTEMPT")}`, ChangeSetType: "UPDATE", TemplateURL: `https://${delivery.outputs.ArtifactBucket}.s3.${inputs.target.appRegion}.amazonaws.com/${key}`, RoleARN: role, Capabilities: ["CAPABILITY_NAMED_IAM", "CAPABILITY_AUTO_EXPAND"], Parameters: raw.Stacks[0].Parameters.map(p => ({ ParameterKey: p.ParameterKey, UsePreviousValue: true })) };
+      return backend.preview(request);
+    },
+    execute: backend.execute,
+    assertQuiescent: backend.assertQuiescent,
+    async assertLiveEquivalent() { await verifyBoundTarget(inputs.target, inputs.expectations as BoundExpectations, createTargetProbe(inputs.target, aws), "code-release"); },
+    async publishAndVerify() {
+      const files: Record<string, Buffer> = {};
+      async function collect(directory: string, prefix = "") { for (const entry of await readdir(directory, { withFileTypes: true })) { const key = prefix + entry.name; if (entry.isDirectory()) await collect(resolve(directory, entry.name), key + "/"); else files[key] = await readFile(resolve(directory, entry.name)); } }
+      await collect("apps/web/dist");
+      const evidence = await publishNewWeb(runtime, { commit, files }, { kind: "live", target: proof }, {
+        authorize,
+        async upload(bucket, key, bytes) { const file = resolve(directory, "public-upload"); await writeFile(file, bytes); await aws("s3api", "put-object", ["--bucket", bucket, "--key", key, "--body", file, "--cache-control", key.startsWith("assets/") ? "public,max-age=31536000,immutable" : "no-cache", "--content-type", key.endsWith(".html") ? "text/html" : key.endsWith(".json") ? "application/json" : key.endsWith(".js") ? "text/javascript" : key.endsWith(".css") ? "text/css" : "application/octet-stream"]); },
+        async invalidateAndWait(distribution) { const id = (await aws<{ Invalidation: { Id: string } }>("cloudfront", "create-invalidation", ["--distribution-id", distribution, "--paths", "/index.html", "/config.json"])).Invalidation.Id; await aws("cloudfront", "wait", ["invalidation-completed", "--distribution-id", distribution, "--id", id]); },
+        async verifyStatic(input) { for (const [key, bytes] of Object.entries(input.files)) { const response = await fetch(`${input.web}/${key}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) }); if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== sha256(Buffer.from(bytes))) throw new Error("New web static artifact verification failed."); } },
+        async verifyRuntime(api) { const response = await fetch(`${api}/health`, { signal: AbortSignal.timeout(30_000) }), body = await response.json() as { success?: boolean; data?: { status?: string } }; if (!response.ok || body.success !== true || body.data?.status !== "ok" || (await fetch(`${api}/dashboard`, { signal: AbortSignal.timeout(30_000) })).status !== 401) throw new Error("New runtime checks failed."); }
+      });
+      if (evidence.status !== "accepted") throw new Error("Live release acceptance is incomplete.");
+      return { ...evidence, status: "accepted" };
+    },
+    async save(kind, evidence) { await putReleaseState(proof, state, kind, JSON.stringify(evidence)); }
+  });
+}
+if (require.main === module) deployFlTestCi().catch(() => { console.error("New TEST code delivery failed. Acceptance remains incomplete; no manual fallback is authorized."); process.exitCode = 1; });

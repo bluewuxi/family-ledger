@@ -9,7 +9,7 @@ let runtimeConfig: RuntimeConfig | null = null;
 export async function initializeRuntimeConfig(): Promise<RuntimeConfig> {
   const fileConfig = await loadRuntimeConfigFile();
   const fallbackConfig: RuntimeConfigInput = {
-    apiBaseUrl: import.meta.env.VITE_API_BASE_URL
+    apiBaseUrl: import.meta.env.PROD ? undefined : import.meta.env.VITE_API_BASE_URL
   };
 
   runtimeConfig = normalizeRuntimeConfig({ ...fallbackConfig, ...fileConfig });

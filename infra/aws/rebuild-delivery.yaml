@@ -1,0 +1,671 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: Family Ledger independent artifact bootstrap and restricted new TEST delivery bindings.
+Parameters:
+  EnvironmentName:
+    Type: String
+    AllowedValues:
+      - test
+  ProvisioningAttempt:
+    Type: String
+    AllowedPattern: "[a-zA-Z0-9-]{8,80}"
+  OidcProviderArn:
+    Type: String
+  GithubSubject:
+    Type: String
+    AllowedPattern: "[^*?]+:environment:fl-test"
+  GithubAudience:
+    Type: String
+    AllowedValues:
+      - sts.amazonaws.com
+  BindDelivery:
+    Type: String
+    AllowedValues:
+      - "false"
+      - "true"
+    Default: "false"
+  WebBucketName:
+    Type: String
+    Default: ""
+  WebDistributionId:
+    Type: String
+    Default: ""
+  OwnedApplicationId:
+    Type: String
+    Default: ""
+    AllowedPattern: "[A-Za-z0-9-]*"
+  OwnedApiId:
+    Type: String
+    Default: ""
+    AllowedPattern: "[A-Za-z0-9-]*"
+  OwnedDistributionId:
+    Type: String
+    Default: ""
+    AllowedPattern: "[A-Za-z0-9-]*"
+  OwnedHeadersPolicyId:
+    Type: String
+    Default: ""
+    AllowedPattern: "[A-Za-z0-9-]*"
+  BindProvisioning:
+    Type: String
+    AllowedValues:
+      - "false"
+      - "true"
+    Default: "false"
+  ProtectedDistributionArns:
+    Type: CommaDelimitedList
+    Description: Independently inventoried preexisting distributions, protected from tag-on-create permission.
+Conditions:
+  DeliveryBound:
+    Fn::Equals:
+      - Ref: BindDelivery
+      - "true"
+  ProvisioningBound:
+    Fn::Equals:
+      - Ref: BindProvisioning
+      - "true"
+Resources:
+  ArtifactBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName:
+        Fn::Sub: fl-${EnvironmentName}-artifacts-${AWS::AccountId}-${AWS::Region}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: delivery
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+  ArtifactBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket:
+        Ref: ArtifactBucket
+      PolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - Fn::GetAtt:
+                  - ArtifactBucket
+                  - Arn
+              - Fn::Sub: ${ArtifactBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+  ProvisioningRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName:
+        Fn::Sub: fl-${EnvironmentName}-provisioning-role
+      AssumeRolePolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: delivery
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      Policies:
+        - PolicyName: NewDeploymentOnly
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
+              - Effect: Allow
+                Action:
+                  - lambda:CreateFunction
+                  - lambda:GetFunction
+                  - lambda:GetFunctionConfiguration
+                  - lambda:GetFunctionConcurrency
+                  - lambda:UpdateFunctionConfiguration
+                  - lambda:AddPermission
+                  - lambda:RemovePermission
+                  - lambda:TagResource
+                  - lambda:ListTags
+                  - lambda:PutFunctionConcurrency
+                  - lambda:DeleteFunctionConcurrency
+                  - lambda:DeleteFunction
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-api
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-fx-rates
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-prices
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-portfolio-snapshots
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-backup-ledger-data
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-log-retention
+              - Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:TagRole
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListRoleTags
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-api-role
+                  - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-jobs-role
+                  - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-scheduler-role
+                  - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-log-retention-role
+              - Effect: Allow
+                Action:
+                  - iam:PassRole
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-api-role
+                  - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-jobs-role
+                  - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-scheduler-role
+                  - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-log-retention-role
+                Condition:
+                  StringEquals:
+                    iam:PassedToService:
+                      - lambda.amazonaws.com
+                      - scheduler.amazonaws.com
+              - Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:GetBucketLocation
+                  - s3:GetBucketAcl
+                  - s3:ListBucket
+                  - s3:GetBucketPolicy
+                  - s3:PutBucketPolicy
+                  - s3:PutBucketTagging
+                  - s3:GetBucketTagging
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:PutEncryptionConfiguration
+                  - s3:GetEncryptionConfiguration
+                  - s3:PutBucketVersioning
+                  - s3:GetBucketVersioning
+                  - s3:PutLifecycleConfiguration
+                  - s3:GetLifecycleConfiguration
+                  - s3:PutBucketCORS
+                  - s3:GetBucketCORS
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:s3:::fl-${EnvironmentName}-web-${AWS::AccountId}-${AWS::Region}
+                  - Fn::Sub: arn:${AWS::Partition}:s3:::fl-${EnvironmentName}-attachments-${AWS::AccountId}-${AWS::Region}
+                  - Fn::Sub: arn:${AWS::Partition}:s3:::fl-${EnvironmentName}-market-data-${AWS::AccountId}-${AWS::Region}
+                  - Fn::Sub: arn:${AWS::Partition}:s3:::fl-${EnvironmentName}-backup-${AWS::AccountId}-${AWS::Region}
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                Resource:
+                  Fn::Sub: ${ArtifactBucket.Arn}/*
+              - Effect: Allow
+                Action:
+                  - dynamodb:CreateTable
+                  - dynamodb:DescribeTable
+                  - dynamodb:UpdateTimeToLive
+                  - dynamodb:DescribeTimeToLive
+                  - dynamodb:UpdateContinuousBackups
+                  - dynamodb:DescribeContinuousBackups
+                  - dynamodb:TagResource
+                  - dynamodb:ListTagsOfResource
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/fl-${EnvironmentName}-auth
+              - Effect: Allow
+                Action:
+                  - scheduler:CreateScheduleGroup
+                  - scheduler:GetScheduleGroup
+                  - scheduler:TagResource
+                  - scheduler:ListTagsForResource
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/fl-${EnvironmentName}-jobs
+              - Effect: Allow
+                Action:
+                  - scheduler:CreateSchedule
+                  - scheduler:UpdateSchedule
+                  - scheduler:GetSchedule
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/fl-${EnvironmentName}-jobs/fl-${EnvironmentName}-*
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:TagResource
+                  - logs:DescribeLogStreams
+                  - logs:DescribeLogGroups
+                  - logs:DeleteLogGroup
+                  - logs:ListTagsForResource
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fl-${EnvironmentName}-*
+              - Effect: Allow
+                Action:
+                  - resource-groups:CreateGroup
+                  - resource-groups:GetGroup
+                  - resource-groups:GetGroupQuery
+                  - resource-groups:Tag
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:resource-groups:${AWS::Region}:${AWS::AccountId}:group/fl-${EnvironmentName}
+              - Effect: Allow
+                Action:
+                  - cloudfront:CreateOriginAccessControl
+                  - cloudfront:CreateResponseHeadersPolicy
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - cloudfront:GetDistribution
+                  - cloudfront:GetDistributionConfig
+                  - cloudfront:GetOriginAccessControl
+                  - cloudfront:GetResponseHeadersPolicy
+                  - cloudfront:ListTagsForResource
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - apigateway:GET
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*
+              - Effect: Allow
+                Action:
+                  - cloudfront:CreateDistribution
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/Deployment:
+                      Fn::Sub: fl-${EnvironmentName}
+              - Effect: Allow
+                Action:
+                  - apigateway:POST
+                  - apigateway:PUT
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis
+              - Effect: Allow
+                Action:
+                  - apigateway:POST
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/tags/arn%3A${AWS::Partition}%3Aapigateway%3A${AWS::Region}%3A%3A%2Fv2%2Fapis%2F*
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/Project: family-ledger
+                    aws:RequestTag/Environment:
+                      Ref: EnvironmentName
+                    aws:RequestTag/Deployment:
+                      Fn::Sub: fl-${EnvironmentName}
+              - Effect: Allow
+                Action:
+                  - apigateway:POST
+                  - apigateway:TagResource
+                Resource:
+                  Fn::If:
+                    - ProvisioningBound
+                    - Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/${OwnedApiId}/stages
+                    - Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*/stages
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion:
+                      Ref: AWS::Region
+                    aws:RequestTag/Project: family-ledger
+                    aws:RequestTag/Environment:
+                      Ref: EnvironmentName
+                    aws:RequestTag/Deployment:
+                      Fn::Sub: fl-${EnvironmentName}
+              - Fn::If:
+                  - ProvisioningBound
+                  - Effect: Allow
+                    Action:
+                      - cloudfront:UpdateDistribution
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${OwnedDistributionId}
+                  - Ref: AWS::NoValue
+              - Effect: Allow
+                Action:
+                  - apigateway:DELETE
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/${OwnedApiId}/stages/$default
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion:
+                      Ref: AWS::Region
+              - Fn::If:
+                  - ProvisioningBound
+                  - Effect: Allow
+                    Action:
+                      - cloudfront:UpdateResponseHeadersPolicy
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:response-headers-policy/${OwnedHeadersPolicyId}
+                  - Ref: AWS::NoValue
+              - Fn::If:
+                  - ProvisioningBound
+                  - Effect: Allow
+                    Action:
+                      - apigateway:PATCH
+                      - apigateway:PUT
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/${OwnedApiId}
+                  - Ref: AWS::NoValue
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-log-retention
+              - Effect: Allow
+                Action:
+                  - cloudfront:TagResource
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/Project: family-ledger
+                    aws:RequestTag/Environment:
+                      Ref: EnvironmentName
+                    aws:RequestTag/Deployment:
+                      Fn::Sub: fl-${EnvironmentName}
+              - Effect: Deny
+                Action:
+                  - cloudfront:TagResource
+                Resource:
+                  Ref: ProtectedDistributionArns
+  CodeExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName:
+        Fn::Sub: fl-${EnvironmentName}-code-execution-role
+      AssumeRolePolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: delivery
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      Policies:
+        - PolicyName: NewDeploymentOnly
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              Fn::If:
+                - DeliveryBound
+                - - Effect: Allow
+                    Action:
+                      - cloudformation:CreateChangeSet
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
+                  - Effect: Allow
+                    Action:
+                      - lambda:GetFunction
+                      - lambda:GetFunctionConfiguration
+                      - lambda:UpdateFunctionCode
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-api
+                  - Effect: Allow
+                    Action:
+                      - lambda:GetFunction
+                      - lambda:GetFunctionConfiguration
+                      - lambda:UpdateFunctionCode
+                    Resource:
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-fx-rates
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-prices
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-portfolio-snapshots
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-backup-ledger-data
+                  - Effect: Allow
+                    Action:
+                      - s3:GetObject
+                      - s3:GetObjectVersion
+                    Resource:
+                      Fn::Sub: ${ArtifactBucket.Arn}/*
+                - - Effect: Allow
+                    Action:
+                      - s3:GetBucketLocation
+                    Resource:
+                      Fn::GetAtt:
+                        - ArtifactBucket
+                        - Arn
+  DeliveryRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName:
+        Fn::Sub: fl-${EnvironmentName}-delivery-role
+      AssumeRolePolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated:
+                Ref: OidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud:
+                  Ref: GithubAudience
+                token.actions.githubusercontent.com:sub:
+                  Ref: GithubSubject
+      Tags:
+        - Key: Project
+          Value: family-ledger
+        - Key: Environment
+          Value:
+            Ref: EnvironmentName
+        - Key: Deployment
+          Value:
+            Fn::Sub: fl-${EnvironmentName}
+        - Key: Component
+          Value: delivery
+        - Key: ProvisioningAttempt
+          Value:
+            Ref: ProvisioningAttempt
+      Policies:
+        - PolicyName: NewDeploymentOnly
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              Fn::If:
+                - DeliveryBound
+                - - Effect: Allow
+                    Action:
+                      - cloudformation:CreateChangeSet
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-${EnvironmentName}/${OwnedApplicationId}
+                    Condition:
+                      StringEquals:
+                        cloudformation:RoleArn:
+                          Fn::GetAtt:
+                            - CodeExecutionRole
+                            - Arn
+                  - Effect: Allow
+                    Action:
+                      - cloudformation:DescribeChangeSet
+                      - cloudformation:ExecuteChangeSet
+                      - cloudformation:DescribeStacks
+                      - cloudformation:GetTemplate
+                      - cloudformation:ListStackResources
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-${EnvironmentName}/${OwnedApplicationId}
+                  - Effect: Allow
+                    Action:
+                      - iam:PassRole
+                    Resource:
+                      Fn::GetAtt:
+                        - CodeExecutionRole
+                        - Arn
+                    Condition:
+                      StringEquals:
+                        iam:PassedToService: cloudformation.amazonaws.com
+                  - Effect: Allow
+                    Action:
+                      - s3:GetObject
+                      - s3:PutObject
+                    Resource:
+                      Fn::Sub: ${ArtifactBucket.Arn}/*
+                  - Effect: Allow
+                    Action:
+                      - s3:ListBucket
+                      - s3:GetBucketLocation
+                    Resource:
+                      Fn::GetAtt:
+                        - ArtifactBucket
+                        - Arn
+                  - Effect: Allow
+                    Action:
+                      - s3:PutObject
+                      - s3:GetObject
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:s3:::${WebBucketName}/*
+                  - Effect: Allow
+                    Action:
+                      - cloudfront:CreateInvalidation
+                      - cloudfront:GetInvalidation
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebDistributionId}
+                  - Effect: Allow
+                    Action:
+                      - ssm:GetParameter
+                    Resource:
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/approvals/migrations
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/approvals/infrastructure
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/approvals/delivery
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/releases/last-success
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/releases/status
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/lock
+                  - Effect: Allow
+                    Action:
+                      - ssm:PutParameter
+                      - ssm:AddTagsToResource
+                    Resource:
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/releases/last-success
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/releases/status
+                      - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/lock
+                  - Effect: Allow
+                    Action:
+                      - ssm:DeleteParameter
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/${EnvironmentName}/delivery/lock
+                  - Effect: Allow
+                    Action:
+                      - cloudformation:DescribeStacks
+                      - cloudformation:ListStackResources
+                      - cloudformation:GetTemplate
+                    Resource:
+                      - Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-${EnvironmentName}/*
+                      - Fn::Sub: arn:${AWS::Partition}:cloudformation:us-east-1:${AWS::AccountId}:stack/fl-${EnvironmentName}/*
+                      - Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-${EnvironmentName}-delivery/*
+                      - Fn::Sub: arn:${AWS::Partition}:cloudformation:us-east-1:${AWS::AccountId}:stack/fl-${EnvironmentName}-delivery/*
+                      - Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-${EnvironmentName}-certificates/*
+                      - Fn::Sub: arn:${AWS::Partition}:cloudformation:us-east-1:${AWS::AccountId}:stack/fl-${EnvironmentName}-certificates/*
+                  - Effect: Allow
+                    Action:
+                      - lambda:ListFunctions
+                      - dynamodb:ListTables
+                      - s3:ListAllMyBuckets
+                      - iam:ListRoles
+                      - scheduler:ListScheduleGroups
+                      - scheduler:ListSchedules
+                      - cloudfront:ListOriginAccessControls
+                      - cloudfront:ListResponseHeadersPolicies
+                      - logs:DescribeLogGroups
+                      - ssm:DescribeParameters
+                      - resource-groups:ListGroups
+                      - cloudfront:ListDistributions
+                    Resource: "*"
+                  - Effect: Allow
+                    Action:
+                      - lambda:GetFunctionConfiguration
+                      - lambda:GetFunctionConcurrency
+                    Resource:
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-api
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-fx-rates
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-update-prices
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-portfolio-snapshots
+                      - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-${EnvironmentName}-backup-ledger-data
+                  - Effect: Allow
+                    Action:
+                      - apigateway:GET
+                    Resource:
+                      - Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis
+                      - Fn::Sub: arn:${AWS::Partition}:apigateway:us-east-1::/apis
+                      - Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/${OwnedApiId}
+                  - Effect: Allow
+                    Action:
+                      - scheduler:GetSchedule
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/fl-${EnvironmentName}-jobs/fl-${EnvironmentName}-*
+                  - Effect: Allow
+                    Action:
+                      - s3:GetBucketCORS
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:s3:::fl-${EnvironmentName}-attachments-${AWS::AccountId}-${AWS::Region}
+                  - Effect: Allow
+                    Action:
+                      - cloudfront:GetResponseHeadersPolicy
+                    Resource:
+                      Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:response-headers-policy/${OwnedHeadersPolicyId}
+                - - Effect: Allow
+                    Action:
+                      - s3:GetBucketLocation
+                    Resource:
+                      Fn::GetAtt:
+                        - ArtifactBucket
+                        - Arn
+Outputs:
+  ArtifactBucket:
+    Value:
+      Ref: ArtifactBucket
+  ProvisioningRoleArn:
+    Value:
+      Fn::GetAtt:
+        - ProvisioningRole
+        - Arn
+  CodeExecutionRoleArn:
+    Value:
+      Fn::GetAtt:
+        - CodeExecutionRole
+        - Arn
+  DeliveryRoleArn:
+    Value:
+      Fn::GetAtt:
+        - DeliveryRole
+        - Arn

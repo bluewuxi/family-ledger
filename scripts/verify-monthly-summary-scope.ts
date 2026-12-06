@@ -5,9 +5,10 @@ import { getMonthlySummary } from "../apps/api/src/services/monthlySummaryServic
 
 // Entirely local transport fixtures: no SQL, AWS or shared TEST mutations.
 async function main() {
-  process.env.SUPABASE_URL = "https://monthly.fixture.invalid";
+  Object.assign(process.env, { PROJECT_ID: "family-ledger", RESOURCE_PREFIX: "fl", ENVIRONMENT_NAME: "test", DATABASE_BINDING_STATE: "bound", ENDPOINT_BINDING_STATE: "resolved", ENABLE_RUNTIME: "true", EXPECTED_SUPABASE_PROJECT_REF: "fixtureproject" });
+  process.env.SUPABASE_URL = "https://fixtureproject.supabase.co";
   process.env.AWS_REGION = "ap-southeast-2";
-  process.env.SUPABASE_SECRET_KEY_SSM_PARAM = "/fixture/key";
+  process.env.SUPABASE_SECRET_KEY_SSM_PARAM = "/fl/test/secrets/supabase/service-key";
   const originalFetch = globalThis.fetch;
   const originalSend = SSMClient.prototype.send;
   SSMClient.prototype.send = (async () => ({ Parameter: { Value: "fixture-key" } })) as typeof SSMClient.prototype.send;

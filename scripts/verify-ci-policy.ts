@@ -28,7 +28,7 @@ assert.equal(ci.jobs.build.steps.find((s: {uses?: string}) => s.uses === './.git
 assert.equal(ci.jobs.build.steps[0].with['fetch-depth'], 0);
 const fullRunner = steps.find(s => s.run?.includes('--profile core')); assert(fullRunner);
 assert.equal(fullRunner.if, "success() && steps.selection.outputs.mode != 'documentation'");
-assert.deepEqual([...fullRunner.run!.matchAll(/--check\s+(\S+)/g)].map(m => m[1]), ['verify:ci-policy', 'verify:tooling-fixtures', 'verify:input-evidence', 'verify:docs', 'verify:coding-environment']);
+assert.deepEqual([...fullRunner.run!.matchAll(/--check\s+(\S+)/g)].map(m => m[1]), ['verify:ci-policy', 'verify:tooling-fixtures', 'verify:input-evidence', 'verify:docs', 'verify:coding-environment', 'verify:fl-targets', 'verify:fl-resources', 'verify:fl-delivery']);
 const documentationRunner = steps.find(s => s.run?.includes('--check verify:ci-policy') && s.if?.includes("== 'documentation'")); assert(documentationRunner);
 const docsFixtures = steps.find(s => s.run === 'pnpm verify:docs-tests'); assert(docsFixtures);
 function runs(step: { if?: string }, outcome: string, mode?: string): boolean {
@@ -43,7 +43,8 @@ for (const [outcome, mode, full, docs] of [['success', 'documentation', false, t
 }
 const manual = parse(readFileSync('.github/workflows/deploy-test.yml', 'utf8'));
 for (const job of Object.values(manual.jobs) as {steps?: {uses?: string; with?: {selection?: string}}[]}[]) for (const step of job.steps ?? []) if (step.uses === './.github/actions/validate') assert(['full', undefined].includes(step.with?.selection));
-assert.equal(ci.jobs['deploy-test'].needs, 'build');
+assert.equal(ci.jobs['deploy-fl-test'].needs, 'build');
+assert.equal(ci.jobs['deploy-test'], undefined, 'The feature lineage must not regain the legacy publisher after ref reuse');
 assert(!('paths' in ci.on.push)); assert(!('paths-ignore' in ci.on.push));
 
 for (const path of ['README.md', 'docs/README.md', 'docs/plans/a.md', 'docs/releases/nested/a.md']) {

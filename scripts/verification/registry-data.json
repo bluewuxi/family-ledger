@@ -1352,17 +1352,28 @@
       "entryPoints": [
         "scripts/verify-log-retention.ts"
       ],
-      "steps": [],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "scripts/verify-log-retention.ts"
+          ]
+        }
+      ],
       "domains": [
         "general"
       ],
       "contracts": [
         "docs/local-testing.md"
       ],
-      "effect": "unreviewed",
-      "auditFiles": [],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "scripts/verify-log-retention.ts",
+        "scripts/deployment-policy.ts",
+        "infra/aws/template.yaml"
+      ],
       "requirements": [
-        "effect review; use the owning procedure"
+        "Inline retention handler executes in a VM with synthetic AWS and HTTPS modules only. No real SDK client or network transport."
       ],
       "timeoutMs": 180000,
       "profiles": []
@@ -3080,23 +3091,175 @@
       "requirements": [],
       "timeoutMs": 180000,
       "profiles": []
+    },
+    {
+      "id": "verify:fl-targets",
+      "packageScript": "verify:fl-targets",
+      "command": "tsx scripts/verify-fl-targets.ts",
+      "entryPoints": [
+        "scripts/verify-fl-targets.ts"
+      ],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "scripts/verify-fl-targets.ts"
+          ]
+        }
+      ],
+      "domains": [
+        "deployment"
+      ],
+      "contracts": [
+        "docs/deployment.md",
+        "docs/specs/2026-12-04-aws-project-environment-isolation-design.md"
+      ],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "scripts/verify-fl-targets.ts",
+        "packages/shared/src/resourceIdentity.ts",
+        "scripts/fl-rebuild/target.ts",
+        "scripts/fl-rebuild/fixtures.ts",
+        "packages/shared/src/runtimeDatabase.ts",
+        "scripts/fl-rebuild/aws.ts",
+        "scripts/fl-rebuild/bind-database.ts",
+        "scripts/deployment-build.ts",
+        "scripts/deployment-schedules.ts",
+        "scripts/fl-rebuild/application.ts",
+        "scripts/fl-rebuild/delivery-policy.ts",
+        "scripts/fl-rebuild/endpoint-changes.ts",
+        "scripts/fl-rebuild/bind-database-runtime.ts",
+        "scripts/fl-rebuild/database-binding-verification.ts",
+        "scripts/fl-rebuild/stable-schedules.ts"
+      ],
+      "requirements": [],
+      "timeoutMs": 180000,
+      "profiles": []
+    },
+    {
+      "id": "verify:fl-resources",
+      "packageScript": "verify:fl-resources",
+      "command": "tsx scripts/verify-fl-resources.ts",
+      "entryPoints": [
+        "scripts/verify-fl-resources.ts"
+      ],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "scripts/verify-fl-resources.ts"
+          ]
+        }
+      ],
+      "domains": [
+        "deployment"
+      ],
+      "contracts": [
+        "docs/deployment.md",
+        "docs/specs/2026-12-04-aws-project-environment-isolation-design.md"
+      ],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "scripts/verify-fl-resources.ts",
+        "scripts/deployment-policy.ts",
+        "infra/aws/rebuild-delivery.yaml"
+      ],
+      "requirements": [],
+      "timeoutMs": 180000,
+      "profiles": []
+    },
+    {
+      "id": "verify:fl-delivery",
+      "packageScript": "verify:fl-delivery",
+      "command": "tsx scripts/verify-fl-delivery.ts",
+      "entryPoints": [
+        "scripts/verify-fl-delivery.ts"
+      ],
+      "steps": [
+        {
+          "tool": "tsx",
+          "args": [
+            "scripts/verify-fl-delivery.ts"
+          ]
+        }
+      ],
+      "domains": [
+        "deployment"
+      ],
+      "contracts": [
+        "docs/deployment.md",
+        "docs/specs/2026-12-04-aws-project-environment-isolation-design.md"
+      ],
+      "effect": "local-fixture",
+      "auditFiles": [
+        "scripts/verify-fl-delivery.ts",
+        "scripts/fl-rebuild/aws.ts",
+        "scripts/fl-rebuild/bind-database.ts",
+        "scripts/fl-rebuild/bind-endpoints.ts",
+        "scripts/fl-rebuild/delivery.ts",
+        "scripts/fl-rebuild/fixtures.ts",
+        "scripts/fl-rebuild/inventory.ts",
+        "scripts/fl-rebuild/legacy.ts",
+        "scripts/fl-rebuild/parameters.ts",
+        "scripts/fl-rebuild/provision.ts",
+        "scripts/fl-rebuild/publish-web.ts",
+        "scripts/fl-rebuild/runtime.ts",
+        "scripts/fl-rebuild/ssm.ts",
+        "scripts/fl-rebuild/target.ts",
+        "apps/web/src/lib/runtimeConfig.ts",
+        "scripts/fl-rebuild/errors.ts",
+        "scripts/fl-rebuild/application.ts",
+        "scripts/fl-rebuild/application-fixtures.ts",
+        "scripts/fl-rebuild/application-verification.ts",
+        "scripts/fl-rebuild/delivery-policy.ts",
+        "scripts/fl-rebuild/endpoint-changes.ts",
+        "scripts/fl-rebuild/release-verification.ts",
+        "scripts/fl-rebuild/release-backend.ts",
+        "scripts/fl-rebuild/release-manifest.ts",
+        "scripts/fl-rebuild/lambda-environment.ts"
+      ],
+      "requirements": [],
+      "timeoutMs": 180000,
+      "profiles": []
+    },
+    {
+      "id": "verify:fl-inventory",
+      "packageScript": "verify:fl-inventory",
+      "command": "tsx scripts/fl-inventory.ts",
+      "entryPoints": [
+        "scripts/fl-inventory.ts"
+      ],
+      "steps": [],
+      "domains": [
+        "deployment"
+      ],
+      "contracts": [
+        "docs/operations/fl-test-rebuild.md"
+      ],
+      "effect": "live-read",
+      "auditFiles": [],
+      "requirements": [
+        "Separately authorized AWS metadata inventory with independent account/role/ownership expectations. No secret values or database calls."
+      ],
+      "timeoutMs": 180000,
+      "profiles": []
     }
   ],
   "auditFiles": {
-    ".github/actions/validate/action.yml": "16dd43d958051f8b2254cd3036cd501076baa2ca088bc6afabe004f3db72242e",
+    ".github/actions/validate/action.yml": "5b52af22173a7584b0add94f8f564583891392f4385bc0f9f10b7fd7700e4c84",
     "apps/api/src/auth/accountAccess.ts": "c5c21ce309d94425cc022a74de63a47bcc1a1f5c028f980359e8f60d00b86015",
     "apps/api/src/auth/accountAccessContext.ts": "99c027e31e1fcad21ddd547a401201844a254e57d9e7547eef2b888b881bb7c3",
     "apps/api/src/auth/auth.ts": "97b33fabf1052dee2ca56f6c4149bb79e832e4ce61e46b79971e282ed79e97ed",
     "apps/api/src/auth/authErrors.ts": "c6720c35ae4afcf7eb17eff4db9f55b7a7e09bc9049a35e34fe0359920c17c67",
     "apps/api/src/auth/authMiddleware.ts": "2cdf78f5c16eb18c62c13320191bbcdeccf0fbeb198c7f179beb2e77c8d16cfb",
-    "apps/api/src/auth/authRuntime.ts": "7df86f6a4a89d62c788033289215e78e8b532cbc64abac7a8bde5140f971050d",
+    "apps/api/src/auth/authRuntime.ts": "6976245347b151f4560e126ace47c88532ba6c29352c411a181185ef262eabab",
     "apps/api/src/auth/localAuthBypass.ts": "270cf1640f9be33500bcfeda4ec9f8efac60bb5cda2ceb5fca47548773fe789d",
     "apps/api/src/auth/password.ts": "0c2faf9c7247d8942b5dc5a874c330085e41c56bac8f674aa9c6b41d290a5c84",
     "apps/api/src/auth/rateLimit.ts": "f40a5c4a2ac8beb3f825f73a8f9115289e61448695c94d611c6b62e11a13fbfa",
     "apps/api/src/auth/sessionService.ts": "bb04fcd77f9b422c34b7da711a2476e151627b5096e0b4a151c8dea1a3f27627",
     "apps/api/src/auth/sessionToken.ts": "4c5c6e944f9fb8b7ed4b7bc10af43cc13f86b6d133ff4f05e89e1dc052ebd5d7",
-    "apps/api/src/config/serverConfig.ts": "b8de8948adac2a3c6030445d0a5e48ccc08d7cd8106459d76f5dced2757ca62b",
-    "apps/api/src/config/ssm.ts": "af2f2f42171a0beecc06986728d252d9f1efd0ab7eac767475d47b4a9db1c89c",
+    "apps/api/src/config/serverConfig.ts": "57e65e24ab979deeddfbbc8ff124aa07fa22c37c777e3e580e976f18e0004e8e",
+    "apps/api/src/config/ssm.ts": "5632c82a93f820f4d5673d5925f836e202c6d7e5742e673ce800647c3fabee4a",
     "apps/api/src/db/resilientFetch.ts": "d19a181d213f375d33ddc2af3c8d78831a6be93f8298f10d131c599a1594a0ad",
     "apps/api/src/db/supabaseServer.ts": "abf328bb997182fceafaa36cb832674a67ff3da00ef571c042cf847326f5892a",
     "apps/api/src/handlers/lambda.ts": "6104088b41dde7bb009626428d2b6d0f257a5db3f7da5da3a464c8aec2850952",
@@ -3134,12 +3297,12 @@
     "apps/api/src/services/accountDetailService.ts": "98f72e701efed8503f1e40de91184af34d06198d3f1c3799c8450010e7322b3e",
     "apps/api/src/services/accountPurpose.ts": "d450ae04003344bd1c34bb150aa2cf3d21abebcb83796505fa9ebc7a6082e967",
     "apps/api/src/services/accountService.ts": "fb14a1f0279f4a4a953ec31cfdbf5e47bbd9c1b92750f18641609e4788bdb340",
-    "apps/api/src/services/accountTradingPasswordService.ts": "91ccf7b84b9afec73603b3f06e6cf1cae5a37949ef3c1cb719b350a929427a5c",
+    "apps/api/src/services/accountTradingPasswordService.ts": "c2f9f9918253e051769d49b1a3d8b8a6d47c78d157fe57d2970a83e564421d53",
     "apps/api/src/services/apiErrorTrackingService.ts": "9d26bba6a9f3c4b2373eb79183f7b04f80ca6ff6a2eaccf0ed3d6ce3660c2f3f",
     "apps/api/src/services/atomicTransactionWriteService.ts": "f44e109c18e9bc2e4b79a66f7b55e2d110aae6acb749fbce831f8c02cefac72b",
     "apps/api/src/services/authService.ts": "5e7f50e26f40ff374464bedd6be88349f034b7336703a3011beaeea8c552eef2",
     "apps/api/src/services/dashboardService.ts": "60953c937cb6d8f82c2d5c0a5ce803ed222b14fa04c538e77caebcd7bd787c2f",
-    "apps/api/src/services/dataMaintenanceService.ts": "8eebb94ee239f172e7aef156d987de4cbb80e369bf7e8c7d0db53655686a92c1",
+    "apps/api/src/services/dataMaintenanceService.ts": "f92cdedd34ae356de2c69063179ce4c9277ded0992620739f1174e64cad93692",
     "apps/api/src/services/educationReserveService.ts": "93d7a4995874baa8313684869e500b750e786291050d4186e872ce512d97c31b",
     "apps/api/src/services/historyCache.ts": "827f740aded49aa9148b7b16b7668ef79fef3bef3516380306bff38afa883b00",
     "apps/api/src/services/holdingService.ts": "0bf7eb4982fce4d4cc8dcf87bc57443a64788368dcd8db18f825a337bd1fe3ff",
@@ -3157,9 +3320,9 @@
     "apps/api/src/services/quoteMode.ts": "c385d9afea9b1780579d68dc56ba76a6e0b01cec53ee52aa7d1d9e584c5b3272",
     "apps/api/src/services/reportingCurrencyService.ts": "754e9d0a4a31388087a63f53dff29a07937744e84035f3c4e4f3ff048f29d9c3",
     "apps/api/src/services/snapshotRecalculationService.ts": "1464d68a116bb9b06618cc1d8e12ba3155e7ffc9efc517141ff9946dfabb3850",
-    "apps/api/src/services/spendingAttachmentService.ts": "35c0112ebadfb13902166de7c4d5dd02a4eb3acb5d80c749060a159a1b7e09e6",
+    "apps/api/src/services/spendingAttachmentService.ts": "2236b985d7de8fefeb86486fb7f6cf43f7e66d551c7506cdfd3e1368d6ef5eac",
     "apps/api/src/services/spendingCsvParser.ts": "fcf89320281800db6013eef44adb6b39e0b77e55e35993ae73d0f465011cd198",
-    "apps/api/src/services/spendingImportService.ts": "79342c2caf00a15d8d397fe8441fbc086f0c2151a11cb101defc16e77cb0c6de",
+    "apps/api/src/services/spendingImportService.ts": "b0e1c6c839303fdd38b38628306267f28b0456bc5c930c274a103d84a78169b4",
     "apps/api/src/services/spendingService.ts": "8ef023ce29ea2ca6b3fa723408ad7a84b6c493996ada9c2ea6259ab1ba379262",
     "apps/api/src/services/spendingValidation.ts": "c57e9c1f1f7d84d95625a5bc52d36ba2281954b7f459ce28984374930e60bb79",
     "apps/api/src/services/transactionIdempotency.ts": "8764aeeb9c7b61ddde097e12abb6332d25a3b4a46171e3501361635137327daf",
@@ -3172,9 +3335,9 @@
     "apps/api/src/utils/requestBody.ts": "fe676748e0ffdf969d66c289fdd582a703147d9ddc1222441a013227870e99dc",
     "apps/api/src/utils/response.ts": "ac6ba18a3dc9e623f043470c5157bd4d42d2a2cac6ac0af763d9576e4ef33285",
     "apps/api/src/utils/timing.ts": "f57be4f205da10cb53b4756447e72c1f1eae5719955e7cb10b8072c0a544e2bf",
-    "apps/jobs/src/config/backupConfig.ts": "362a3923c6da6fd57deaa3036bf9eef564a2237f49e0f4e731ca7956d5275639",
-    "apps/jobs/src/config/serverConfig.ts": "0f067ea8c84d6337017893ac67905546e9a7fc4a0a1bca806cec1675b84605ea",
-    "apps/jobs/src/config/ssm.ts": "eaacac2d5ff6e2562ada13ff9ff4519d6f17c27a8f67a860f9391a15ed7c0c7a",
+    "apps/jobs/src/config/backupConfig.ts": "a6435de60feb27705e5cf00cfcd1dcd218bffcb9c67353abf6d35d01743507f0",
+    "apps/jobs/src/config/serverConfig.ts": "82c8b98547686fa4f95d1a4407ffbff61869c5289e357e4332d201d62a2a656b",
+    "apps/jobs/src/config/ssm.ts": "5063c00a0c4a4967784378e348362e7bed008edb9ec9bd2cef95e1b8269dd78b",
     "apps/jobs/src/db/supabaseServer.ts": "d0e2fb2945c3f40e1a803fdcb6b21f29a359e290343a513fa5cef247dba94dc0",
     "apps/jobs/src/handlers/backupLedgerData.ts": "2f84c589bead5d8fece5ec13dfbe2a3c0d371e2dbe56429807dadbd98deac793",
     "apps/jobs/src/handlers/generatePortfolioSnapshots.ts": "7b5c63bc88c25e2b6fac9bb490eb2c0e69036b4c7e8072bef4f2efd3ca669ab4",
@@ -3225,7 +3388,7 @@
     "apps/web/src/lib/numberFormat.ts": "9983fdd7d28bfcde4989966239aa9a89908ab675910df15de3e996def53b0640",
     "apps/web/src/lib/preferencesContext.tsx": "824abea58e7735c32e068ea9087c58cf80cc302efb77a6602704ca40d5a1941c",
     "apps/web/src/lib/readCache.ts": "1742fadfb89c30bbf08e835143e11e6fcc033d113f96e8e6a98b04f9d5d56718",
-    "apps/web/src/lib/runtimeConfig.ts": "79e8bdc209e1c84e647f881345c36ed1edce3edd8ecfd9da99f9a59cd2503dd7",
+    "apps/web/src/lib/runtimeConfig.ts": "05b4c3ea0094599c38b927fac125181d01bd2ac3cf2e585cd6498676301a862d",
     "apps/web/src/lib/spendingClient.ts": "00ec9f62202696aabbdd2504390cc9782a669cf285b8ea9685e4fc55cbe856f9",
     "apps/web/src/lib/spendingFormat.ts": "117894b30c5c7ea3d4c75f38b71418a19dfba4a4a82ad48392747416132af604",
     "apps/web/src/lib/tableInteraction.ts": "21d36ccfe902dc96818499d0d00b1fbd76c111f47a7a7767db1fa2340efd6ca7",
@@ -3240,36 +3403,36 @@
     "apps/web/verify-account-access-client.ts": "26d3b1d3052a751d8c4d1018bab8122b81f8ca20202cc5ddac9f8686123733c4",
     "apps/web/verify-auth-client.ts": "97ba3f31598cc5d290805b352bf6776837cf5b0ed60ee5dd737e148c587a496e",
     "apps/web/verify-session-reads.ts": "64d969c137fcaa57733a32a5d805cab0a92df3c57ccdb720df2685b590d6275e",
-    "infra/aws/template.yaml": "377962bcf56cd2a2f2ab8be2248539b9ad0cbbb3cadc49bbecbd0f9e343a5580",
+    "infra/aws/template.yaml": "c41096d301f40451dcfde448451939e9489ba90f1b19fa117efab9a464b18052",
     "packages/shared/src/accountAccess.ts": "902be8d853243672f5e06331e200550cdccd03d2b97ed21df48c13d61e1489e4",
     "packages/shared/src/educationReserve.ts": "b752c879329fe2352c951a50f94fb217bf5d0f1ef7407875348ebde848bf75c6",
-    "packages/shared/src/index.ts": "44dc91ecabea5aa48fea3122b6c1415a5cb2c0f9f34668da29742289218195d1",
+    "packages/shared/src/index.ts": "9df538b38bdff1f73ce742fa22029f94807c5febd030f2e9dface65a7b519cf3",
     "packages/shared/src/kernelPriceEstimation.ts": "60acbc77b1554e7085b798b785e92363b584dbfb91188d766241e829695123e3",
     "packages/shared/src/nzxNta.ts": "a29f78be381e4a0b2802a3d88d6a80ab32c707c56a2284b1fdc3059b291644c1",
     "packages/shared/src/spending.ts": "de19526bc47a6d66a0de3b9029655bbe1509d3aa6c7df7d7e391c4ebb1cb4f3f",
     "packages/shared/src/transactionTimeline.ts": "d0bfb650f87949008f6e924495982ec4f69f28a17bb70cfaff27ca52251321ff",
     "packages/shared/src/yahooFinanceDailyBars.ts": "13275f4bf6c2362fa440029789b5268368047d7f60d63b48096c6c08c9f9d835",
     "pnpm-lock.yaml": "586ea2bff8f413dbe9acdf79f2a60cb734a98acadc8d75f05baa33c8ac55f7d1",
-    "scripts/deploy-test-ci.ts": "320470c7a0d7b758365e349559aab461f9787629fd071f31dc48dd9459d90af3",
-    "scripts/deployment-build.ts": "5aa51dd1b583449a20281cd5788b19968eee9c0a9118f4177530a5fcce5db226",
+    "scripts/deploy-test-ci.ts": "8f9e46f9e1175f918b81fb3c2d9a9ac087752f40bc94ee484996057cb31c6e92",
+    "scripts/deployment-build.ts": "511e83e8145157ac29f948dbeffc0a2eab8f52d06e48d84e5cb6e0e4402d6f7e",
     "scripts/deployment-manifests.ts": "622ea1f2bf4de92fa62665e10dc044d743077ef0e78bb461b8d02ba16a7b1b21",
     "scripts/deployment-policy.ts": "9fd336504b6adb6eecebf77cdea1a6db8699b6c8c2bd9aff9ad5cf12c9739570",
     "scripts/deployment-release.ts": "166d4708950905ce7df6331719b193c38a388a98def15adbb6351c3ac90d25fe",
-    "scripts/deployment-runtime.ts": "8b4feb5fb0d5aecc14e4ab1e19694e93afe31d4a0baa80a925d2a190c760d24f",
-    "scripts/deployment-schedules.ts": "7004c37a4a897da7e92240e364598f3d90899563beb57c6d822f0f4dbb4881bb",
+    "scripts/deployment-runtime.ts": "59332ae8d97a78ee024e3f6cd34b27f804ce50da62e4486a2582abe9be394c9f",
+    "scripts/deployment-schedules.ts": "1b00650d50353dd9d40b08804947ea376293d52128a977367169424e296046a8",
     "scripts/local-api.ts": "a08b21702e138b3a480dec69d8e8a6467bdd11e0d02940cd6e8c15e30e9545b3",
     "scripts/verification/cli-git.ts": "a784e880ced598d1f7eb285ad13a30b4e22e581d95ca6d23bcc7fb6d68651572",
     "scripts/verification/cli.ts": "aba1cfe5b0732c28ad8e9bcf2f07445793690e776855432f733bad1fcfdf158e",
     "scripts/verification/docs-cli.ts": "f72cb9feb84a59671a470525cb185a2ee7d50141dd087eff3469497ae79acb28",
-    "scripts/verification/docs-policy.json": "c3983c1ec69652eda7ab2dfdcb2986ba9aebfce575d2405f014dd26fe6a2abcc",
+    "scripts/verification/docs-policy.json": "17f0209a38157a337251669eee10ce2d94e19d99f0f7d5db6823df211dbcf61b",
     "scripts/verification/docs.ts": "b139af453605145cab6c6c970e78de9ff6d2c0a826f3e36a2687f57763f34f05",
     "scripts/verification/registry.ts": "e7ea5b6a80b1e7ffd26fd40f87b128f35754e1e1e9b0ced83302589620bea876",
     "scripts/verification/runner.ts": "57764862366fc93fd806974cf445bff440c746ac98d9a44f92911e594b8baa7d",
-    "scripts/verification/selection.ts": "c7eb9bedac7c62d10a191fc515fb4fb6e317c0a380c7450319adc46377cb12e3",
+    "scripts/verification/selection.ts": "3c191c3904a53e24d4ae00b313a2134ded775f42ffd5f2a6ef03def7e31cbf1a",
     "scripts/verify-account-access-context.ts": "7ac0a887ac63268e87edc2b4b9e000562c6e5a154a0a0cef0ff2d5f28cfd3b2d",
     "scripts/verify-account-access.ts": "f8b1622b69bb62a8c161d7f5489f86bcc7b612f0cd74e191c890eab3cfd41a1b",
     "scripts/verify-api-health.ts": "200640f3008ac0ee8e429a300cf49becba3c3958daf93b04ed5cde73e7a1e552",
-    "scripts/verify-auth-routes.ts": "8dc32426a71bc23ff86750d23a3a9d3bce4dc00b3a27ed085b6226941d4a9185",
+    "scripts/verify-auth-routes.ts": "291dd5dc7dbe44edcced21a3e21eccfae2109e727a499d0caac103d881f0c1d3",
     "scripts/verify-auth-service.ts": "a972dae0af99c638c7c0201a51be4c0d82ec9e3fdb302a01e829cf210861624e",
     "scripts/verify-auth-state.ts": "ecffcdf079e3578e464456b2e4383b2f1cb6a6fa5a9b59410c9b2780e0bc925e",
     "scripts/verify-auth-user-operations.ts": "6df5a64a877cea06eb119b5aed8c4c28743525424d49aac1b517fea20db6cccc",
@@ -3282,14 +3445,14 @@
     "scripts/verify-holdings-calculation.ts": "e41b891f3658198809efc2548cbd3d16f8f9a7e80d04216d498294bbc0302cf4",
     "scripts/verify-portfolio-snapshot-calculation.ts": "ac675da2ff073a8008b130a35e1874f808d74800a6234bff261cb71c16a2109d",
     "scripts/verify-portfolio-trend.ts": "420b599a0d53ab6dfb8b1df41d75138665b507b0a230bd436d1a691400fb3310",
-    "scripts/verify-time-policy.ts": "8b262b4fc6bafc7be74b69be054a5c8d02d26be66a561cf12b79da86410eb5e5",
+    "scripts/verify-time-policy.ts": "96a4abdfc51da10caec71b7239bc472ca22ccd27a3262402f285e73f4488ecf4",
     "scripts/verify-transaction-idempotency.ts": "b4a5decd588ffe979069f07a45ab81c56de857a79c22b913f83122f8b3b041ad",
     "scripts/verify-transaction-timeline.ts": "d882de8cd570f1c320616832a3337ca4f9f44026535e99660109ba33645df41f",
     "scripts/verify-user-access.ts": "4059805ef3b54e1b3dfe2b0744121141173dcb100a3c444d23cd2157866fb045",
     "scripts/verify-verification-tooling.ts": "26c6065f97c06c25b6b47f6979eb54b8161d40c14ed39518a56bd9818d7643f1",
-    "tsconfig.deployment.json": "ffe1db6d12a02433a99dde76af8ad1d2baec26782c5dc57cc3dce5c8f18a21da",
-    "tsconfig.verification.json": "e5349892d401e7cad4fb1ebe429ceeef07e6a6b66b3ca312752a1d3400482e63",
-    "package.json": "a524293f337f0262840b077cda23ea250897f24cc95fdb15c4cd3edabc8b3c9c",
+    "tsconfig.deployment.json": "9ddcb76e6e6f6e20425abe1ae3cd8f22c1d277d0671ecbc515f0350821543e92",
+    "tsconfig.verification.json": "dcae66aa4b139bf5c2614aac15a4b25fb0de9a05c8cfabb46107783ce69d1c27",
+    "package.json": "7e3e82b7fc272826294b16ff84c39c708c0505dda38932f1fd0714b82ef5ee1c",
     "apps/api/package.json": "0282f75bd8944ce8948b76a38c292e62bfada6e179a39a900754ad82d1006e05",
     "apps/jobs/package.json": "4834d1a6ef1e567eb244607e97356d7031c046e16068588fe926b3effaa89ba1",
     "apps/web/package.json": "d9c61d3c459554ef42627a44fe4cc544aef379fd84ff59e56ea977344053f571",
@@ -3323,11 +3486,11 @@
     "scripts/verify-loading-performance.ts": "6085f389b49b48eddc57eb22b26969d6f9112ad94b688dd39eca67a98dec4a59",
     "scripts/verify-market-data-foundation.ts": "77c07bd8dcacc433acca3a91780024c65d33f3e04bfa12abf0ec6b1804cba749",
     "scripts/verify-monthly-summary.ts": "f8751bdabc4056d2d83d139264f4dd0c0e72c644c198fbc20ed180711cfccef7",
-    "scripts/verify-monthly-summary-scope.ts": "7cf65f012172664e894d589146c64c8cdaf17f476dcbe0669f5292df8b83b32c",
+    "scripts/verify-monthly-summary-scope.ts": "9ef359a9be36ad21b1ba68bdf40ad3bbb2729e558670eadf3c642fe4d282d4c4",
     "scripts/verify-snapshot-catchup.ts": "9edb0a6361df93c2a56874008015b4b567308837bb96ecda27d63d582b696a68",
     "scripts/verify-market-close-repair.ts": "a45352fe2b3b495261a40c6882c4b94b281f91ed30ca6b62253b593e2f1a0349",
-    "scripts/repair-market-close-history.ts": "9bd1dc7fad59ea41cbee3c975817e922adc10022813c8fb4e0de91ab7cdbcc18",
-    "scripts/verify-source-price-correction.ts": "3733e82c8623461837ab5d8f8800de4845ec7ae8ceb4702630faaf0f6109ebb8",
+    "scripts/repair-market-close-history.ts": "9e55f0db16a1804f0e31362b7e28812c85e387db35cd9e37dea0e9bade7d2770",
+    "scripts/verify-source-price-correction.ts": "c84d8ba710e338640f121e54d901618ee89da8b3fc37632b51b2d61fe1313caf",
     "scripts/verify-kernel-price-estimation.ts": "be5e44d948794161c56ffe929ad4435f69077d5b061cde425b7fa20280f8103f",
     "apps/jobs/src/services/kernelAnchorRestore.ts": "9f4ad871d45a435178e887d877098b4ab0e803a2e9f39607738d0d4c3269ebc5",
     "packages/shared/src/kernelAnchorAdoption.ts": "f9fbe811890bf350b289dabfa47740a93efc1f4b226efc35c15dd3fd4ab568de",
@@ -3339,13 +3502,13 @@
     "apps/web/verify-interface-workflows.ts": "898d55d2b83305b6cbeee40429ac3b4189c394d31817fb0a598e32c5324f94c8",
     "scripts/verify-account-purposes.ts": "02a5216e99ac944938aba91ae11148f40b3747e6aecb2a969df5f32677a940b8",
     "scripts/verify-family-cashflow-ui.ts": "75b8479d462709940be3def1b439f1ca39417ad1cc8686345c0367529ac5c8c5",
-    "scripts/verify-spending.ts": "ebdccbee04e13b02f2c251fd710f39f73a549df5ae4ad258fbfdb5684d59f19c",
+    "scripts/verify-spending.ts": "98bc96ae9bffc9b0b9d5907c5ae83dc7b05ef3227fc0dbe99665dfb9b7447725",
     "scripts/verify-transaction-table.ts": "772e72e333eadad2951e6ec57011bda8f0cab98ddae44227933f73927c01cc19",
     "scripts/kernel-nta-repair-model.ts": "728a8c9dedd6a86f42fc5c3fe499aadc85deddfafe8bfc66272f363e6cb1baff",
     "scripts/verify-investment-groups.ts": "872e2530a507f0853cc4219686d3a628b9f6f3c56086e76fc7387c717a957104",
     "packages/shared/src/investmentGroups.ts": "7babbf6d573e183d1e8bb13e09043e6211ea734a048e982d2adbdebcf9154685",
     "apps/api/src/services/groupAllocationService.ts": "b2242723c262ad59311587da60161245a0bf85be0ada299748d819dd162b42d6",
-    "scripts/verify-investment-group-api.ts": "fb16420b1236f8ce76a4a3ed5261e809dc28dcb07644e2ecc01708eba595afdc",
+    "scripts/verify-investment-group-api.ts": "b064ac083c41e28c966b7fce090ab400d6c33b87d122ce938656766151d965c5",
     "apps/api/src/routes/investmentGroupRoutes.ts": "4468ddf0af9cf9dccbdd9b15f20967e2ee000cc35e8baf7a3721c32b44d5601c",
     "apps/api/src/services/investmentGroupService.ts": "4307033291dd4850adbdf4ad53be8c01eb245523aefcc70f76fe30f9ac336ba8",
     "apps/api/src/repositories/investmentGroupRepository.ts": "54af2402460b24b8822975c5022f5758fce696d93cf832cb1e9ca719cc68eaf8",
@@ -3408,7 +3571,7 @@
     "apps/web/verify-i18n-phase3.ts": "413c108b6dba31a92ea1888cf6382bedc8d0b2186239dab79262af756b3646c4",
     "apps/web/verify-i18n-phase3-client.ts": "b9c5805a31ce417a96818caacd6ec2958bdd27ffcb663a900b950512195d3746",
     "packages/shared/src/investmentErrorDetails.ts": "bc07a38f505d11d01778e586b94b4b3e1da4cea6fa71f82fad645db67ecc6807",
-    "scripts/verify-account-trading-passwords.ts": "c43900f04c440888a5b10c331cf714806f9db19bc761b5666cf819b3e68c1480",
+    "scripts/verify-account-trading-passwords.ts": "775402e9c7c83f2c7167da3be607ff5fa4f976b0c9cd1c79ee87d107a84ee4d3",
     "apps/web/verify-i18n-phase3-state.ts": "8cefdbd00db0c723153e8781e0ea23e3312c4e2314e8fd5fe19e7a404b6242de",
     "apps/web/src/pages/AccountsPage.tsx": "f278b0f69ce9ea824de08cd1f9490510dcf5fc77636a2bff8c119860211178e9",
     "apps/web/src/styles.css": "4200df3157798e908b6ca79c0e399f7f2e639201ea41773dd197dc99741d72d6",
@@ -3422,12 +3585,12 @@
     "packages/shared/src/workflowErrorDetails.ts": "9e69668c9d70d8787d86ae64c5c62d266d7e33848c72145b65fb7b6cee48bbf0",
     "apps/web/verify-i18n-phase5.ts": "9038cd91eb8d6ec557ea20c464e6506c6780162f14312e3b4420f672ca6495e3",
     "scripts/verify-education-reserve.ts": "887e82e567f702560ae7003c64cf298d00f012bb055654e5b1dea7b471bb2cde",
-    "scripts/verify-api-error-logging.ts": "9e4cbdde7dc2d68e318fb161f05f64dd1ee59a251355da92c4ca9cc937082b39",
+    "scripts/verify-api-error-logging.ts": "c09d2233c162aa11975c2932d6ef431a19cc02ed84562bb4bab08d7f383ce8f5",
     "apps/web/src/components/LanguageMenu.tsx": "f729639049e7a8d6065f505ff42f1a4d479bfcd038fdb110b181a1661f75dec9",
     "apps/web/src/fixtures/I18nPhase4Fixture.tsx": "afbff3ddb08c655f42cf59d9c240888689d5b12b974e099dab4453aa64820edb",
     "scripts/verify-market-data-source-archive.ts": "6a94aad2805c2640ee81b8820160b626eec29ac5dcec55b1d832cea857e91816",
     "scripts/fundrock-archive-fixtures.ts": "dfa474cd01a267b560e49243dc6057d832f8864696089cbf64649bea70f13a21",
-    "apps/jobs/src/storage/marketDataSourceArchiveStorage.ts": "8804b107d31573faa18ee33eb3116b61a546284d5bce3bd04a49f4c539d94595",
+    "apps/jobs/src/storage/marketDataSourceArchiveStorage.ts": "f2ca17b98164e3a01fbe86089c283b7a3f6877faf48dd1167c069f04914e19fe",
     "apps/jobs/src/services/fundRockDocumentService.ts": "08cea02aab7b0d59afa7120b188b6683b21fc971d20c9eaa7e8ee478c0a8df9d",
     "scripts/verify-coding-environment.ts": "4c7ddbb2ea6e71864c79c0461c03ef086061353cafcc11a52acad503e5b7f4ce",
     "scripts/coding-environment/config.ts": "a3104370ef24b6950d8ba9bc41fa3266e409e604b57b660c1b348ecd997a68b4",
@@ -3438,7 +3601,7 @@
     "scripts/coding-environment/handoff.ts": "d8369e8b30be0dc86909c91cfdea0b52dc9c14e598c33dde718151a2dd103188",
     "scripts/coding-environment/paths.ts": "8d87eaf8c3c55d44e51379369c8547063447029a955eb7b951829b7be57f808c",
     "scripts/coding-environment/cli.ts": "c9155eb8fa06924fea1c1216f94300845e88874bf484fae3e1c8eb0d23812f5e",
-    "scripts/verify-ci-policy.ts": "b02a6481456eda2ed466053aa17248ae5a08d490ae729495f8f7552f5de0262d",
+    "scripts/verify-ci-policy.ts": "f4049d748e79f7d9459db1ab4df0fd9c8f22a0a2dca66f0e8d3f6e65bb7be70b",
     "scripts/verification/ci-policy.ts": "9439d5f3b641496369bbb0189d988e654d95a81e81731062b81a5e8b86b44d80",
     "scripts/verification/ci-changes.ts": "e73edbdb8289767a5645e40e98a6e572a5de588e7db5e968c88b30d72ba64742",
     "scripts/verification/ci-cli.ts": "c49b1f807e6f41aa9443dabb21becd310e08f543e4cec52894a142aa1325ff5a",
@@ -3446,10 +3609,47 @@
     "scripts/verification/inputs.ts": "8d17e083ddf8c91e2e7206b94baac3edbb81882a83729a9746e5e66480d2d4b4",
     "scripts/verification/evidence.ts": "8e47bcebc43f05d1a662e2c77210c0ab958f3bbb3be2fd9aef9b21357536d234",
     "scripts/coding-environment/records.ts": "40198a724b6828be6d859138954fced2c119a841ed99dfa3cab8bcdcbf2b2296",
-    ".github/workflows/ci.yml": "5f38da2c1c53010975427eb4725263388a329c0baa9033a97572634d36af065d",
+    ".github/workflows/ci.yml": "ed5544022c4d06148d73436468b7e51324d5ed7163c41e8e32495ce2b464a3f3",
     "apps/web/verify-distribution-client.ts": "4de11512070a5921550d43dfc37fce76ed8ae3c936e52ac974a7daed32c0d2ae",
     "apps/web/src/lib/distributionColors.ts": "1c00fb23e6c8d77d8d32bd31bd807b97ef556b626a4f07d0014dbc8571ea3726",
-    "apps/web/verify-chart-presentation.ts": "50c157aa3e817c7f9530b4ff3512a9eec1adbf06aa8fe724e11a3710b247aa6b"
+    "apps/web/verify-chart-presentation.ts": "50c157aa3e817c7f9530b4ff3512a9eec1adbf06aa8fe724e11a3710b247aa6b",
+    "scripts/verify-fl-targets.ts": "b1411fbd77e240255590f27b7fa79fbaef9d094d63f8b2e0985cd04abcfb12fc",
+    "packages/shared/src/resourceIdentity.ts": "68d4280bccad05aa2ce8556f84d600dba34ea627c8fa081255ff4f14632c7086",
+    "packages/shared/src/runtimeDatabase.ts": "bcd73e130eed5c67dc6bee8330519c6f5082bb496e83e1ba76dad8b2df609277",
+    "scripts/verify-fl-resources.ts": "cc1d51eed38b8ddf0a94aca654052823a454f5d3438ada461ca2381173c27518",
+    "scripts/fl-rebuild/target.ts": "11a255e9bbc0ecc0282c6f7047be8e21bd3eace86c4296826a3313554e5db225",
+    "scripts/fl-rebuild/fixtures.ts": "45eb9596de9dfafa9f15841748012796664c1d6ed454b8a6bf9289ccb741e153",
+    "scripts/fl-rebuild/legacy.ts": "3b896180b7d9b9de7a492da273efc272e276c5248f8f0321ab50de1df5003ea2",
+    "scripts/verify-fl-delivery.ts": "09545284b08683e243fe87512a6f28cbb20cfd5f81273127a3d80b9bb3f586f1",
+    "scripts/verify-log-retention.ts": "30c585bbd60aa549bfb2e53bd5cf84c7426e8a80bd7d9a75db63a5fa7bcd5159",
+    "scripts/fl-rebuild/aws.ts": "023398ec6f2bf46be05eb64eb636efc9db7c78c5cf0d742cc0bec09e9a789e69",
+    "scripts/fl-rebuild/bind-database.ts": "c3c97c3f5be7f726a0af06236043407c7d431f3f307f1c5d1a0dd90d15c6a26e",
+    "scripts/fl-rebuild/bind-endpoints.ts": "dc19593a4e894c2ef9f864d1bcca3a431a4cf1f4eff32e24a85fca4cc3d125e6",
+    "scripts/fl-rebuild/delivery.ts": "e29bb1eb0412e7560be688979606b8edc4f1acf46507e83674cb34ef4c4a949e",
+    "scripts/fl-rebuild/inventory.ts": "27a92ae3d7d1fdff22fd043f8e82971ccbe4b2fb1cc35edfc5657db96bff05d0",
+    "scripts/fl-rebuild/parameters.ts": "3bdd017179ce9c22831a575901c81e370f6bcb68a940a33d6558adf01a35a07d",
+    "scripts/fl-rebuild/provision.ts": "f9b427e721a09dd797d28b5641108ea535fa7f92d1b00d765fc57630b4c56446",
+    "scripts/fl-rebuild/publish-web.ts": "bee34a2d60e64a7547529de6cd8750a77e7c1d4f0c8ff24ee5a76d4e306c78d0",
+    "scripts/fl-rebuild/runtime.ts": "f351f2ff90516fadb3c88bd3643b329a9dabcecb2ef100b952b960992d03cc06",
+    "scripts/fl-rebuild/ssm.ts": "df4b3d1446c83bd2d1f6c08a99dc8dea491905a7597197de3f96f94427b5816f",
+    "scripts/verify-test-snapshots.ts": "848ea4dde22aaa64d611d7b3952239d0d0ffdcf80d00348666e208fcd8b34377",
+    "scripts/fl-rebuild/aws-inventory.ts": "996d7dff10b8fcc28660e3a7c68a803b3fd71e5a7039bc3cb6b1c0ad4b034e81",
+    "scripts/fl-rebuild/bind-database-runtime.ts": "d57a1d7487d54376dc42dc42f6e75d29f92e1c2d62f8e2dca9613bd3b0f0c332",
+    "infra/aws/rebuild-delivery.yaml": "9799fb54b215afab57c3a1e489ef30384d468ca3904ebfedfe8b303325a9fb8b",
+    "scripts/fl-rebuild/errors.ts": "3c3e955fb6b32bf46b2f8e44e64774ee23c7b780c8cfc2c8248ab61aad46a838",
+    "scripts/bootstrap-fl-test.ts": "3fc28abf86b831e60c31c5345ad06ee7fdc643c080811a991e48d28836b6e21a",
+    "scripts/fl-rebuild/application.ts": "16af312fa4c2f56ed45772da74cb0d3d9ed46901d101cd3971ec12b0a6b7209c",
+    "scripts/fl-rebuild/application-fixtures.ts": "d5c0ea548d1447bdf27bafa85141edd71a75e25d13de73d7cbd6d5698126ba41",
+    "scripts/fl-rebuild/application-verification.ts": "d30f8c05d24f024779111f1b5f4d0aec5c4a3ffd3414508e78dfce993af66b74",
+    "scripts/fl-rebuild/delivery-policy.ts": "f9e340bd0a9bb687430001e91f05ac61e2b22a99ee07e0b30c4069255f23300c",
+    "scripts/fl-rebuild/endpoint-changes.ts": "b3fcfdf4b0a02d2ebee20f4743293c51c1860f8c25eb36188c1af878edb53745",
+    "scripts/fl-rebuild/database-binding-verification.ts": "1e1a411db9c14d40646c6b7687f0b5ee02df752e33a1ee278a96c20156e1668f",
+    "scripts/fl-rebuild/stable-schedules.ts": "2dd029c201114707d4cd73cc62bbc887ba5f515ba4c5ac503f9a929dae06a6b6",
+    "scripts/fl-rebuild/release-verification.ts": "81dff9eef320e5418379607f00348675ca82fbe15d2fb9d5e74d862165438571",
+    "scripts/fl-rebuild/release-backend.ts": "3d05ff169f0b9a6f0805225b03ccc23cccf09dbb4e784006e78a43a655c301a8",
+    "scripts/fl-rebuild/release-manifest.ts": "b6b134e6b458f3a277aaf9f63a18285645b5dc7e1bea0e8a7cd63905c162e35d",
+    "scripts/fl-rebuild/lambda-environment.ts": "ecac9179c5cd65527aa5459395bdf193297cdbaec65d2e5924de348c1f5b9e8e",
+    "scripts/deploy-fl-test-ci.ts": "fec5b7e96601f9c4d740aaf11c83c4dccf0d1ad96ded0274a7cea71275847ef6"
   },
   "auditScopes": [
     "apps/api/src",

@@ -1,3 +1,4 @@
+import { runtimeBucketName } from "@family-ledger/shared";
 export interface SourceBodyInput {
   endpoint: string;
   body: Uint8Array;
@@ -97,5 +98,5 @@ export function createSourceArchiveStore(options: {
 }
 
 export function sourceArchiveFromEnvironment(): SourceArchiveStore {
-  return createSourceArchiveStore({ bucketName: process.env.MARKET_DATA_SOURCE_ARCHIVE_BUCKET_NAME ?? "", environment: process.env.ENVIRONMENT_NAME ?? "" });
+  return createSourceArchiveStore({ bucketName: runtimeBucketName(process.env, "market-data"), environment: process.env.ENVIRONMENT_NAME ?? "" });
 }

@@ -1,5 +1,6 @@
 import { dashboardCopy } from "../apps/web/src/i18n/investmentCopy";
 import { readFileSync } from "node:fs";
+import { parseTemplate, type JsonObject } from "./deployment-policy";
 import assert from "node:assert/strict";
 import { normalizeQuery } from "../apps/api/src/services/spendingValidation";
 import { bankDate } from "../apps/api/src/services/spendingCsvParser";
@@ -32,16 +33,23 @@ async function main(): Promise<void> {
   const aucklandTime = formatDateTimeInTimeZone(timestamp, "Pacific/Auckland");
   assert.notEqual(shanghaiTime, aucklandTime);
 
-  const template = readFileSync("infra/aws/template.yaml", "utf8");
-  assert.match(template, /Type: AWS::Scheduler::Schedule/u);
-  assert.match(template, /ScheduleExpressionTimezone: !Ref ScheduledJobsTimezone/u);
-  assert.match(template, /FlexibleTimeWindow:\s*\r?\n\s*Mode: "OFF"/u);
-  assert.match(template, /Default: "cron\(5 6 \? \* TUE-SAT \*\)"/u);
-  assert.match(template, /Default: "cron\(10 6 \? \* TUE-SAT \*\)"/u);
-  assert.match(template, /Default: "cron\(30 6 \* \* \? \*\)"/u);
-  assert.match(template, /<aws\.scheduler\.scheduled-time>/u);
-  assert.match(template, /<aws\.scheduler\.execution-id>/u);
-  assert.doesNotMatch(template, /Type: AWS::Events::Rule/u);
+  const template = parseTemplate(readFileSync("infra/aws/template.yaml", "utf8"));
+  const parameters = template.Parameters as Record<string, JsonObject>;
+  assert.equal(parameters.UpdateFxRatesScheduleExpression.Default, "cron(5 6 ? * TUE-SAT *)");
+  assert.equal(parameters.UpdatePricesScheduleExpression.Default, "cron(10 6 ? * TUE-SAT *)");
+  assert.equal(parameters.GeneratePortfolioSnapshotsScheduleExpression.Default, "cron(30 6 * * ? *)");
+  const resources = Object.values(template.Resources as Record<string, { Type: string; Properties: JsonObject }>);
+  const schedules = resources.filter(resource => resource.Type === "AWS::Scheduler::Schedule");
+  assert.equal(schedules.length, 5);
+  for (const { Properties: props } of schedules) {
+    assert.deepEqual(props.FlexibleTimeWindow, { Mode: "OFF" });
+    assert(typeof props.ScheduleExpressionTimezone === "string" ? props.ScheduleExpressionTimezone === "Pacific/Auckland" : JSON.stringify(props.ScheduleExpressionTimezone) === JSON.stringify({ Ref: "ScheduledJobsTimezone" }));
+    const target = props.Target as { Input: string; RetryPolicy: { MaximumRetryAttempts: number; MaximumEventAgeInSeconds: number } };
+    assert(target.Input.includes("<aws.scheduler.scheduled-time>"));
+    assert(target.Input.includes("<aws.scheduler.execution-id>"));
+    assert.deepEqual(target.RetryPolicy, { MaximumEventAgeInSeconds: 3600, MaximumRetryAttempts: 2 });
+  }
+  assert(!resources.some(resource => resource.Type === "AWS::Events::Rule"));
 
   assert.equal(dashboardCopy("businessDayChange", "zh-CN"), "本日变动");
   assert.equal(dashboardCopy("businessDayChange", "en"), "Current business-day change");

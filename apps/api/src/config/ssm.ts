@@ -1,3 +1,4 @@
+import { assertRuntimeParameter, runtimeIdentity, resourceTags } from "@family-ledger/shared";
 import { DeleteParameterCommand, GetParameterCommand, PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { registerLogSecret } from "../utils/errorLogging";
 
@@ -12,13 +13,14 @@ function getSsmClient(): SSMClient {
       throw new Error("AWS_REGION is required to resolve SSM parameters.");
     }
 
-    ssmClient = new SSMClient({ region });
+    ssmClient = new SSMClient({ region, endpoint: `https://ssm.${region}.amazonaws.com` });
   }
 
   return ssmClient;
 }
 
 export async function resolveSecureParameter(parameterName: string): Promise<string> {
+  assertRuntimeParameter(parameterName, runtimeIdentity(process.env));
   if (!parameterName) {
     throw new Error("SSM parameter name is required.");
   }
@@ -37,6 +39,7 @@ export async function resolveSecureParameter(parameterName: string): Promise<str
 }
 
 export async function getSecureParameter(parameterName: string): Promise<string> {
+  assertRuntimeParameter(parameterName, runtimeIdentity(process.env));
   if (!parameterName) {
     throw new Error("SSM parameter name is required.");
   }
@@ -59,6 +62,7 @@ export async function getSecureParameter(parameterName: string): Promise<string>
 }
 
 export async function putSecureParameter(parameterName: string, value: string, overwrite: boolean): Promise<void> {
+  assertRuntimeParameter(parameterName, runtimeIdentity(process.env));
   registerLogSecret(value);
   if (!parameterName) {
     throw new Error("SSM parameter name is required.");
@@ -69,12 +73,14 @@ export async function putSecureParameter(parameterName: string, value: string, o
       Name: parameterName,
       Type: "SecureString",
       Value: value,
-      Overwrite: overwrite
+      Overwrite: overwrite,
+      Tags: overwrite ? undefined : Object.entries(resourceTags(runtimeIdentity(process.env), "secrets")).map(([Key, Value]) => ({ Key, Value }))
     })
   );
 }
 
 export async function deleteSecureParameter(parameterName: string): Promise<void> {
+  assertRuntimeParameter(parameterName, runtimeIdentity(process.env));
   if (!parameterName) {
     throw new Error("SSM parameter name is required.");
   }

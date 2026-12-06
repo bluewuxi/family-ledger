@@ -1,30 +1,29 @@
 name: CI
-
 on:
   push:
-    branches: [main, test]
-  pull_request:
-
+    branches:
+      - main
+      - test
+      - codex/fl-test-rebuild
+  pull_request: null
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/validate
         with:
           selection: auto
-
-  deploy-test:
+  deploy-fl-test:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/test' && vars.TEST_AUTO_DEPLOY_ENABLED == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/fl-test-rebuild' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/deploy-test.yml
+    uses: ./.github/workflows/deploy-fl-test.yml

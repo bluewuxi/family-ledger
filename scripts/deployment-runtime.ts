@@ -1,3 +1,4 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +9,7 @@ export const statePrefix = "/family-ledger/test-deployment";
 export const stackName = "family-ledger-test";
 export const isStableStack = (status: string): boolean => ["CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"].includes(status);
 export function command(file: string, args: string[]): string {
+  if (file !== "git" || !["rev-parse", "ls-tree", "show"].includes(args[0])) rejectLegacyOperation();
   const windows = process.platform === "win32" && ["sam", "corepack"].includes(file);
   try {
     return execFileSync(windows ? "cmd.exe" : file, windows ? ["/d", "/s", "/c", [file, ...args].map(v => /^[A-Za-z0-9_./:=\\-]+$/.test(v) ? v : `"${v.replaceAll('"', '\\"')}"`).join(" ")] : args,
@@ -18,7 +20,7 @@ export function command(file: string, args: string[]): string {
     const code = /An error occurred \(([A-Za-z0-9_.-]+)\)/.exec(stderr)?.[1] ?? "command-failure";
     const builder = /([A-Za-z]+Builder:[A-Za-z]+)/.exec(stderr + stdout)?.[1];
     // eslint-disable-next-line preserve-caught-error -- Raw subprocess causes can contain credentials; retain only the sanitized message.
-    throw new Error(`${file} ${args.slice(0, file === "aws" ? 2 : 1).join(" ")} failed (${code}${builder ? `, ${builder}` : ""}); inspect the operation with operator credentials.`);
+    throw new Error(`${file} ${args.slice(0, 1).join(" ")} failed (${code}${builder ? `, ${builder}` : ""}); inspect the operation with operator credentials.`);
   }
 }
 export function aws<T = Record<string, unknown>>(args: string[]): T {

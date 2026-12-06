@@ -1,3 +1,5 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
+rejectLegacyOperation();
 import { SSMClient, GetParameterCommand } from "@aws-sdk/client-ssm";
 import { createClient } from "@supabase/supabase-js";
 import { config as loadDotenv } from "dotenv";

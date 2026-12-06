@@ -17,8 +17,9 @@ function event(method:string,path:string,input:{token?:string;body?:string}={}):
  requestContext:{accountId:"fixture",apiId:"fixture",domainName:"fixture.invalid",domainPrefix:"fixture",http:{method,path,protocol:"HTTP/1.1",sourceIp:"192.0.2.1",userAgent:"auth-route-fixture"},requestId:"auth-route-fixture",routeKey:"$default",stage:"$default",time:"",timeEpoch:Date.now()}};
 }
 async function main() {
- process.env.SUPABASE_URL="https://fixture.supabase.co";process.env.SUPABASE_SECRET_KEY_SSM_PARAM="/fixture/key";
- process.env.AWS_REGION="ap-southeast-2";process.env.AUTH_TABLE_NAME="fixture-auth";process.env.FAMILY_LEDGER_LOCAL_AUTH_BYPASS="false";
+ Object.assign(process.env, {PROJECT_ID:"family-ledger",RESOURCE_PREFIX:"fl",ENVIRONMENT_NAME:"test",DATABASE_BINDING_STATE:"bound",ENDPOINT_BINDING_STATE:"resolved",ENABLE_RUNTIME:"true",EXPECTED_SUPABASE_PROJECT_REF:"fixtureproject"});
+ process.env.SUPABASE_URL="https://fixtureproject.supabase.co";process.env.SUPABASE_SECRET_KEY_SSM_PARAM="/fl/test/secrets/supabase/service-key";
+ process.env.AWS_REGION="ap-southeast-2";process.env.AUTH_TABLE_NAME="fl-test-auth";process.env.FAMILY_LEDGER_LOCAL_AUTH_BYPASS="false";
  console.warn=()=>{};console.error=()=>{};console.info=()=>{};
  SSMClient.prototype.send=(async()=>({Parameter:{Value:"fixture-service-key"}})) as typeof SSMClient.prototype.send;
  let restricted=false,missing=false,outage=false,rateAllowed=true,role:"viewer"|"admin"="viewer";

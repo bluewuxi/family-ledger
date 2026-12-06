@@ -9,14 +9,14 @@ import {
   verifyGateSignature
 } from "../apps/api/src/services/accountTradingPasswordService";
 
-process.env.TRADING_PASSWORD_SSM_PREFIX = "/family-ledger/test_trading_account_password_";
+Object.assign(process.env, { PROJECT_ID: "family-ledger", RESOURCE_PREFIX: "fl", ENVIRONMENT_NAME: "test", TRADING_PASSWORD_SSM_PREFIX: "/fl/test/secrets/trading/accounts/" });
 
 const accountId = "11111111-2222-4333-8444-555555555555";
 
 async function main(): Promise<void> {
   assert.equal(
     getTradingPasswordParameterName(accountId),
-    "/family-ledger/test_trading_account_password_11111111-2222-4333-8444-555555555555"
+    "/fl/test/secrets/trading/accounts/11111111-2222-4333-8444-555555555555/password"
   );
 
   const signature = await createGateSignature("extra-password");
@@ -38,10 +38,10 @@ async function main(): Promise<void> {
   const previousPath = process.env.TRADING_PASSWORD_GATE_SSM_PARAM;
   const previousRegion = process.env.AWS_REGION;
   process.env.AWS_REGION = "ap-southeast-2";
-  process.env.TRADING_PASSWORD_GATE_SSM_PARAM = "/fixture/custom-recovery-path";
+  process.env.TRADING_PASSWORD_GATE_SSM_PARAM = "/fl/test/secrets/trading/gate-verifier";
   SSMClient.prototype.send = (async () => ({ Parameter: { Value: signature } })) as typeof SSMClient.prototype.send;
   try {
-    assert.deepEqual(await getTradingPasswordGateStatus(), { isInitialized: true, parameterPath: "/fixture/custom-recovery-path" });
+    assert.deepEqual(await getTradingPasswordGateStatus(), { isInitialized: true, parameterPath: "/fl/test/secrets/trading/gate-verifier" });
   } finally {
     SSMClient.prototype.send = originalSend;
     if (previousPath === undefined) delete process.env.TRADING_PASSWORD_GATE_SSM_PARAM;

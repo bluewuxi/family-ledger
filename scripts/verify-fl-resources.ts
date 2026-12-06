@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { parseTemplate, type JsonObject } from "./deployment-policy";
+
+const template = parseTemplate(readFileSync("infra/aws/template.yaml", "utf8"));
+const parameters = template.Parameters as Record<string, JsonObject>;
+assert.equal(parameters.EnableScheduledJobs.Default, "false", "Fresh schedules must start disabled");
+assert.equal(parameters.EnableRuntime.Default, "false");
+assert.equal(parameters.DatabaseBindingState.Default, "unbound");
+assert.equal(parameters.DomainMode.Default, "generated");
+const resources = template.Resources as Record<string, JsonObject & { Properties: JsonObject }>;
+for (const [id, resource] of Object.entries(resources)) {
+  assert(!JSON.stringify(resource).includes("family-ledger-${EnvironmentName}"), `${id} references the legacy deployment`);
+  assert(!JSON.stringify(resource).includes("/family-ledger/"), `${id} references legacy parameters`);
+  const props = resource.Properties;
+  if (["AWS::Serverless::Function"].includes(String(resource.Type))) assert.deepEqual(props.ReservedConcurrentExecutions, { "Fn::If": ["RuntimeEnabled", { Ref: "AWS::NoValue" }, 0] });
+  if (String(resource.Type) === "AWS::Scheduler::Schedule") assert.deepEqual(props.GroupName, { Ref: "JobsScheduleGroup" });
+  if (/RecordSet|DomainName|ApiMapping|Certificate$/.test(String(resource.Type))) assert.equal(resource.Condition, "CustomDomains");
+}
+// Resource references must form an acyclic graph; literal origin parameters break both CORS/CSP cycles.
+function references(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(references);
+  if (!value || typeof value !== "object") return [];
+  const obj = value as JsonObject;
+  return [...(typeof obj.Ref === "string" ? [obj.Ref] : []), ...(Array.isArray(obj["Fn::GetAtt"]) ? [String(obj["Fn::GetAtt"][0])] : []), ...(typeof obj["Fn::Sub"] === "string" ? [...obj["Fn::Sub"].matchAll(/\$\{([^.}]+)(?:\.[^}]+)?\}/g)].map(m => m[1]) : []), ...Object.values(obj).flatMap(references)];
+}
+function visit(id: string, path: string[]) {
+  assert(!path.includes(id), `Resource dependency cycle: ${[...path, id].join(" -> ")}`);
+  for (const dependency of new Set(references(resources[id]))) if (resources[dependency]) visit(dependency, [...path, id]);
+}
+for (const id of Object.keys(resources)) visit(id, []);
+assert.equal(resources.JobsScheduleGroup.DeletionPolicy, "Retain");
+assert(!resources.LogRetentionFunction.Properties.ReservedConcurrentExecutions, "The new-log helper must remain callable");
+const delivery = parseTemplate(readFileSync("infra/aws/rebuild-delivery.yaml", "utf8")) as { Resources: { ProvisioningRole: { Properties: { Policies: { PolicyDocument: { Statement: { Effect?: string; Action?: string[]; Resource?: unknown; Condition?: unknown }[] } }[] } } } };
+let protectedTagDeny = false;
+let stageTagCompatibility = 0;
+for (const statement of delivery.Resources.ProvisioningRole.Properties.Policies[0].PolicyDocument.Statement) {
+  if (statement.Action?.includes("apigateway:TagResource")) {
+    stageTagCompatibility++;
+    assert.equal(statement.Effect, "Allow");
+    assert.deepEqual(statement.Action, ["apigateway:POST", "apigateway:TagResource"]);
+    assert.deepEqual(statement.Resource, { "Fn::If": ["ProvisioningBound", { "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/${OwnedApiId}/stages" }, { "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*/stages" }] });
+    assert.deepEqual(statement.Condition, { StringEquals: { "aws:RequestedRegion": { Ref: "AWS::Region" }, "aws:RequestTag/Project": "family-ledger", "aws:RequestTag/Environment": { Ref: "EnvironmentName" }, "aws:RequestTag/Deployment": { "Fn::Sub": "fl-${EnvironmentName}" } } });
+  }
+  if (statement.Action?.includes("apigateway:POST")) assert.notEqual(statement.Resource, "*", "API collection/child creation cannot grant writes across existing APIs");
+  if (statement.Action?.includes("cloudfront:TagResource")) {
+    if (statement.Effect === "Allow") assert(statement.Condition, "Tag-on-create must require the fixed deployment request tags");
+    else if (statement.Effect === "Deny") { assert.deepEqual(statement.Resource, { Ref: "ProtectedDistributionArns" }); protectedTagDeny = true; }
+  }
+}
+assert(protectedTagDeny, "Preexisting CloudFront distributions must have an explicit tag-mutation deny");
+assert.equal(stageTagCompatibility, 1, "Preserve only the exact region-qualified stage-provider compatibility grant; no global W3037 suppression");
+console.log("FL resources: held defaults, new namespaces, domain conditions and acyclic dependencies passed.");

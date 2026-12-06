@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { parseTemplate } from "./deployment-policy";
 
 async function main() {
   const template = readFileSync("infra/aws/template.yaml", "utf8");
-  const code = template.match(/ {8}ZipFile: \|\r?\n([\s\S]*?)\r?\n {2}ProjectLogRetention:/)?.[1].replace(/^ {10}/gm, "");
+  const parsed = parseTemplate(template) as { Resources: { LogRetentionFunction: { Properties: { Code: { ZipFile: string } } } } };
+  const code = parsed.Resources.LogRetentionFunction.Properties.Code.ZipFile;
   assert.ok(code);
   assert.match(template, /RetentionInDays: 30/);
   const calls: Array<{ command: string; input: Record<string, unknown> }> = [];
@@ -13,11 +15,13 @@ async function main() {
   let fail = false;
   class CreateLogGroupCommand { constructor(public input: Record<string, unknown>) {} }
   class PutRetentionPolicyCommand { constructor(public input: Record<string, unknown>) {} }
+  class ListTagsForResourceCommand { constructor(public input: Record<string, unknown>) {} }
   class CloudWatchLogsClient {
-    async send(command: CreateLogGroupCommand | PutRetentionPolicyCommand) {
+    async send(command: CreateLogGroupCommand | PutRetentionPolicyCommand | ListTagsForResourceCommand) {
       calls.push({ command: command.constructor.name, input: command.input });
       if (fail) throw Object.assign(new Error("Read-only test failure"), { name: "AccessDeniedException" });
       if (command instanceof CreateLogGroupCommand) throw Object.assign(new Error("Existing group"), { name: "ResourceAlreadyExistsException" });
+      if (command instanceof ListTagsForResourceCommand) return { tags: { Project: "family-ledger", Deployment: "fl-test", Component: String(command.input.resourceArn).endsWith("-api") ? "api" : "jobs" } };
       return {};
     }
   }
@@ -25,7 +29,7 @@ async function main() {
   runInNewContext(code, {
     exports: exported, Buffer, console: { error: () => {} },
     require: (name: string) => {
-      if (name === "@aws-sdk/client-cloudwatch-logs") return { CloudWatchLogsClient, CreateLogGroupCommand, PutRetentionPolicyCommand };
+      if (name === "@aws-sdk/client-cloudwatch-logs") return { CloudWatchLogsClient, CreateLogGroupCommand, PutRetentionPolicyCommand, ListTagsForResourceCommand };
       if (name === "node:https") return { request: (_url: string, _options: unknown, callback: (response: EventEmitter & { statusCode: number; resume(): void }) => void) => {
         const request = new EventEmitter() as EventEmitter & { end(body: string): void };
         request.end = body => { responses.push(JSON.parse(body)); const response = Object.assign(new EventEmitter(), { statusCode: 200, resume() {} }); callback(response); response.emit("end"); };
@@ -34,7 +38,7 @@ async function main() {
       throw new Error("Unexpected dependency");
     }
   });
-  const event = { RequestType: "Create", ResourceProperties: { RetentionInDays: 30, LogGroupNames: ["fixture-api", "fixture-job"] }, StackId: "fixture", RequestId: "fixture", LogicalResourceId: "fixture", ResponseURL: "https://example.invalid/fixture" };
+  const event = { RequestType: "Create", ResourceProperties: { RetentionInDays: 30, NamePrefix: "/aws/lambda/fl-test-", LogGroupTags: { api: { Project: "family-ledger", Deployment: "fl-test", Component: "api" }, job: { Project: "family-ledger", Deployment: "fl-test", Component: "jobs" } }, LogGroupNames: ["/aws/lambda/fl-test-api", "/aws/lambda/fl-test-job"] }, StackId: "fixture", RequestId: "fixture", LogicalResourceId: "fixture", ResponseURL: "https://example.invalid/fixture" };
   await exported.handler!(event);
   assert.equal(responses.at(-1)?.Status, "SUCCESS");
   assert.equal(calls.filter(call => call.command === "PutRetentionPolicyCommand").length, 2);
@@ -47,6 +51,11 @@ async function main() {
   fail = true;
   await exported.handler!(event);
   assert.equal(responses.at(-1)?.Status, "FAILED");
+  fail = false;
+  const beforeForeign = calls.length;
+  await exported.handler!({ ...event, ResourceProperties: { ...event.ResourceProperties, LogGroupNames: ["/aws/lambda/family-ledger-test-api"] } });
+  assert.equal(responses.at(-1)?.Status, "FAILED");
+  assert.equal(calls.length, beforeForeign, "Foreign log targets must fail before an SDK call");
   console.log("Log retention: existing groups, 30-day updates, stable resource identity, non-destructive deletion and CloudFormation failure reporting passed.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

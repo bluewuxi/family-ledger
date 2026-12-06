@@ -1,3 +1,4 @@
+import { parameterName, runtimeIdentity } from "@family-ledger/shared";
 import { logDependencyError, logCaughtError } from "../utils/errorLogging";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import {
@@ -94,13 +95,11 @@ export async function updateTradingPasswordGate(body: unknown): Promise<{ isInit
 }
 
 export function getTradingPasswordParameterName(accountId: string): string {
-  const prefix = process.env.TRADING_PASSWORD_SSM_PREFIX;
-
-  if (!prefix) {
-    throw new Error("TRADING_PASSWORD_SSM_PREFIX is required.");
-  }
-
-  return `${prefix}${accountId}`;
+  assertUuid(accountId);
+  const identity = runtimeIdentity(process.env);
+  const prefix = parameterName(identity, "secrets", ["trading", "accounts"]);
+  if (process.env.TRADING_PASSWORD_SSM_PREFIX !== prefix + "/") throw new Error("Trading password namespace is invalid.");
+  return prefix + "/" + accountId + "/password";
 }
 
 export async function assertExtraPasswordMatches(extraPassword: string): Promise<void> {
@@ -191,13 +190,9 @@ async function deriveScryptKey(extraPassword: string, salt: string): Promise<Buf
 }
 
 function getTradingPasswordGateParameterName(): string {
-  const parameterName = process.env.TRADING_PASSWORD_GATE_SSM_PARAM ?? process.env.TRADING_PASSWORD_GATE_SIGNATURE_SSM_PARAM;
-
-  if (!parameterName) {
-    throw new Error("TRADING_PASSWORD_GATE_SSM_PARAM is required.");
-  }
-
-  return parameterName;
+  const name = parameterName(runtimeIdentity(process.env), "secrets", ["trading", "gate-verifier"]);
+  if (process.env.TRADING_PASSWORD_GATE_SSM_PARAM !== name) throw new Error("Trading password gate namespace is invalid.");
+  return name;
 }
 
 async function assertAccountExists(accountId: string): Promise<void> {

@@ -32,6 +32,6 @@ export function resolveSchedule(value: unknown, parameters: Record<string, strin
 export function assertLiveSchedule(expected: JsonObject, live: JsonObject): void {
   for (const key of Object.keys(expected)) if (canonical(expected[key]) !== canonical(live[key])) throw new Error(`Live schedule drift at ${key}; independent reconciliation required.`);
   for (const key of ["StartDate", "EndDate", "KmsKeyArn"]) if (live[key] !== undefined && expected[key] === undefined) throw new Error(`Unexpected live schedule ${key}.`);
-  if (live.GroupName !== undefined && live.GroupName !== "default") throw new Error("Unexpected live schedule group.");
+  if (live.GroupName !== undefined && live.GroupName !== (expected.GroupName ?? "default")) throw new Error("Unexpected live schedule group.");
   if (live.ActionAfterCompletion !== undefined && live.ActionAfterCompletion !== "NONE") throw new Error("Unexpected live schedule completion action.");
 }

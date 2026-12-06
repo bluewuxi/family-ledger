@@ -1,0 +1,65 @@
+name: Deploy isolated FL TEST
+on:
+  workflow_call: null
+  workflow_dispatch: null
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/codex/fl-test-rebuild' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - &a1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/validate
+  deploy:
+    needs: validate
+    if: github.ref == 'refs/heads/codex/fl-test-rebuild' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && (github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: fl-test
+    concurrency:
+      group: fl-test-deployment
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.FL_AWS_REGION }}
+      FL_TEST_AUTO_DEPLOY_ENABLED: ${{ vars.FL_TEST_AUTO_DEPLOY_ENABLED }}
+      FL_TARGET_JSON: ${{ vars.FL_TARGET_JSON }}
+      FL_EXPECTATIONS_JSON: ${{ vars.FL_EXPECTATIONS_JSON }}
+      FL_TARGET_FILE: .local/fl-rebuild/ci-target.json
+      FL_EXPECTATIONS_FILE: .local/fl-rebuild/ci-expectations.json
+    steps:
+      - *a1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/setup-sam@341eee193f458fa5aae5d52c94b0c5cf3a1c5a52
+        with:
+          version: 1.155.2
+          use-installer: true
+      - name: Build exact release artifacts
+        run: corepack pnpm build
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ vars.FL_AWS_ROLE_ARN }}
+          aws-region: ${{ vars.FL_AWS_REGION }}
+          mask-aws-account-id: true
+          role-session-name: fl-test-${{ github.run_id }}
+      - name: Load protected new-target metadata
+        run: node -e 'const fs=require("fs");fs.mkdirSync(".local/fl-rebuild",{recursive:true});for(const [key,path] of
+          [["FL_TARGET_JSON",process.env.FL_TARGET_FILE],["FL_EXPECTATIONS_JSON",process.env.FL_EXPECTATIONS_FILE]]){const
+          value=JSON.parse(process.env[key]);fs.writeFileSync(path,JSON.stringify(value));}'
+      - name: Publish the verified bound new TEST commit
+        run: corepack pnpm deploy:fl-test-ci

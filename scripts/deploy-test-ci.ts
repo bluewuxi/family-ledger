@@ -1,3 +1,4 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { assertCodeOnlyChanges, assertManifest, canonical, docsOnly, infrastructureShape, parseTemplate, sha256, type JsonObject } from "./deployment-policy";
@@ -11,6 +12,7 @@ interface ChangeSet { Status: string; StatusReason?: string; ExecutionStatus?: s
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export async function deployTestCi(): Promise<void> {
+  rejectLegacyOperation();
   if (process.env.GITHUB_ACTIONS !== "true" || process.env.GITHUB_REF !== "refs/heads/test" || !["push", "workflow_dispatch"].includes(process.env.GITHUB_EVENT_NAME ?? "")) throw new Error("Automatic TEST deployment requires a trusted test-branch GitHub Actions run.");
   const commit = headSha();
   if (commit !== process.env.GITHUB_SHA) throw new Error("Checkout does not match the triggering commit.");

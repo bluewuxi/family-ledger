@@ -1,3 +1,5 @@
+import { rejectLegacyOperation } from "./fl-rebuild/legacy";
+rejectLegacyOperation();
 import { loginSmokeUser, logoutSmokeUser } from "./smoke-auth";
 import dotenv from "dotenv";
 import assert from "node:assert/strict";

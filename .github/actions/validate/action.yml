@@ -35,7 +35,7 @@ runs:
       run: pnpm verify:docs-tests
     - shell: bash
       if: success() && steps.selection.outputs.mode != 'documentation'
-      run: pnpm verify:checks -- run --check verify:ci-policy --check verify:tooling-fixtures --check verify:input-evidence --check verify:docs --check verify:coding-environment --profile core
+      run: pnpm verify:checks -- run --check verify:ci-policy --check verify:tooling-fixtures --check verify:input-evidence --check verify:docs --check verify:coding-environment --check verify:fl-targets --check verify:fl-resources --check verify:fl-delivery --profile core
     - shell: bash
       if: success() && steps.selection.outputs.mode == 'documentation'
       run: pnpm verify:checks -- run --check verify:ci-policy --check verify:docs

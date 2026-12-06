@@ -120,8 +120,9 @@ async function main() {
   assert.throws(() => resolveErrorQuery({ cursor, from: "2026-10-11T00:00:00Z" }, now));
 
   // Real middleware/router with synthetic SDK responses: no external service or user account.
-  process.env.SUPABASE_URL = "https://fixture.supabase.co"; process.env.SUPABASE_SECRET_KEY_SSM_PARAM = "/fixture/key";
-  process.env.AWS_REGION = "ap-southeast-2"; process.env.AUTH_TABLE_NAME="fixture-auth";
+  Object.assign(process.env, { PROJECT_ID: "family-ledger", RESOURCE_PREFIX: "fl", ENVIRONMENT_NAME: "test", DATABASE_BINDING_STATE: "bound", ENDPOINT_BINDING_STATE: "resolved", ENABLE_RUNTIME: "true", EXPECTED_SUPABASE_PROJECT_REF: "fixtureproject" });
+  process.env.SUPABASE_URL = "https://fixtureproject.supabase.co"; process.env.SUPABASE_SECRET_KEY_SSM_PARAM = "/fl/test/secrets/supabase/service-key";
+  process.env.AWS_REGION = "ap-southeast-2"; process.env.AUTH_TABLE_NAME="fl-test-auth";
   AuthStateRepository.prototype.getSession=async()=>({userId:"00000000-0000-4000-8000-000000000001",credentialVersion:1,purpose:"full",expiresAt:Math.floor(Date.now()/1000)+3600});
   AuthStateRepository.prototype.getCredential=async()=>({credentialVersion:1,mustChangePassword:false,temporaryPasswordExpiresAt:null,verifier:{algorithm:"scrypt",version:1,N:131072,r:8,p:1,salt:"00".repeat(16),hash:"00".repeat(64)},updatedAt:"2026-01-01",lastSignInAt:null});
   SSMClient.prototype.send = (async () => ({ Parameter: { Value: "fixture-service-key" } })) as typeof SSMClient.prototype.send;

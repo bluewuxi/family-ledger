@@ -1,3 +1,4 @@
+import { assertRuntimeParameter, runtimeIdentity } from "@family-ledger/shared";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 
 const parameterCache = new Map<string, string>();
@@ -11,13 +12,14 @@ function getSsmClient(): SSMClient {
       throw new Error("AWS_REGION is required to resolve SSM parameters.");
     }
 
-    ssmClient = new SSMClient({ region });
+    ssmClient = new SSMClient({ region, endpoint: `https://ssm.${region}.amazonaws.com` });
   }
 
   return ssmClient;
 }
 
 export async function resolveSecureParameter(parameterName: string): Promise<string> {
+  assertRuntimeParameter(parameterName, runtimeIdentity(process.env));
   const cached = parameterCache.get(parameterName);
 
   if (cached) {

@@ -22,6 +22,7 @@ export function selectChecks(input:SelectionInput):VerificationPlan {
     if(path.startsWith('packages/shared/')) domains=['all'];
     else if(/auth|[Aa]ccess|[Ss]ession/.test(path)) domains=['auth'];
     else if(/transaction|[Tt]ransaction|holding|[Hh]olding|dividend|[Dd]ashboard|snapshot|[Vv]aluation|monthlySummary/.test(path)) domains=['transactions','valuation'];
+    else if(path.startsWith('scripts/fl-rebuild/') || /scripts\/(bootstrap-fl-test|deploy-fl-test-ci|fl-inventory)\.ts/.test(path) || /packages\/shared\/src\/(resourceIdentity|runtimeDatabase)\.ts/.test(path)) domains=['deployment'];
     else if(/time|[Dd]ate/.test(path)) domains=['time'];
     else if(path==='eslint.config.mjs'||path.startsWith('scripts/verification/')||/^(package.json|pnpm-lock.yaml|tsconfig.*\.json|\.github\/)/.test(path)) domains=['all'];
     else {

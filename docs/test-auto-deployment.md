@@ -1,5 +1,7 @@
 # TEST automatic deployment
 
+The [isolated TEST rebuild runbook](operations/fl-test-rebuild.md) owns the feature lineage. Its legacy publisher workflow/CLI copies are fail-closed; new CI uses a separately enabled `fl-test` Environment and `FL_TEST_AUTO_DEPLOY_ENABLED`, initially limited to `codex/fl-test-rebuild`. The remaining legacy deployment procedure describes the unchanged serving `test` lineage, not a fallback for the rebuild. No GitHub settings, OIDC trust, switches or live state were changed during offline implementation.
+
 ## Release contract
 
 The shared validation action defaults to full validation: ESLint, root typecheck/build, documentation fixtures and one audited runner invocation combining CI-policy, tooling-fixtures, input-evidence, docs, coding-environment and the fixed core described in [local testing](local-testing.md#verification-entry-point). Root typecheck compiles verification types once; standalone tooling still compiles independently. The core includes synthetic authentication/access, transaction integrity, snapshots and backup checks; it does not use cloud credentials or live databases. A stale effect audit or failed check blocks validation. Hosted Ubuntu execution is established only by an actual workflow run, separately from local results.
