@@ -14,18 +14,30 @@ import { resolveSchedule } from "../deployment-schedules";
 import { sha256, type JsonObject } from "../deployment-policy";
 
 /** Exercises production orchestration; only AWS, state and SAM upload/build boundaries are synthetic. */
-export async function verifyApplicationSafety(): Promise<void> {
+export async function verifyApplicationSafety(environment: "test" | "prod" = "test"): Promise<void> {
+  const prefix = `fl-${environment}`;
   const root = await mkdtemp(join(tmpdir(), "fl-application-safety-"));
   try {
     for (const outcome of ["success", "role-pending", "extra-member", "missing-member", "duplicate-member", "late-member", "parameters", "tags", "capabilities", "failure-policy", "wrong-role", "missing-final-role", "wrong-final-role", "late-template", "late-file", "late-request", "upload-lost", "upload-version", "upload-checksum", "readback-bytes", "occupied-object", "member-readback", "runtime-active", "hold-output", "acceptance-journal", "unknown", "failed-stack"] as const) {
-      const { review, packaged } = await applicationReviewFixture(`fixture-app-${outcome}`);
+      let { review, packaged } = await applicationReviewFixture(`fixture-app-${outcome}`);
+      if (environment === "prod") {
+        review = JSON.parse(JSON.stringify(review).replaceAll("fl-test", "fl-prod"));
+        packaged = JSON.parse(JSON.stringify(packaged).replaceAll("fl-test", "fl-prod"));
+        review.target.identity.environment = "prod"; review.target.branch = "main";
+        review.expectations.environment = "prod"; review.expectations.branch = "main";
+        review.expectations.sourceCommit = "a".repeat(40);
+        review.expectations.protectedStacks = ["family-ledger-test", "fl-test"].map(name => ({ name, id: `arn:aws:cloudformation:ap-southeast-2:000000000000:stack/${name}/protected-id`, region: review.target.appRegion, sha256: "b".repeat(64) }));
+        review.parameters.EnvironmentName = "prod"; review.tags.Environment = "prod";
+      }
       const directory = join(root, outcome), packageFile = join(root, `${outcome}.yaml`);
       await writeFile(packageFile, JSON.stringify(packaged));
       const delivery = fixtureStack("fl-test-delivery");
-      delivery.outputs = { ArtifactBucket: "fl-test-artifacts-000000000000-ap-southeast-2", ProvisioningRoleArn: "arn:aws:iam::000000000000:role/fl-test-provisioning-role" };
-      const proof = await verifyInfrastructureTarget(review.target, review.expectations, fixtureProbe([delivery]), "application");
-      const stackId = "arn:aws:cloudformation:ap-southeast-2:000000000000:stack/fl-test/fixture-id", changeSetId = `arn:aws:cloudformation:ap-southeast-2:000000000000:changeSet/application-${review.attempt}-fl-test/fixture-id`;
-      const outputs = { DatabaseBindingState: "unbound", EndpointBindingState: "unresolved", EnableRuntime: "false", EnableScheduledJobs: "false", WebUrl: "https://fixture123.cloudfront.net", ApiUrl: "https://fixture123.execute-api.ap-southeast-2.amazonaws.com", StatementBucketName: "fl-test-attachments-000000000000-ap-southeast-2", StatementOrigin: "https://fl-test-attachments-000000000000-ap-southeast-2.s3.ap-southeast-2.amazonaws.com", WebDistributionId: "EFIXTURE123", HttpApiId: "fixture123" };
+      delivery.name = `${prefix}-delivery`; delivery.id = delivery.id.replace("fl-test", prefix); delivery.tags.Environment = environment; delivery.tags.Deployment = prefix;
+      delivery.outputs = { ArtifactBucket: `${prefix}-artifacts-000000000000-ap-southeast-2`, ProvisioningRoleArn: `arn:aws:iam::000000000000:role/${prefix}-provisioning-role` };
+      const probe = { ...fixtureProbe([delivery]), branch: async () => review.target.branch, caller: async () => ({ accountId: review.expectations.accountId, arn: review.expectations.roleArn }), source: async () => ({ commit: "a".repeat(40), clean: true }), protectedStack: async () => "b".repeat(64) };
+      const proof = await verifyInfrastructureTarget(review.target, review.expectations, probe, "application");
+      const stackId = `arn:aws:cloudformation:ap-southeast-2:000000000000:stack/${prefix}/fixture-id`, changeSetId = `arn:aws:cloudformation:ap-southeast-2:000000000000:changeSet/application-${review.attempt}-${prefix}/fixture-id`;
+      const outputs = { DatabaseBindingState: "unbound", EndpointBindingState: "unresolved", EnableRuntime: "false", EnableScheduledJobs: "false", WebUrl: "https://fixture123.cloudfront.net", ApiUrl: "https://fixture123.execute-api.ap-southeast-2.amazonaws.com", StatementBucketName: `${prefix}-attachments-000000000000-ap-southeast-2`, StatementOrigin: `https://${prefix}-attachments-000000000000-ap-southeast-2.s3.ap-southeast-2.amazonaws.com`, WebDistributionId: "EFIXTURE123", HttpApiId: "fixture123" };
       const values = new Map<string,string>(), objects = new Map<string,Buffer>(), events: string[] = [];
       let request: JsonObject | undefined, requestFile: string | undefined, executed = false, described = 0, templateReads = 0;
       const transport: ParameterTransport = { get: async k=>values.get(k), put: async (k,v,overwrite)=> { assert.equal(overwrite,false); if (values.has(k)) throw new Error("Synthetic occupied lock"); values.set(k,v); }, tag: async()=>{}, delete: async k=> { events.push("unlock"); values.delete(k); } };
@@ -61,12 +73,12 @@ export async function verifyApplicationSafety(): Promise<void> {
           if (outcome === "duplicate-member") entries.push(entries[0]);
           // Two pages exercise real pagination and exact identity preservation.
           const second = args.includes("--next-token");
-          return { ChangeSetId:changeSetId, StackId:stackId, StackName:"fl-test", ChangeSetName:request?.ChangeSetName, Status:"CREATE_COMPLETE", ExecutionStatus:executed?"EXECUTE_COMPLETE":"AVAILABLE", Parameters:pairs(outcome === "parameters" ? {...review.parameters,EnableRuntime:"true"}:review.parameters,"ParameterKey","ParameterValue"), Tags:pairs(outcome === "tags" ? {...review.tags,Deployment:"foreign"}:review.tags,"Key","Value"), Capabilities:outcome === "capabilities"?[]:["CAPABILITY_NAMED_IAM","CAPABILITY_AUTO_EXPAND"], OnStackFailure:outcome === "failure-policy"?"ROLLBACK":"DO_NOTHING", Changes:second?entries.slice(20):entries.slice(0,20), NextToken:second?undefined:"next-fixture-page" };
+          return { ChangeSetId:changeSetId, StackId:stackId, StackName:prefix, ChangeSetName:request?.ChangeSetName, Status:"CREATE_COMPLETE", ExecutionStatus:executed?"EXECUTE_COMPLETE":"AVAILABLE", Parameters:pairs(outcome === "parameters" ? {...review.parameters,EnableRuntime:"true"}:review.parameters,"ParameterKey","ParameterValue"), Tags:pairs(outcome === "tags" ? {...review.tags,Deployment:"foreign"}:review.tags,"Key","Value"), Capabilities:outcome === "capabilities"?[]:["CAPABILITY_NAMED_IAM","CAPABILITY_AUTO_EXPAND"], OnStackFailure:outcome === "failure-policy"?"ROLLBACK":"DO_NOTHING", Changes:second?entries.slice(20):entries.slice(0,20), NextToken:second?undefined:"next-fixture-page" };
         }
         if (operation === "describe-stacks") {
-          if (arg("--stack-name") === "fl-test-delivery") return { Stacks:[{StackName:delivery.name,StackId:delivery.id,StackStatus:delivery.status,Outputs:pairs(delivery.outputs,"OutputKey","OutputValue")}] };
+          if (arg("--stack-name") === `${prefix}-delivery`) return { Stacks:[{StackName:delivery.name,StackId:delivery.id,StackStatus:delivery.status,Outputs:pairs(delivery.outputs,"OutputKey","OutputValue")}] };
           const role=outcome==="wrong-role"||outcome==="wrong-final-role"&&executed?"foreign":outcome==="role-pending"&&!executed||outcome==="missing-final-role"&&executed?undefined:delivery.outputs.ProvisioningRoleArn;
-          return { Stacks:[{ StackName:"fl-test",StackId:stackId,ChangeSetId:executed?changeSetId:undefined,RoleARN:role,StackStatus:executed?outcome==="failed-stack"?"CREATE_FAILED":"CREATE_COMPLETE":"REVIEW_IN_PROGRESS",Tags:pairs(review.tags,"Key","Value"),Parameters:pairs(review.parameters,"ParameterKey","ParameterValue"),Outputs:pairs(outputs,"OutputKey","OutputValue").filter(p=>!(outcome==="hold-output"&&executed&&p.OutputKey==="EnableRuntime")) }] };
+          return { Stacks:[{ StackName:prefix,StackId:stackId,ChangeSetId:executed?changeSetId:undefined,RoleARN:role,StackStatus:executed?outcome==="failed-stack"?"CREATE_FAILED":"CREATE_COMPLETE":"REVIEW_IN_PROGRESS",Tags:pairs(review.tags,"Key","Value"),Parameters:pairs(review.parameters,"ParameterKey","ParameterValue"),Outputs:pairs(outputs,"OutputKey","OutputValue").filter(p=>!(outcome==="hold-output"&&executed&&p.OutputKey==="EnableRuntime")) }] };
         }
         if (operation === "get-template") {
           templateReads++;
@@ -80,18 +92,18 @@ export async function verifyApplicationSafety(): Promise<void> {
           if(outcome==="member-readback")entries.pop();
           const second=args.includes("--next-token");return {StackResourceSummaries:second?entries.slice(20):entries.slice(0,20),NextToken:second?undefined:"members-page"};
         }
-        if (operation === "get-function-configuration") { const purpose=arg("--function-name").slice("fl-test-".length);return {State:"Active",LastUpdateStatus:"Successful",Role:`arn:aws:iam::000000000000:role/fl-test-${purpose==="api"?"api":"jobs"}-role`,Environment:{Variables:resolveLambdaEnvironment(packaged,runtimeFunctionIds[purpose],review.parameters,"000000000000","ap-southeast-2")}}; }
+        if (operation === "get-function-configuration") { const purpose=arg("--function-name").slice(`${prefix}-`.length);return {State:"Active",LastUpdateStatus:"Successful",Role:`arn:aws:iam::000000000000:role/${prefix}-${purpose==="api"?"api":"jobs"}-role`,Environment:{Variables:resolveLambdaEnvironment(packaged,runtimeFunctionIds[purpose],review.parameters,"000000000000","ap-southeast-2")}}; }
         if(operation==="get-function-concurrency")return {ReservedConcurrentExecutions:outcome==="runtime-active"?1:0};
-        if(operation==="list-schedules")return {Schedules:["update-fx-rates","update-prices","fundrock-nav","portfolio-snapshots","backup-ledger-data"].map(x=>({Name:`fl-test-${x}`,State:"DISABLED"}))};
+        if(operation==="list-schedules")return {Schedules:["update-fx-rates","update-prices","fundrock-nav","portfolio-snapshots","backup-ledger-data"].map(x=>({Name:`${prefix}-${x}`,State:"DISABLED"}))};
         if(operation==="get-schedule"){
-          const arns=Object.fromEntries(Object.entries({UpdateFxRatesFunction:"update-fx-rates",UpdatePricesFunction:"update-prices",GeneratePortfolioSnapshotsFunction:"portfolio-snapshots",BackupLedgerDataFunction:"backup-ledger-data"}).map(([id,name])=>[id,`arn:aws:lambda:ap-southeast-2:000000000000:function:fl-test-${name}`]));arns.SchedulerExecutionRole="arn:aws:iam::000000000000:role/fl-test-scheduler-role";
-          for(const resource of Object.values(packaged.Resources as Record<string,JsonObject>))if(resource.Type==="AWS::Scheduler::Schedule"){const expected=resolveSchedule(resource.Properties,{...review.parameters,JobsScheduleGroup:"fl-test-jobs"},arns) as JsonObject;if(expected.Name===arg("--name"))return expected;}
+          const arns=Object.fromEntries(Object.entries({UpdateFxRatesFunction:"update-fx-rates",UpdatePricesFunction:"update-prices",GeneratePortfolioSnapshotsFunction:"portfolio-snapshots",BackupLedgerDataFunction:"backup-ledger-data"}).map(([id,name])=>[id,`arn:aws:lambda:ap-southeast-2:000000000000:function:${prefix}-${name}`]));arns.SchedulerExecutionRole=`arn:aws:iam::000000000000:role/${prefix}-scheduler-role`;
+          for(const resource of Object.values(packaged.Resources as Record<string,JsonObject>))if(resource.Type==="AWS::Scheduler::Schedule"){const expected=resolveSchedule(resource.Properties,{...review.parameters,JobsScheduleGroup:`${prefix}-jobs`},arns) as JsonObject;if(expected.Name===arg("--name"))return expected;}
         }
         if(operation==="get-api")return {};
         if(operation==="list-distributions")return {DistributionList:{Items:[...review.expectations.existingCloudFrontDistributionArns,`arn:aws:cloudfront::000000000000:distribution/${outputs.WebDistributionId}`].map(ARN=>({ARN}))}};
         throw new Error(`Unexpected synthetic application operation ${operation}`);
       }) as AwsCommand;
-      const adapter=createProvisioningDependencies(review.target,review.expectations,aws,"application",review.attempt,{},proof,{directory,stateTransport:transport,applicationReview:review,pause:async()=>{throw new Error("Unexpected application polling deadline");}});
+      const adapter=createProvisioningDependencies(review.target,review.expectations,aws,"application",review.attempt,{},proof,{directory,probe,stateTransport:transport,applicationReview:review,pause:async()=>{throw new Error("Unexpected application polling deadline");}});
       const deps={...adapter,revalidate:async()=>{},package:async()=>packageFile,journal:async(entry:Record<string,unknown>)=>{if(outcome==="acceptance-journal"&&entry.status==="prepared")throw new Error("Synthetic final acceptance receipt failure");await adapter.journal(entry);}};
       const success=outcome==="success"||outcome==="role-pending";
       if(success)await assert.doesNotReject(()=>provisionNewTest(proof,"application",deps));else await assert.rejects(()=>provisionNewTest(proof,"application",deps));

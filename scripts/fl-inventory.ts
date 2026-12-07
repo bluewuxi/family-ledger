@@ -8,7 +8,7 @@ export async function inventoryFlTest(args: readonly string[]) {
   const { target, expectations } = await readOperatorInputs(args[0], args[1]);
   const aws = createAwsCommand(target.appRegion);
   const proof = await verifyInfrastructureTarget(target, expectations, createTargetProbe(target, aws), "delivery-bindings");
-  const report = await collectNewDeploymentInventory(proof, createInventoryDependencies(aws));
+  const report = await collectNewDeploymentInventory(proof, createInventoryDependencies(aws, target.identity.environment));
   console.log(JSON.stringify(report, null, 2));
 }
 if (require.main === module) inventoryFlTest(process.argv.slice(2)).catch(() => { console.error("New deployment metadata inventory failed; no data/runtime acceptance is claimed."); process.exitCode = 1; });

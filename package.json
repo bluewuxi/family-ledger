@@ -135,7 +135,8 @@
     "verify:fl-delivery": "tsx scripts/verify-fl-delivery.ts",
     "deploy:fl-test-ci": "tsx scripts/deploy-fl-test-ci.ts",
     "deploy:fl-test-bootstrap": "tsx scripts/bootstrap-fl-test.ts",
-    "verify:fl-inventory": "tsx scripts/fl-inventory.ts"
+    "verify:fl-inventory": "tsx scripts/fl-inventory.ts",
+    "deploy:fl-prod-prepare": "tsx scripts/bootstrap-fl-prod.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-ssm": "^3.1052.0",

@@ -25,6 +25,8 @@ export interface InfrastructureExpectations {
   ownedStacks: readonly OwnedStack[];
   sharedReadOnlyArns: readonly string[];
   existingCloudFrontDistributionArns: readonly string[];
+  sourceCommit?: string;
+  protectedStacks?: readonly { name: string; id: string; region: string; sha256: string }[];
 }
 export interface DatabaseHandoff {
   projectRef: string;
@@ -51,6 +53,8 @@ export interface StackObservation {
   outputs: Record<string, string>;
 }
 export interface TargetProbe {
+  source?(): Promise<{ commit: string; clean: boolean }>;
+  protectedStack?(id: string, region: string): Promise<string>;
   caller(): Promise<{ accountId: string; arn: string }>;
   branch(): Promise<string>;
   stack(name: string, region: string): Promise<StackObservation | null>;
@@ -97,13 +101,30 @@ export function normalizeRoleArn(arn: string): string {
   if (/^arn:aws(?:-cn|-us-gov)?:iam::\d{12}:role\/[A-Za-z0-9+=,.@_-]{1,64}$/.test(arn)) return arn;
   throw new Error("Caller is not the approved deployment role.");
 }
+export async function assertProdPreparationSource(target: RebuildTarget, expected: InfrastructureExpectations, probe: TargetProbe): Promise<void> {
+  if (target.identity.environment !== "prod") return;
+  if (target.branch !== "main" || expected.branch !== "main" || !/^[a-f0-9]{40}$/.test(expected.sourceCommit ?? "") || !probe.source) throw new Error("PROD preparation requires an independently accepted main commit.");
+  const source = await probe.source();
+  if (source.commit !== expected.sourceCommit || !source.clean || await probe.branch() !== "main") throw new Error("PROD preparation source is dirty, changed or outside main.");
+}
+export async function assertProtectedStacks(target: RebuildTarget, expected: InfrastructureExpectations, probe: TargetProbe): Promise<void> {
+  if (target.identity.environment !== "prod") return;
+  const stacks = expected.protectedStacks;
+  if (!stacks?.some(s => s.name === "fl-test") || !stacks.some(s => s.name === "family-ledger-test") || new Set(stacks.map(s => s.id)).size !== stacks.length || !probe.protectedStack) throw new Error("Independent legacy and new TEST protected stack baselines are required.");
+  for (const stack of stacks) {
+    if (!/^(fl-test|family-ledger-(test|prod))(-[a-z-]+)?$/.test(stack.name) || ![target.appRegion, target.certificateRegion].includes(stack.region) || !stack.id.startsWith(`arn:aws:cloudformation:${stack.region}:${expected.accountId}:stack/${stack.name}/`) || !/^[a-f0-9]{64}$/.test(stack.sha256) || await probe.protectedStack(stack.id, stack.region) !== stack.sha256) throw new Error("Protected serving/TEST stack baseline drifted or is invalid.");
+  }
+}
 async function inspect(target: RebuildTarget, expected: InfrastructureExpectations, probe: TargetProbe) {
   if (!expected || !/^\d{12}$/.test(expected.accountId) || !Array.isArray(expected.ownedStacks) || !Array.isArray(expected.sharedReadOnlyArns) || !Array.isArray(expected.existingCloudFrontDistributionArns) || !expected.existingCloudFrontDistributionArns.length || expected.existingCloudFrontDistributionArns.some(arn => !new RegExp(`^arn:aws:cloudfront::${expected.accountId}:distribution/[A-Z0-9]+$`).test(arn))) throw new Error("Independent infrastructure expectations and protected existing distributions are required.");
   if (target.identity.environment !== expected.environment || target.branch !== expected.branch || target.appRegion !== expected.appRegion || target.certificateRegion !== expected.certificateRegion) throw new Error("Target differs from independent expectations.");
-  if (target.identity.environment !== "test" || target.branch !== "codex/fl-test-rebuild") throw new Error("Only the approved feature TEST lineage is implemented; future handover requires review.");
+  const environment = target.identity.environment, prefix = `fl-${environment}`;
+  if (environment === "test" && target.branch !== "codex/fl-test-rebuild" || environment === "prod" && target.branch !== "main") throw new Error("Only feature TEST or disconnected main PROD preparation is supported.");
+  await assertProdPreparationSource(target, expected, probe);
+  await assertProtectedStacks(target, expected, probe);
   if (target.domainMode !== "generated") throw new Error("Custom-domain takeover requires its separate procedure.");
   const caller = await probe.caller();
-  if (caller.accountId !== expected.accountId || normalizeRoleArn(caller.arn) !== expected.roleArn || !expected.roleArn.includes(`::${expected.accountId}:role/fl-test-`)) throw new Error("AWS caller differs from independent expectations.");
+  if (caller.accountId !== expected.accountId || normalizeRoleArn(caller.arn) !== expected.roleArn || !expected.roleArn.startsWith(`arn:aws:iam::${expected.accountId}:role/${prefix}-`)) throw new Error("AWS caller differs from independent expectations.");
   if (await probe.branch() !== expected.branch) throw new Error("Checkout differs from the approved branch.");
   const names = stackNames(target);
   const stacks: StackObservation[] = [];
@@ -111,14 +132,14 @@ async function inspect(target: RebuildTarget, expected: InfrastructureExpectatio
     const stack = await probe.stack(name, name === names.certificates ? target.certificateRegion : target.appRegion);
     const owner = expected.ownedStacks.find(s => s.name === name);
     if (!stack) { if (owner) throw new Error("Recorded owned stack is missing."); continue; }
-    if (!owner || owner.id !== stack.id || !owner.attempt || stack.tags.Project !== "family-ledger" || stack.tags.Environment !== "test" || stack.tags.Deployment !== "fl-test" || stack.tags.ProvisioningAttempt !== owner.attempt || !stack.id.startsWith(`arn:aws:cloudformation:${name === names.certificates ? target.certificateRegion : target.appRegion}:${expected.accountId}:stack/${name}/`)) throw new Error("Occupied stack has no independently verified ownership.");
+    if (!owner || owner.id !== stack.id || !owner.attempt || stack.tags.Project !== "family-ledger" || stack.tags.Environment !== environment || stack.tags.Deployment !== prefix || stack.tags.ProvisioningAttempt !== owner.attempt || !stack.id.startsWith(`arn:aws:cloudformation:${name === names.certificates ? target.certificateRegion : target.appRegion}:${expected.accountId}:stack/${name}/`)) throw new Error("Occupied stack has no independently verified ownership.");
     if (!["CREATE_COMPLETE", "UPDATE_COMPLETE"].includes(stack.status)) throw new Error("Interrupted or unstable stack requires operator reconciliation.");
     stacks.push(stack);
   }
   for (const region of new Set([target.appRegion, target.certificateRegion])) {
-    for (const resource of await probe.collisions("fl-test", region)) {
+    for (const resource of await probe.collisions(prefix, region)) {
       // This independently approved caller is operator-owned, never adopted into an application stack.
-      if (resource.type === "AWS::IAM::Role" && resource.name === "fl-test-bootstrap-operator-role" && resource.arn === expected.roleArn) continue;
+      if (resource.type === "AWS::IAM::Role" && resource.name === `${prefix}-bootstrap-operator-role` && resource.arn === expected.roleArn) continue;
       if (!resource.stackId || !stacks.some(s => s.id === resource.stackId)) throw new Error("An unowned new-name resource blocks provisioning.");
     }
   }
@@ -154,6 +175,7 @@ export function assertHandoff(handoff: DatabaseHandoff, expected: BoundExpectati
   if (!handoff.dependencies || Object.keys(handoff.dependencies).sort().join(",") !== "attachments,auth,tradingSecrets,versions" || Object.values(handoff.dependencies).some(v => !["pending", "ready"].includes(v))) throw new Error("External dependency status is required.");
 }
 export async function verifyBoundTarget<S extends BoundStage>(input: RebuildTarget, expected: BoundExpectations, probe: TargetProbe, stage: S): Promise<VerifiedBoundTarget<S>> {
+  if (input.identity.environment === "prod") throw new Error("PROD supports disconnected preparation only; bound operations require a separate implementation.");
   if (!["database-binding", "runtime-activation", "code-release"].includes(stage)) throw new Error("Unknown bound stage.");
   const target = parseTarget(input), expectations = structuredClone(expected);
   assertHandoff(expectations.handoff, expectations);

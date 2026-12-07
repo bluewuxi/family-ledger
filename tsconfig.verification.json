@@ -65,6 +65,7 @@
     "scripts/verify-fl-*.ts",
     "scripts/bootstrap-fl-test.ts",
     "scripts/deploy-fl-test-ci.ts",
-    "scripts/fl-inventory.ts"
+    "scripts/fl-inventory.ts",
+    "scripts/bootstrap-fl-prod.ts"
   ]
 }

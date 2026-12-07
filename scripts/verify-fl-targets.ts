@@ -5,9 +5,11 @@ import * as databaseRuntime from "../packages/shared/src/runtimeDatabase";
 import { createTargetProbe, createProvisioningDependencies, type AwsCommand } from "./fl-rebuild/aws";
 import { bindNewTestDatabase } from "./fl-rebuild/bind-database";
 import { verifyDatabaseBindingCompletion } from "./fl-rebuild/database-binding-verification";
+import { verifyProdPreparation } from "./fl-rebuild/prod-verification";
 const { resolveRuntimeDatabase } = databaseRuntime;
 
 async function main() {
+await verifyProdPreparation();
 // An absent implementation must fail as an assertion, before any transport exists.
 const identity = await import("../packages/shared/src/resourceIdentity").catch(() => null);
 assert.ok(identity, "The isolated resource identity implementation is required");

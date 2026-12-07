@@ -12,7 +12,7 @@ import type { ProvisioningDependencies } from "./provision";
 import type { Preview, ResourceChange } from "./runtime";
 import { assertSupabaseProject } from "../../packages/shared/src/resourceIdentity";
 import { resolveNewEndpoints } from "./bind-endpoints";
-import { verifiedContext, verifyInfrastructureTarget, type BoundStage, type VerifiedInfrastructureTarget, type InfrastructureStage, type DatabaseBinding, type InfrastructureExpectations, type RebuildTarget, type StackObservation, type TargetProbe } from "./target";
+import { assertProdPreparationSource, assertProtectedStacks, verifiedContext, verifyInfrastructureTarget, type BoundStage, type VerifiedInfrastructureTarget, type InfrastructureStage, type DatabaseBinding, type InfrastructureExpectations, type RebuildTarget, type StackObservation, type TargetProbe } from "./target";
 import { createStateTransport } from "./parameters";
 import { acquireNewLock, type ParameterTransport } from "./ssm";
 import { verifyDeliveryPolicies } from "./delivery-policy";
@@ -54,11 +54,19 @@ export function createAwsCommand(region: string, noRetry = false): AwsCommand {
 export function observeStack(raw: RawStack): StackObservation {
   const outputs = Object.fromEntries((raw.Outputs ?? []).map(x => [x.OutputKey, x.OutputValue]));
   const database: DatabaseBinding = outputs.DatabaseBindingState === "bound" ? { state: "bound", projectRef: outputs.ExpectedSupabaseProjectRef, readinessEvidence: outputs.DatabaseReadinessEvidence } : { state: "unbound" };
-  if (raw.StackName === "fl-test" && !["bound", "unbound"].includes(outputs.DatabaseBindingState)) throw new Error("Application binding metadata is missing.");
+  if (/^fl-(test|prod)$/.test(raw.StackName) && !["bound", "unbound"].includes(outputs.DatabaseBindingState)) throw new Error("Application binding metadata is missing.");
   return { name: raw.StackName, id: raw.StackId, status: raw.StackStatus, tags: Object.fromEntries((raw.Tags ?? []).map(x => [x.Key, x.Value])), outputs, database, runtime: outputs.EnableRuntime === "true", schedules: outputs.EnableScheduledJobs === "true", endpoints: outputs.EndpointBindingState === "resolved" ? "resolved" : "unresolved" };
 }
 export function createTargetProbe(target: RebuildTarget, aws: AwsCommand): TargetProbe {
+  const environment = target.identity.environment, prefix = `fl-${environment}`;
   return {
+    source: async () => ({ commit: (await exec("git", ["rev-parse", "HEAD"], { windowsHide: true })).stdout.trim(), clean: !(await exec("git", ["status", "--porcelain=v1", "--untracked-files=all"], { windowsHide: true })).stdout.trim() }),
+    async protectedStack(id, region) {
+      const raw = (await aws<{ Stacks: RawStack[] }>("cloudformation", "describe-stacks", ["--stack-name", id], region)).Stacks[0];
+      if (raw.StackId !== id || !["CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"].includes(raw.StackStatus)) throw new Error("Protected stack is missing or unstable.");
+      const template = (await aws<{ TemplateBody: unknown }>("cloudformation", "get-template", ["--stack-name", id, "--template-stage", "Original"], region)).TemplateBody;
+      return createHash("sha256").update(canonical({ stack: raw, template: typeof template === "string" ? parseTemplate(template) : template })).digest("hex");
+    },
     distributions: async () => (await aws<{ DistributionList: { Items?: { ARN: string }[] } }>("cloudfront", "list-distributions")).DistributionList.Items?.map(item => item.ARN) ?? [],
     caller: async () => { const value = await aws<{ Account: string; Arn: string }>("sts", "get-caller-identity"); return { accountId: value.Account, arn: value.Arn }; },
     branch: async () => (await exec("git", ["branch", "--show-current"], { windowsHide: true })).stdout.trim(),
@@ -107,10 +115,10 @@ export function createTargetProbe(target: RebuildTarget, aws: AwsCommand): Targe
     async runtimeState(stack, desired) {
       const raw = (await aws<{ Stacks: RawStack[] }>("cloudformation", "describe-stacks", ["--stack-name", stack.id])).Stacks[0];
       const parameters = Object.fromEntries((raw.Parameters ?? []).map(p => [p.ParameterKey, p.ParameterValue]));
-      const sourceProfile = JSON.parse(await readFile("infra/aws/parameters.test.json", "utf8")) as Record<string, string>;
+      const sourceProfile = JSON.parse(await readFile(environment === "test" ? "infra/aws/parameters.test.json" : "infra/aws/parameters.prod.example.json", "utf8")) as Record<string, string>;
       const dynamic = new Set(["DatabaseBindingState", "EndpointBindingState", "EnableRuntime", "EnableScheduledJobs"]);
       for (const [key, value] of Object.entries(sourceProfile)) if (key in parameters && !dynamic.has(key) && parameters[key] !== value) throw new Error("Live stack parameters differ from the committed source profile.");
-      const expected = { EnvironmentName: "test", DomainMode: desired.domainMode, DatabaseBindingState: stack.database.state, EndpointBindingState: stack.endpoints, EnableRuntime: String(stack.runtime), EnableScheduledJobs: String(stack.schedules) };
+      const expected = { EnvironmentName: environment, DomainMode: desired.domainMode, DatabaseBindingState: stack.database.state, EndpointBindingState: stack.endpoints, EnableRuntime: String(stack.runtime), EnableScheduledJobs: String(stack.schedules) };
       for (const [key, value] of Object.entries(expected)) if (parameters[key] !== value) throw new Error("Live stack parameters differ from binding/hold metadata.");
       if (stack.runtime !== desired.enableRuntime || stack.schedules !== desired.enableScheduledJobs || stack.endpoints !== desired.endpointBindingState) throw new Error("Live runtime state differs from the independently approved target.");
       if (stack.database.state === "bound" && (parameters.ExpectedSupabaseProjectRef !== stack.database.projectRef || parameters.DatabaseReadinessEvidence !== stack.database.readinessEvidence)) throw new Error("Live database parameters differ from binding evidence.");
@@ -118,31 +126,31 @@ export function createTargetProbe(target: RebuildTarget, aws: AwsCommand): Targe
       if (endpoints && (parameters.BoundWebOrigin !== endpoints.web || parameters.BoundApiOrigin !== endpoints.api || parameters.BoundStorageOrigin !== endpoints.storage)) throw new Error("Live endpoint parameters differ from observed new outputs.");
       const sourceTemplate = parseTemplate(await readFile("infra/aws/template.yaml", "utf8"));
       for (const purpose of Object.keys(runtimeFunctionIds)) {
-        const name = `fl-test-${purpose}`;
+        const name = `${prefix}-${purpose}`;
         const config = await aws<{ Environment?: { Variables?: Record<string, string> }; Role: string; State: string; LastUpdateStatus: string }>("lambda", "get-function-configuration", ["--function-name", name]);
         const concurrency = await aws<{ ReservedConcurrentExecutions?: number }>("lambda", "get-function-concurrency", ["--function-name", name]);
         if (!stack.runtime && concurrency.ReservedConcurrentExecutions !== 0 || stack.runtime && concurrency.ReservedConcurrentExecutions === 0 || config.State !== "Active" || config.LastUpdateStatus !== "Successful") throw new Error("Live Lambda concurrency/readiness differs from the approved hold.");
         const env = config.Environment?.Variables ?? {};
         const account = stack.id.split(":")[4];
         assertLambdaEnvironment(env, resolveLambdaEnvironment(sourceTemplate, runtimeFunctionIds[purpose], parameters, account, target.appRegion));
-        if (config.Role !== `arn:aws:iam::${account}:role/fl-test-${purpose === "api" ? "api" : "jobs"}-role` || purpose === "api" && env.AUTH_TABLE_NAME !== "fl-test-auth") throw new Error("Live Lambda role/auth target drifted.");
-        if (env.PROJECT_ID !== "family-ledger" || env.RESOURCE_PREFIX !== "fl" || env.ENVIRONMENT_NAME !== "test" || env.DATABASE_BINDING_STATE !== stack.database.state || env.ENABLE_RUNTIME !== String(stack.runtime) || env.ENDPOINT_BINDING_STATE !== stack.endpoints) throw new Error("Live Lambda identity/binding configuration drifted.");
+        if (config.Role !== `arn:aws:iam::${account}:role/${prefix}-${purpose === "api" ? "api" : "jobs"}-role` || purpose === "api" && env.AUTH_TABLE_NAME !== `${prefix}-auth`) throw new Error("Live Lambda role/auth target drifted.");
+        if (env.PROJECT_ID !== "family-ledger" || env.RESOURCE_PREFIX !== "fl" || env.ENVIRONMENT_NAME !== environment || env.DATABASE_BINDING_STATE !== stack.database.state || env.ENABLE_RUNTIME !== String(stack.runtime) || env.ENDPOINT_BINDING_STATE !== stack.endpoints) throw new Error("Live Lambda identity/binding configuration drifted.");
         if (stack.database.state === "unbound") {
           if (env.SUPABASE_URL || env.SUPABASE_URL_PARAM || env.SUPABASE_SECRET_KEY_SSM_PARAM || env.EXPECTED_SUPABASE_PROJECT_REF) throw new Error("Unbound Lambda contains database connection references.");
         } else {
-          if (env.EXPECTED_SUPABASE_PROJECT_REF !== stack.database.projectRef || env.SUPABASE_URL_PARAM !== "/fl/test/secrets/supabase/url" || env.SUPABASE_SECRET_KEY_SSM_PARAM !== "/fl/test/secrets/supabase/service-key") throw new Error("Live database references drifted.");
+          if (env.EXPECTED_SUPABASE_PROJECT_REF !== stack.database.projectRef || env.SUPABASE_URL_PARAM !== `/fl/${environment}/secrets/supabase/url` || env.SUPABASE_SECRET_KEY_SSM_PARAM !== `/fl/${environment}/secrets/supabase/service-key`) throw new Error("Live database references drifted.");
           if (env.SUPABASE_URL) assertSupabaseProject(env.SUPABASE_URL, stack.database.projectRef);
         }
         if (purpose === "api" && (env.ALLOWED_ORIGIN ?? "") !== (endpoints?.web ?? "")) throw new Error("Live API origin drifted.");
       }
-      const schedules = await aws<{ Schedules: { Name: string; State: string }[] }>("scheduler", "list-schedules", ["--group-name", "fl-test-jobs"]);
-      const expectedNames = ["update-fx-rates", "update-prices", "fundrock-nav", "portfolio-snapshots", "backup-ledger-data"].map(p => `fl-test-${p}`);
+      const schedules = await aws<{ Schedules: { Name: string; State: string }[] }>("scheduler", "list-schedules", ["--group-name", `${prefix}-jobs`]);
+      const expectedNames = ["update-fx-rates", "update-prices", "fundrock-nav", "portfolio-snapshots", "backup-ledger-data"].map(p => `${prefix}-${p}`);
       if (schedules.Schedules.length !== expectedNames.length || schedules.Schedules.some(s => !expectedNames.includes(s.Name) || s.State !== (stack.schedules ? "ENABLED" : "DISABLED"))) throw new Error("Live schedules differ from the approved activation state.");
-      const arns = Object.fromEntries(Object.entries({ UpdateFxRatesFunction: "update-fx-rates", UpdatePricesFunction: "update-prices", GeneratePortfolioSnapshotsFunction: "portfolio-snapshots", BackupLedgerDataFunction: "backup-ledger-data" }).map(([key, value]) => [key, `arn:aws:lambda:${target.appRegion}:${stack.id.split(":")[4]}:function:fl-test-${value}`]));
-      arns.SchedulerExecutionRole = `arn:aws:iam::${stack.id.split(":")[4]}:role/fl-test-scheduler-role`;
+      const arns = Object.fromEntries(Object.entries({ UpdateFxRatesFunction: "update-fx-rates", UpdatePricesFunction: "update-prices", GeneratePortfolioSnapshotsFunction: "portfolio-snapshots", BackupLedgerDataFunction: "backup-ledger-data" }).map(([key, value]) => [key, `arn:aws:lambda:${target.appRegion}:${stack.id.split(":")[4]}:function:${prefix}-${value}`]));
+      arns.SchedulerExecutionRole = `arn:aws:iam::${stack.id.split(":")[4]}:role/${prefix}-scheduler-role`;
       for (const resource of Object.values(sourceTemplate.Resources as Record<string, JsonObject>)) if (resource.Type === "AWS::Scheduler::Schedule") {
-        const expected = resolveSchedule(resource.Properties, { ...parameters, JobsScheduleGroup: "fl-test-jobs" }, arns) as JsonObject;
-        const live = await aws<JsonObject>("scheduler", "get-schedule", ["--group-name", "fl-test-jobs", "--name", String(expected.Name)]);
+        const expected = resolveSchedule(resource.Properties, { ...parameters, JobsScheduleGroup: `${prefix}-jobs` }, arns) as JsonObject;
+        const live = await aws<JsonObject>("scheduler", "get-schedule", ["--group-name", `${prefix}-jobs`, "--name", String(expected.Name)]);
         assertLiveSchedule(expected, live);
       }
       const api = await aws<{ CorsConfiguration?: { AllowOrigins?: string[] } }>("apigatewayv2", "get-api", ["--api-id", stack.outputs.HttpApiId]);
@@ -164,22 +172,24 @@ export async function readOperatorInputs(targetFile: string, expectationsFile: s
 }
 interface RawChangeSet { ChangeSetId: string; StackId: string; StackName: string; ChangeSetName?: string; Status: string; ExecutionStatus?: string; StatusReason?: string; NextToken?: string; Parameters?: { ParameterKey: string; ParameterValue: string }[]; Tags?: { Key: string; Value: string }[]; Capabilities?: string[]; OnStackFailure?: string; Changes?: { ResourceChange?: { LogicalResourceId: string; ResourceType: string; Action: ResourceChange["action"]; Replacement?: ResourceChange["replacement"]; PhysicalResourceId?: string; Details?: { Target?: { Name?: string } }[] } }[] }
 interface ProvisioningReceipt { stack: string; stackId: string; changeSetId: string; kind: "CREATE" | "UPDATE"; tags: Record<string, string>; executed: boolean; completed: boolean }
-interface ProvisioningAdapterOptions { directory?: string; stateTransport?: ParameterTransport; pause?: (ms: number) => Promise<void>; applicationReview?: ApplicationReview }
+interface ProvisioningAdapterOptions { directory?: string; stateTransport?: ParameterTransport; pause?: (ms: number) => Promise<void>; applicationReview?: ApplicationReview; probe?: TargetProbe }
 const quiescentStackStates = new Set(["CREATE_COMPLETE", "CREATE_FAILED", "ROLLBACK_COMPLETE", "ROLLBACK_FAILED", "UPDATE_COMPLETE", "UPDATE_FAILED", "UPDATE_ROLLBACK_COMPLETE", "UPDATE_ROLLBACK_FAILED"]);
 export function createProvisioningDependencies(target: RebuildTarget, expected: InfrastructureExpectations, aws: AwsCommand, operation: string, attempt: string, bootstrapParameters: Record<string, string>, proof: VerifiedInfrastructureTarget, options: ProvisioningAdapterOptions = {}): ProvisioningDependencies {
   if (!/^[a-zA-Z0-9-]{8,80}$/.test(attempt) || !["bootstrap", "application", "endpoint-bindings", "delivery-bindings", "code-release"].includes(operation)) throw new Error("Invalid operation or attempt identity.");
   const context = verifiedContext(proof, operation as InfrastructureStage | BoundStage);
+  const environment = target.identity.environment, prefix = `fl-${environment}`;
   if (canonical(context.target) !== canonical(target) || canonical(context.expectations) !== canonical(expected)) throw new Error("Runtime inputs differ from the independently verified target.");
+  const probe = options.probe ?? createTargetProbe(target, aws);
   const application = operation === "application" ? validateApplicationReview(options.applicationReview, target, expected, attempt) : undefined;
   const heldUpdate = operation === "endpoint-bindings" || operation === "delivery-bindings";
-  const directory = options.directory ?? resolve(".local/fl-rebuild/operations", attempt);
+  const directory = options.directory ?? resolve(".local/fl-rebuild/operations", environment, attempt);
   const previews = new Map<Preview, ProvisioningReceipt>(), receipts: ProvisioningReceipt[] = [];
   const updates = new Map<ProvisioningReceipt, { template: JsonObject; parameters: Record<string,string>; tags: Record<string,string>; changes?: RawChangeSet["Changes"] }>();
   const wait = options.pause ?? pause;
   let unknownCreate = false;
   let claimed = false, applicationAccepted = false;
   let applicationRequest: JsonObject | undefined, applicationTemplate: JsonObject | undefined, applicationPackageFile: string | undefined, applicationRequestFile: string | undefined;
-  async function authorize(stage: string) { if (stage !== operation || process.env.GITHUB_ACTIONS === "true") throw new Error("This operator operation has no explicit matching authorization."); }
+  async function authorize(stage: string) { if (stage !== operation || process.env.GITHUB_ACTIONS === "true") throw new Error("This operator operation has no explicit matching authorization."); await assertProdPreparationSource(target, expected, probe); }
   async function journal(entry: Record<string, unknown>) {
     if ((application || heldUpdate) && !claimed) throw new Error("Preparation evidence directory is not exclusively owned by this invocation.");
     await mkdir(directory, { recursive: true });
@@ -213,7 +223,7 @@ export function createProvisioningDependencies(target: RebuildTarget, expected: 
     if (!application || !applicationRequest || !applicationTemplate) throw new Error("The exact application request/template is not frozen.");
     await assertApplicationPackage(application, applicationTemplate);
     assertApplicationEqual(change.ChangeSetName, applicationRequest.ChangeSetName, "Application change-set name drifted.");
-    assertApplicationEqual(change.StackName, "fl-test", "Application stack name drifted.");
+    assertApplicationEqual(change.StackName, prefix, "Application stack name drifted.");
     const pairs = (rows: readonly JsonObject[] | undefined, key: string, value: string): JsonObject => {
       if (!rows || new Set(rows.map(r=>r[key])).size !== rows.length) throw new Error("Missing/duplicate application request metadata.");
       return Object.fromEntries(rows.map(r=>[String(r[key]),r[value]]));
@@ -277,15 +287,15 @@ export function createProvisioningDependencies(target: RebuildTarget, expected: 
         await unlock();
       };
     },
-    async revalidate() { if (!proof) throw new Error("An operation-specific target proof is required before mutation."); await verifyInfrastructureTarget(target, expected, createTargetProbe(target, aws), operation as InfrastructureStage); },
+    async revalidate() { if (!proof) throw new Error("An operation-specific target proof is required before mutation."); await verifyInfrastructureTarget(target, expected, probe, operation as InfrastructureStage); },
     journal,
     async package(input) {
       await authorize(operation);
       assertPriorOperationsComplete();
-      if (input.artifactBucket !== `fl-test-artifacts-${expected.accountId}-${target.appRegion}`) throw new Error("Artifact bucket differs from the approved new target.");
+      if (input.artifactBucket !== `${prefix}-artifacts-${expected.accountId}-${target.appRegion}`) throw new Error("Artifact bucket differs from the approved new target.");
       await mkdir(directory, { recursive: true });
       if (operation === "endpoint-bindings") {
-        const owner = expected.ownedStacks.find(s=>s.name === "fl-test");
+        const owner = expected.ownedStacks.find(s=>s.name === prefix);
         if (!owner) throw new Error("Endpoint preparation requires the exact owned application.");
         const original = (await aws<{ TemplateBody: string | JsonObject }>("cloudformation", "get-template", ["--stack-name", owner.id, "--template-stage", "Original"])).TemplateBody;
         const template = typeof original === "string" ? parseTemplate(original) : original;
@@ -303,12 +313,12 @@ export function createProvisioningDependencies(target: RebuildTarget, expected: 
       await authorize(operation);
       assertPriorOperationsComplete();
       const intendedAttempt = input.kind === "CREATE" ? attempt : expected.ownedStacks.find(s => s.name === input.stack)?.attempt;
-      const requiredTags = { Project: "family-ledger", Environment: "test", Deployment: "fl-test", ProvisioningAttempt: intendedAttempt };
-      if (!["fl-test", "fl-test-delivery"].includes(input.stack) || !intendedAttempt || Object.entries(requiredTags).some(([key, value]) => input.tags[key] !== value)) throw new Error("Preview identity or attempt tags differ from the approved new deployment.");
+      const requiredTags = { Project: "family-ledger", Environment: environment, Deployment: prefix, ProvisioningAttempt: intendedAttempt };
+      if (![prefix, `${prefix}-delivery`].includes(input.stack) || !intendedAttempt || Object.entries(requiredTags).some(([key, value]) => input.tags[key] !== value)) throw new Error("Preview identity or attempt tags differ from the approved new deployment.");
       const body = await readFile(input.template, "utf8");
       let template = parseTemplate(body);
       if (application) {
-        if (!claimed || input.stack !== "fl-test" || input.kind !== "CREATE") throw new Error("Only this exclusively owned fresh application CREATE is allowed.");
+        if (!claimed || input.stack !== prefix || input.kind !== "CREATE") throw new Error("Only this exclusively owned fresh application CREATE is allowed.");
         assertApplicationEqual(input.parameters, application.parameters, "Application request parameters differ from review.");
         assertApplicationEqual(input.tags, application.tags, "Application request tags differ from review.");
         await assertApplicationPackage(application, template);
@@ -322,7 +332,7 @@ export function createProvisioningDependencies(target: RebuildTarget, expected: 
         if (!owner) throw new Error("UPDATE requires independently owned stack identity.");
         const current = await aws<{ Stacks: { Parameters: { ParameterKey: string; ParameterValue: string }[] }[] }>("cloudformation", "describe-stacks", ["--stack-name", owner.id]);
         updateParameters = { ...Object.fromEntries(current.Stacks[0].Parameters.map(p=>[p.ParameterKey,p.ParameterValue])), ...input.parameters };
-        if (heldUpdate && input.stack === "fl-test-delivery") {
+        if (heldUpdate && input.stack === `${prefix}-delivery`) {
           const original = (await aws<{ TemplateBody: unknown }>("cloudformation", "get-template", ["--stack-name", owner.id, "--template-stage", "Original"])).TemplateBody;
           assertApplicationTemplate(original, template);
           template = typeof original === "string" ? parseTemplate(original) : original as JsonObject;
@@ -330,12 +340,12 @@ export function createProvisioningDependencies(target: RebuildTarget, expected: 
         for (const value of current.Stacks[0].Parameters) if (!(value.ParameterKey in input.parameters)) parameters.push({ ParameterKey: value.ParameterKey, UsePreviousValue: true } as unknown as typeof parameters[number]);
       }
       let executionRole: string | undefined;
-      if (input.stack === "fl-test") {
-        const delivery = observeStack((await aws<{ Stacks: RawStack[] }>("cloudformation", "describe-stacks", ["--stack-name", "fl-test-delivery"])).Stacks[0]);
+      if (input.stack === prefix) {
+        const delivery = observeStack((await aws<{ Stacks: RawStack[] }>("cloudformation", "describe-stacks", ["--stack-name", `${prefix}-delivery`])).Stacks[0]);
         executionRole = delivery.outputs.ProvisioningRoleArn;
-        if (executionRole !== `arn:aws:iam::${expected.accountId}:role/fl-test-provisioning-role`) throw new Error("Application preparation requires the exact new provisioning execution role.");
+        if (executionRole !== `arn:aws:iam::${expected.accountId}:role/${prefix}-provisioning-role`) throw new Error("Application preparation requires the exact new provisioning execution role.");
       }
-      const transport = application ? { TemplateURL: await uploadApplicationTemplate(application, template, aws, directory, journal) } : heldUpdate && input.stack === "fl-test" ? { TemplateURL: await uploadPreparationTemplate({ attempt, target, expectations: expected }, template, aws, directory, journal) } : { TemplateBody: JSON.stringify(template) };
+      const transport = application ? { TemplateURL: await uploadApplicationTemplate(application, template, aws, directory, journal) } : heldUpdate && input.stack === prefix ? { TemplateURL: await uploadPreparationTemplate({ attempt, target, expectations: expected }, template, aws, directory, journal) } : { TemplateBody: JSON.stringify(template) };
       const request = { StackName: input.stack, ChangeSetName: `${operation}-${attempt}-${input.stack}`, ChangeSetType: input.kind, OnStackFailure: input.kind === "CREATE" ? "DO_NOTHING" : undefined, RoleARN: executionRole, ...transport, Parameters: parameters, Tags: Object.entries(input.tags).map(([Key, Value]) => ({ Key, Value })), Capabilities: ["CAPABILITY_NAMED_IAM", "CAPABILITY_AUTO_EXPAND"] };
       if (application) { applicationRequest = structuredClone(request); applicationTemplate = structuredClone(template); applicationPackageFile = input.template; }
       const path = resolve(directory, `change-request-${randomUUID()}.json`);
@@ -362,7 +372,7 @@ export function createProvisioningDependencies(target: RebuildTarget, expected: 
         await wait(3000);
       }
       if (!result || result.Status !== "CREATE_COMPLETE" || !result.Changes?.length) throw new Error("New stack preview did not complete.");
-      if (operation === "endpoint-bindings" && input.stack === "fl-test") assertEndpointReferenceChanges(result.Changes);
+      if (operation === "endpoint-bindings" && input.stack === prefix) assertEndpointReferenceChanges(result.Changes);
       if (application) await assertApplicationRemote(result, receipt);
       if (heldUpdate) { updates.get(receipt)!.changes = structuredClone(result.Changes); await verifyUpdateRequest(result, receipt); }
       const preview: Preview = { id: created.Id, stack: input.stack, kind: input.kind, templateDigest: createHash("sha256").update(body).digest("hex"), changes: result.Changes.map(({ ResourceChange: c }) => {
@@ -414,17 +424,18 @@ export function createProvisioningDependencies(target: RebuildTarget, expected: 
       assertStack(raw, receipt);
       if (raw.ChangeSetId !== receipt.changeSetId || raw.StackStatus !== `${receipt.kind}_COMPLETE`) throw new Error("Completed stack readback no longer matches this change set.");
       const observed = observeStack(raw);
+      await assertProtectedStacks(target, expected, probe);
       if (heldUpdate) {
         const submitted = updates.get(receipt);
         if (!submitted) throw new Error("Missing inspected UPDATE request.");
         const original = await aws<{ TemplateBody: unknown }>("cloudformation", "get-template", ["--stack-name", receipt.stackId, "--template-stage", "Original"]);
         assertApplicationTemplate(original.TemplateBody, submitted.template);
         assertApplicationEqual(Object.fromEntries((raw.Parameters??[]).map(p=>[p.ParameterKey,p.ParameterValue])), submitted.parameters, "Updated parameters differ from the exact inspected request.");
-        if (name === "fl-test") {
+        if (name === prefix) {
           if (observed.endpoints !== "resolved" || observed.runtime || observed.schedules || observed.database.state !== "unbound") throw new Error("Endpoint acceptance holds failed.");
           await createTargetProbe(target, aws).runtimeState(observed, { ...target, endpointBindingState: "resolved" });
         }
-        const delivery = context.stacks.find(s=>s.name === "fl-test-delivery")!;
+        const delivery = context.stacks.find(s=>s.name === `${prefix}-delivery`)!;
         const deliveryRaw = (await aws<{ Stacks: RawStack[] }>("cloudformation", "describe-stacks", ["--stack-name", delivery.id])).Stacks[0];
         const deliveryTemplate = (await aws<{ TemplateBody: string | JsonObject }>("cloudformation", "get-template", ["--stack-name", delivery.id, "--template-stage", "Original"])).TemplateBody;
         const outputs = Object.fromEntries((deliveryRaw.Outputs??[]).map(p=>[p.OutputKey,p.OutputValue]));

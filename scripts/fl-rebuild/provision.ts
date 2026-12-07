@@ -12,7 +12,7 @@ export interface ProvisioningDependencies extends RebuildDependencies {
   applicationParameters?: Record<string, string>;
 }
 export async function provisionNewTest(verified: VerifiedInfrastructureTarget, stage: InfrastructureStage, dependencies: ProvisioningDependencies): Promise<ProvisioningLedger> {
-  const context = verifiedContext(verified, stage), target = context.target, names = stackNames(target);
+  const context = verifiedContext(verified, stage), target = context.target, names = stackNames(target), prefix = `fl-${target.identity.environment}`;
   if (target.database.state !== "unbound" || target.enableRuntime || target.enableScheduledJobs) throw new Error("Provisioning must remain unbound and held.");
   if (!/^[a-zA-Z0-9-]{8,80}$/.test(dependencies.attempt)) throw new Error("A new provisioning attempt identity is required.");
   const stack = stage === "bootstrap" || stage === "delivery-bindings" ? names.bootstrap : names.application;
@@ -33,10 +33,10 @@ export async function provisionNewTest(verified: VerifiedInfrastructureTarget, s
   try {
   await dependencies.revalidate();
   let template = stage === "bootstrap" || stage === "delivery-bindings" ? "infra/aws/rebuild-delivery.yaml" : "infra/aws/template.yaml";
-  let parameters: Record<string, string> = { EnvironmentName: "test", ProvisioningAttempt: existing?.tags.ProvisioningAttempt ?? dependencies.attempt };
+  let parameters: Record<string, string> = { EnvironmentName: target.identity.environment, ProvisioningAttempt: existing?.tags.ProvisioningAttempt ?? dependencies.attempt };
   if (stage === "bootstrap" || stage === "delivery-bindings") {
     const { OidcProviderArn, GithubSubject, GithubAudience } = dependencies.bootstrapParameters;
-    if (!context.expectations.sharedReadOnlyArns.includes(OidcProviderArn) || !GithubSubject || /[*?\r\n]/.test(GithubSubject) || !GithubSubject.endsWith(":environment:fl-test") || GithubAudience !== "sts.amazonaws.com") throw new Error("Exact independently approved shared OIDC provider and subject are required.");
+    if (!context.expectations.sharedReadOnlyArns.includes(OidcProviderArn) || !GithubSubject || /[*?\r\n]/.test(GithubSubject) || !GithubSubject.endsWith(`:environment:${prefix}`) || GithubAudience !== "sts.amazonaws.com") throw new Error("Exact independently approved shared OIDC provider and subject are required.");
     parameters = { ...parameters, OidcProviderArn, GithubSubject, GithubAudience, BindDelivery: "false", ProtectedDistributionArns: context.expectations.existingCloudFrontDistributionArns.join(",") };
     if (stage === "delivery-bindings") {
       const app = context.stacks.find(s => s.name === names.application);
@@ -49,7 +49,7 @@ export async function provisionNewTest(verified: VerifiedInfrastructureTarget, s
     parameters = { ...parameters, DomainMode: "generated", DatabaseBindingState: "unbound", EnableRuntime: "false", EnableScheduledJobs: "false", EndpointBindingState: "unresolved" };
     const delivery = context.stacks.find(s => s.name === names.bootstrap);
     const bucket = delivery?.outputs.ArtifactBucket;
-    if (!bucket || bucket !== `fl-test-artifacts-${context.expectations.accountId}-${target.appRegion}`) throw new Error("The separately created new artifact bucket is required.");
+    if (!bucket || bucket !== `${prefix}-artifacts-${context.expectations.accountId}-${target.appRegion}`) throw new Error("The separately created new artifact bucket is required.");
     if (stage === "endpoint-bindings") {
       const app = context.stacks.find(s => s.name === names.application)!;
       const scope: Record<string, string> = { BindProvisioning: "true", ProvisioningAttempt: delivery!.tags.ProvisioningAttempt };
@@ -68,8 +68,8 @@ export async function provisionNewTest(verified: VerifiedInfrastructureTarget, s
   const updates = stage === "endpoint-bindings" ? endpointUpdateProperties : stage === "delivery-bindings" ? { CodeExecutionRole: ["Policies"], DeliveryRole: ["Policies"] } : {};
   await applyNewPreview(runtime, preview, updates);
   const observed = await dependencies.readStack(stack);
-  if (!["CREATE_COMPLETE", "UPDATE_COMPLETE"].includes(observed.status) || observed.tags.Deployment !== "fl-test" || observed.tags.ProvisioningAttempt !== parameters.ProvisioningAttempt) throw new Error("New stack completion/ownership readback failed.");
-  if (stage === "bootstrap" && (observed.outputs.ArtifactBucket !== `fl-test-artifacts-${context.expectations.accountId}-${target.appRegion}` || observed.outputs.ProvisioningRoleArn !== `arn:aws:iam::${context.expectations.accountId}:role/fl-test-provisioning-role`)) throw new Error("Bootstrap outputs are missing or differ from the new deployment.");
+  if (!["CREATE_COMPLETE", "UPDATE_COMPLETE"].includes(observed.status) || observed.tags.Deployment !== prefix || observed.tags.ProvisioningAttempt !== parameters.ProvisioningAttempt) throw new Error("New stack completion/ownership readback failed.");
+  if (stage === "bootstrap" && (observed.outputs.ArtifactBucket !== `${prefix}-artifacts-${context.expectations.accountId}-${target.appRegion}` || observed.outputs.ProvisioningRoleArn !== `arn:aws:iam::${context.expectations.accountId}:role/${prefix}-provisioning-role`)) throw new Error("Bootstrap outputs are missing or differ from the new deployment.");
   if (stage === "application" && (observed.outputs.DatabaseBindingState !== "unbound" || observed.outputs.EnableRuntime !== "false" || observed.outputs.EnableScheduledJobs !== "false" || !observed.outputs.WebUrl || !observed.outputs.ApiUrl)) throw new Error("Held application metadata readback failed.");
   if (stage === "endpoint-bindings" && (observed.outputs.EndpointBindingState !== "resolved" || observed.outputs.EnableRuntime !== "false" || observed.outputs.EnableScheduledJobs !== "false")) throw new Error("Endpoint binding readback failed; runtime remains unaccepted.");
   const ledger: ProvisioningLedger = { stage, stack, id: observed.id, status: "prepared", database: "unbound", runtimeAccepted: false };

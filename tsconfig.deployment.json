@@ -23,6 +23,7 @@
     "scripts/bootstrap-fl-test.ts",
     "scripts/deploy-fl-test-ci.ts",
     "scripts/fl-inventory.ts",
-    "apps/web/src/vite-env.d.ts"
+    "apps/web/src/vite-env.d.ts",
+    "scripts/bootstrap-fl-prod.ts"
   ]
 }

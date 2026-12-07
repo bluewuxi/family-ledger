@@ -21,9 +21,9 @@ export function validateApplicationReview(review: ApplicationReview | undefined,
   assertApplicationEqual(review.target, target, "Reviewed application target differs.");
   assertApplicationEqual(review.expectations, expected, "Reviewed application ownership/identity differs.");
   if (target.domainMode !== "generated" || target.endpointBindingState !== "unresolved" || target.database.state !== "unbound" || target.enableRuntime || target.enableScheduledJobs) throw new Error("Application creation must remain disconnected and held.");
-  const held = { EnvironmentName: "test", ProvisioningAttempt: attempt, DomainMode: "generated", DatabaseBindingState: "unbound", EndpointBindingState: "unresolved", EnableRuntime: "false", EnableScheduledJobs: "false" };
+  const held = { EnvironmentName: target.identity.environment, ProvisioningAttempt: attempt, DomainMode: "generated", DatabaseBindingState: "unbound", EndpointBindingState: "unresolved", EnableRuntime: "false", EnableScheduledJobs: "false" };
   for (const [key,value] of Object.entries(held)) if (review.parameters[key] !== value) throw new Error("Reviewed application parameters violate the holds.");
-  assertApplicationEqual(review.tags, { Project: "family-ledger", Environment: "test", Component: "application", Deployment: "fl-test", ProvisioningAttempt: attempt }, "Reviewed application tags differ.");
+  assertApplicationEqual(review.tags, { Project: "family-ledger", Environment: target.identity.environment, Component: "application", Deployment: `fl-${target.identity.environment}`, ProvisioningAttempt: attempt }, "Reviewed application tags differ.");
   if (!review.members || !Object.keys(review.members).length || Object.entries(review.members).some(([id,type])=> !/^[A-Za-z][A-Za-z0-9]*$/.test(id) || !/^(AWS::|Custom::)/.test(type) || /Serverless|Route53|Certificate|DomainName|ApiMapping|CloudFormation::Stack/.test(type))) throw new Error("An exact reviewed application member map without domains or nested stacks is required.");
   return structuredClone(review);
 }
@@ -41,7 +41,7 @@ export async function assertApplicationPackage(review: ApplicationReview, packag
 }
 export function assertScopedPackage(review: Pick<ApplicationReview, "attempt" | "target" | "expectations">, packaged: JsonObject, source: JsonObject): void {
   assertApplicationEqual(infrastructureShape(packaged), infrastructureShape(source), "Packaged application infrastructure differs from the reviewed source.");
-  const bucket = `fl-test-artifacts-${review.expectations.accountId}-${review.target.appRegion}`, prefix = `prepared/${review.attempt}/`;
+  const bucket = `fl-${review.target.identity.environment}-artifacts-${review.expectations.accountId}-${review.target.appRegion}`, prefix = `prepared/${review.attempt}/`;
   for (const resource of Object.values(packaged.Resources as Record<string, JsonObject>)) {
     if (resource.Type !== "AWS::Serverless::Function") continue;
     const uri = (resource.Properties as JsonObject).CodeUri;
@@ -69,7 +69,7 @@ export async function uploadPreparationTemplate(review: Pick<ApplicationReview, 
   if (Buffer.byteLength(bytes) > 1024 * 1024) throw new Error("Application exceeds the S3 template size limit.");
   const file = resolve(directory, `template-${hash}.json`);
   await writeFile(file, bytes, { flag: "wx", flush: true });
-  const bucket = `fl-test-artifacts-${review.expectations.accountId}-${review.target.appRegion}`, key = `prepared/${review.attempt}/templates/${hash}.json`, owner = review.expectations.accountId;
+  const bucket = `fl-${review.target.identity.environment}-artifacts-${review.expectations.accountId}-${review.target.appRegion}`, key = `prepared/${review.attempt}/templates/${hash}.json`, owner = review.expectations.accountId;
   await journal({ stage: "application", status: "template-upload-intent", key, sha256: hash });
   const result = await aws<{ VersionId?: string; ChecksumSHA256?: string }>("s3api", "put-object", ["--bucket", bucket, "--key", key, "--body", file, "--if-none-match", "*", "--expected-bucket-owner", owner, "--checksum-algorithm", "SHA256", "--checksum-sha256", checksum]);
   if (!result.VersionId || result.VersionId === "null" || !/^[A-Za-z0-9._~+/=-]{1,1024}$/.test(result.VersionId) || result.ChecksumSHA256 !== checksum) throw new Error("Template upload outcome/version/checksum is incomplete; reconcile without retry.");

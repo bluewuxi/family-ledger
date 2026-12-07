@@ -16,14 +16,15 @@ export interface WebReleaseEvidence { commit: string; digest: string; status: "p
 export async function publishNewWeb(runtime: RebuildRuntime, artifacts: WebReleaseArtifacts, mode: WebPublicationMode, dependencies: WebPublicationDependencies): Promise<WebReleaseEvidence> {
   assertRuntime(runtime);
   const context = verifiedContext(runtime.verified);
-  const app = context.stacks.find(s => s.name === "fl-test");
+  if (context.target.identity.environment === "prod" && artifacts.commit !== context.expectations.sourceCommit) throw new Error("PROD prepared artifacts must identify the accepted source commit.");
+  const app = context.stacks.find(s => s.name === `fl-${context.target.identity.environment}`);
   if (!app || app.endpoints !== "resolved") throw new Error("Resolved owned application outputs are required for publication.");
   if (mode.kind === "live") {
     if (mode.target !== runtime.verified) throw new Error("Live publication requires the same verified release target.");
     verifiedContext(mode.target, "code-release");
   } else if (mode.kind !== "prepare" || context.target.database.state !== "unbound" || context.target.enableRuntime) throw new Error("Explicit disconnected preparation or live release proof is required.");
   const endpoints = resolveNewEndpoints(context.target, app.outputs), bucket = app.outputs.WebBucketName, distribution = app.outputs.WebDistributionId;
-  if (bucket !== `fl-test-web-${context.expectations.accountId}-${context.target.appRegion}` || !/^[A-Z0-9]{8,32}$/.test(distribution ?? "") || !/^[a-f0-9]{40}$/.test(artifacts.commit)) throw new Error("Invalid new web publication outputs or commit.");
+  if (bucket !== `fl-${context.target.identity.environment}-web-${context.expectations.accountId}-${context.target.appRegion}` || !/^[A-Z0-9]{8,32}$/.test(distribution ?? "") || !/^[a-f0-9]{40}$/.test(artifacts.commit)) throw new Error("Invalid new web publication outputs or commit.");
   const files: Record<string, Uint8Array> = { ...artifacts.files, "config.json": Buffer.from(JSON.stringify({ apiBaseUrl: endpoints.api })) };
   if (!files["index.html"] || !Object.keys(files).some(k => /^assets\/.+\.(js|css)$/.test(k))) throw new Error("Complete web artifacts are required.");
   for (const key of Object.keys(files)) if (!/^[a-zA-Z0-9_./-]+$/.test(key) || key.startsWith("/") || key.split("/").some(s => !s || s === "." || s === "..")) throw new Error("Unsafe web artifact path.");

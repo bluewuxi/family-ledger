@@ -250,6 +250,7 @@ async function main() {
   await verifyEndpointReferencePreview();
   await verifyApplicationAcceptanceRetention();
   await verifyApplicationSafety();
+  await verifyApplicationSafety("prod");
   await verifySafeLockDiagnostics();
   await verifyCreationFailureSafety();
   await verifyUpdateCompletionOrdering();

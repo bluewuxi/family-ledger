@@ -4,6 +4,11 @@ import { parseTemplate, type JsonObject } from "./deployment-policy";
 
 const template = parseTemplate(readFileSync("infra/aws/template.yaml", "utf8"));
 const parameters = template.Parameters as Record<string, JsonObject>;
+const bootstrapDefinitions = parseTemplate(readFileSync("infra/aws/rebuild-delivery.yaml", "utf8")).Parameters as Record<string, JsonObject>;
+for (const environment of ["test", "prod"]) {
+  assert((bootstrapDefinitions.EnvironmentName.AllowedValues as string[]).includes(environment), `Delivery creation must accept ${environment}`);
+  assert(new RegExp(`^(?:${bootstrapDefinitions.GithubSubject.AllowedPattern})$`).test(`repo:fixture/project:environment:fl-${environment}`), `Delivery trust must accept the exact ${environment} subject`);
+}
 assert.equal(parameters.EnableScheduledJobs.Default, "false", "Fresh schedules must start disabled");
 assert.equal(parameters.EnableRuntime.Default, "false");
 assert.equal(parameters.DatabaseBindingState.Default, "unbound");
