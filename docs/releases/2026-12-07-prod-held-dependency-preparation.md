@@ -1,0 +1,26 @@
+# Held PROD Database and Dependency Preparation
+
+**Date:** 2026-12-07 (Pacific/Auckland).
+**Status:** Original RDB binding and initial dependency preparation accepted; PROD business runtime and schedules remain off. Final capture, file-reference reconciliation, runtime and traffic handover remain pending.
+**Baseline:** [Accepted R8a resources](2026-12-07-prod-disconnected-resource-preparation.md), with executable source at `acff1c6839a547024e54660efbb9d67c29b8b7a8`. Existing uncommitted documentation was preserved. No commit, push, merge, source/template change or general PROD-bound-entry enablement occurred.
+**Contracts:** [R8b plan](../plans/2026-12-04-aws-project-environment-isolation.md#r8-prod-dependency-migration-and-handover) and [dependency design](../specs/2026-12-04-aws-project-environment-isolation-design.md#prod-database-and-external-dependency-handoff).
+
+## Executed scope
+
+The user explicitly authorized original-RDB binding and DDB/SSM/retained-file preparation, retaining PROD holds, new TEST schedules and unchanged DNS. Additional independent review was waived. The operation used separate, exact-resource stage policies on the existing standalone PROD operator role and one owner lock. The initial combined policy exceeded the IAM inline quota before writes. Automatic approval rejected a proposed wildcard-secret compression; it was not executed. Smaller exact-path secret, exact-user/file, and binding phases succeeded without bypassing that rejection.
+
+- Verified the serving original project's identity against independently saved metadata and its actual API configuration; read current users/access, account UUIDs and statement references. New TEST's RDB and dependencies were not used as sources. No SQL migration, restore, financial write or original-row update occurred.
+- Created 14 new non-overwriting SecureStrings: original database URL/service key, 11 account trading passwords and the gate verifier. Compared values only in memory and verified target versions, types and tags. The legacy String gate became a target SecureString; its source was unchanged. No credential values were written to files, logs or CLI arguments.
+- Transferred the current ordinary scrypt verifiers of two enabled users. One DDB transaction asserted exact source USER payload/version and conditionally created fresh target USER records at independent credential version 1. No temporary-password restriction was imported; last-sign-in state was cleared. Source SESSION/RATE items were never read/copied, and the target contains only those two USER records. Source credentials and inactive users were unchanged.
+- Copied seven retained source object versions, including unlinked history, to the independent PROD attachment bucket. Verified bytes/SHA-256, size, content type, disposition, encoding, cache control, metadata and tags. Private mappings retain exact source/destination keys and VersionIds. Original objects were retained.
+- Bound the new application to the original RDB using its new URL/service-key parameter paths and exact original project identity. Reused the existing version-pinned application template and code. The inspected UPDATE allowed only five function environment changes and configuration-identical disabled schedule Target propagation. Completed stack/change-set correlation, exact parameters/template and actual runtime configuration were read back.
+
+## Acceptance and remaining boundary
+
+Five PROD business functions retain zero reserved concurrency; all five PROD schedules remain disabled. The deployment helper is separate from business runtime. No business/API probe, runtime activation, credential rotation, DNS/domain action or TEST mutation occurred. New TEST's five enabled schedules match their saved full configuration hashes.
+
+Final data checks found no source secret/credential version drift since copying. Original statement rows/references still match the pre-copy snapshot. Owner unlock was acknowledged after correlated binding and live hold verification. Private receipts and journals are under ignored `.local/fl-rebuild/prod-dependencies-20261207/`, including `secret-copy-accepted.json`, `credentials-copy-accepted.json`, `files-copy-accepted.json`, `binding-accepted.json`, `final-data-check.json` and `completed.json`. They contain metadata, never secret values or password verifiers.
+
+The old service remains the serving source. These copies are preparation, not a final contained capture or ongoing synchronization. Before activation, revalidate current access/verifier/secret/file versions and transfer any delta. Original RDB file references were intentionally not rewritten while old file routes still use the old bucket. Their transaction, old-writer/file-route containment, coherent runtime activation, real-user acceptance, PROD schedules and DNS handover retain separate pending steps. No full R8b or runtime acceptance is claimed.
+
+The maintained general PROD bound/runtime entry remains fail-closed. This execution used checkpoint-specific original-project guards and existing pure configuration/template resolvers; TEST distinct-project guards were not changed or impersonated. Extra independent review and permission simulation were not claimed passed. Product visual acceptance is not applicable.
