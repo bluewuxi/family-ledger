@@ -2,7 +2,7 @@
 
 > Execution status below distinguishes completed implementation/cloud operations from pending runtime acceptance. Historical stage evidence is retained in the linked receipts. Future code work follows the maintained workflow; completed permissions do not authorize another operation.
 
-**Status:** Implemented; R2–R5, R7, R8a and the operational R8b cutover are complete. PROD uses the original RDB, independent auth/secrets/files, enabled runtime and five enabled schedules at fund.kidrawer.com / fund-api.kidrawer.com. New TEST uses its independently restored database and keeps all five schedules enabled. PROD first scheduled-run observation and real-user login/page/file acceptance remain pending. R6 publisher/ref takeover, R9 TEST domains and R10 steady release qualification remain outstanding. Latest acceptance: [PROD schedules and domains](../releases/2026-12-08-prod-schedules-and-domains.md).
+**Status:** Implemented; R2–R5, R7, R8a/R8b and R9 are complete. New TEST is served at test-fund.kidrawer.com / test-fund-api.kidrawer.com; final-domain login and main pages passed by user report. PROD remains unchanged. R6 publisher/ref takeover, R10 steady release qualification and separately authorized legacy cleanup remain outstanding. Scheduled observation and pending PROD real-user acceptance continue independently. Latest acceptance: [TEST domains](../releases/2026-12-08-test-domain-cutover.md).
 **Created:** 2026-12-04 (Pacific/Auckland).
 **Updated:** 2026-12-08 (Pacific/Auckland).
 **Goal:** Operate independently named TEST and PROD deployments, with the original real-data RDB retained by PROD and an independently restored RDB used by new TEST; finish the remaining acceptance and TEST delivery/domain transition.
@@ -19,12 +19,12 @@ The accepted source contains the reconciled legacy application, rebuilt TEST inf
 
 The user authorized each cloud/data phase and minimal repairs based on actual failures, explicitly waiving additional independent review. Successful owned resources and all failure receipts were preserved through same-stack retries. Documentation-only publication to main and exact-commit CI verification are tracked in [issue #150](https://github.com/bluewuxi/family-ledger/issues/150); no additional cloud operation is included.
 
-New TEST's five schedules stay enabled. Its first backup passed; other first runs remain pending until observed. All five PROD schedules are enabled but their first execution acceptance is pending. Neither set's pending first runs block preparation or count as passed. Full TEST baseline registration remains required before ordinary TEST publication. R6 must retire legacy publishing before test-ref reuse; R9 TEST domains are unchanged.
+New TEST's five schedules stay enabled. Backup and FundRock scheduled runs passed; remaining TEST/PROD observations continue independently and do not count as passed. R9 TEST domains and final-URL user login/main pages are accepted. Full TEST baseline registration and R6 publisher retirement remain required before ordinary TEST publication/ref reuse. Follow [remaining work](#remaining-work-test-domains-first) under the user's code freeze and no-data-entry confirmation.
 
 - Canonical project is `family-ledger`; infrastructure prefix is `fl`; application environments are `test` and `prod`. Names are `fl-test-{purpose}` and `fl-prod-{purpose}`. Branch names are not resource identity.
 - SSM roots are `/fl/test/` and `/fl/prod/`; components/paths and final-domain assignments are exactly those in the design. No legacy-name compatibility fallback or in-place SSM rename is planned.
 - Supported new resources carry `Project`, `Environment`, `Component`, and the environment-specific `Deployment=fl-test|fl-prod` tag. Do not retag shared/legacy resources.
-- Final TEST domains are `test-fund.kidrawer.com` and `test-fund-api.kidrawer.com`; final PROD domains are `fund.kidrawer.com` and `fund-api.kidrawer.com`. PROD bindings are accepted; TEST bindings remain reserved for R9.
+- Final TEST domains are `test-fund.kidrawer.com` and `test-fund-api.kidrawer.com`; final PROD domains are `fund.kidrawer.com` and `fund-api.kidrawer.com`. PROD and new TEST bindings are accepted; R9 transferred the TEST domains without changing PROD.
 - Initial `DomainMode=generated` creates no custom-domain, Route 53, or DNS-validation changes. Initial `EnableScheduledJobs=false` and `EnableRuntime=false` are explicit; API/business-job reserved concurrency is zero until separately authorized runtime acceptance. The new-log-only CloudFormation helper is excluded from that runtime hold. No job/business-write invocation is an infrastructure check.
 - R1 is a handoff contract, not a real database prerequisite. R2 offline work and R3 disconnected resource/artifact/endpoint preparation can finish with `DatabaseBindingState=unbound`. First require a real new database immediately before R4 credential/target binding or database-capable activation; no fake project URL, secret, migration approval, or release success is permitted earlier.
 - New TEST uses only the separately restored independent database; PROD retains the independently verified original database. TEST schema/restore, R4 binding/fresh-auth initialization and external dependency copy have separate accepted evidence; their completed authorizations do not authorize unrelated data writes or future operations. Database backup/recovery covers RDB/DDB through independent procedures; SSM/S3 copying is external environment preparation.
@@ -235,14 +235,28 @@ type DatabaseBinding = { state: "unbound" }
 - [x] Review all task-owned baseline/working/index/new-file changes while preserving concurrent work. Obtain appropriate independent whole-scope review of the new-target/IAM/bootstrap/secret/lock code; resolve material findings. No live AWS or restored-family-data denial probe substitutes for fixtures.
 - [x] Report implementation, fresh provisioning, restore handoff, permitted runtime/browser acceptance, scheduled activation, final domains, PROD commissioning, and branch takeover separately. Initial infrastructure completion does not establish login/files/job or full application readiness.
 
-## Operational roadmap: R4 complete; new TEST operation readiness first
+## Remaining work: TEST domains first
 
-Current operation: all five new TEST schedules were enabled on 2026-12-07 at 11:46:57 Pacific/Auckland through an owned, schedule-state-only stack update. The template, targets, other parameters, cron/timezones, payloads and retry policies are unchanged. No IAM grant was added; effective jobs/Scheduler policies were verified. Full baseline registration and code integration remain deferred to pre-cutover; no push/merge or manual job invocation. The operation lock deletion was acknowledged and its absence subsequently confirmed.
+**Approved direction (2026-12-08, Pacific/Auckland):** New TEST is already running against its independent TEST database. The user confirms that neither PROD nor TEST has anyone entering data, and all code changes outside this plan are frozen until the plan is complete. Parallel specification/documentation edits may continue; preserve them and review only relevant conflicts. At R9 entry TEST domains were logically vacant because the old business service was paused, although AWS still bound them to legacy resources; R9 has now transferred those bindings. No repeat restore, credential transfer, full application acceptance or broad source reconciliation is needed for this domain change.
+
+The remaining order is:
+
+1. **R9 — complete.** Both TEST domains now point to new TEST. HTTPS, health, unauthenticated denial, DNS/API mapping, public config, CORS/CSP, unchanged code/permissions/schedules and protected PROD configuration passed; the user confirmed login and normal main pages at the final URL. Old stacks/data remain retained. See [execution evidence](../releases/2026-12-08-test-domain-cutover.md).
+2. **R6/R10 — finish ordinary TEST delivery.** Retire the old publishing route, account for any actual running publication or unexpired deployment session, then update the test ref/new publisher binding while preserving history. Register the full baseline and verify the ordinary delivery path before its first code publication. These are publication requirements, not prerequisites for R9. With code frozen, inspect actual runs/sessions rather than inventing a general drain exercise; the no-data-entry confirmation does not prove deployment sessions absent.
+3. **Legacy retirement — review deletion scope last.** After final TEST URLs work, identify the exact old stacks and retain required authentication, files, backups and shared dependencies. Check that DNS/certificates and active TEST/PROD resources no longer depend on them. Produce a concrete deletion/retention list before separately authorized deletion; domain transfer alone does not authorize deleting stacks or emptying buckets.
+
+Scheduled first-run observation and pending PROD user acceptance continue separately and do not block TEST domains. Do not wait for every schedule or run jobs manually to satisfy a checklist. Around each operation, check relevant trigger times and actual in-flight jobs; if a job overlaps a step that touches its inputs/resources, wait only for that job. Attribute observed price/FX/snapshot/backup or ledger-revision changes to actual scheduled results; investigate unexplained changes before a dependent destructive step. Preserve old-job containment and keep normal new TEST/PROD schedules unchanged.
+
+R9 was executed under the subsequent explicit domain-operation authorization. GitHub/ref/automation changes and cleanup retain their own explicit operational scope. Pending checks remain pending, never relabeled passed.
+
+### Schedule observation (non-blocking)
+
+All five new TEST schedules were enabled on 2026-12-07 at 11:46:57 Pacific/Auckland through an owned, schedule-state-only stack update. Timing, timezone, targets, inputs and retry policies were preserved. Full baseline registration is needed for ordinary code publication, not domain transfer. The operation lock deletion was acknowledged and its absence subsequently confirmed.
 
 | Schedule | Current first-run result / next eligible time (Pacific/Auckland) |
 | --- | --- |
 | Ledger backup | Passed: 2026-12-07 12:00:00–12:00:57, scheduled trigger, 10,414 records, no job error |
-| FundRock NAV | Enabled; first run pending at 2026-12-07 20:00 |
+| FundRock NAV | Passed: 2026-12-07 20:00 scheduled run; two records inserted and provider succeeded, observed in private evidence on 2026-12-08 at 08:19 |
 | FX | Enabled; first run pending at 2026-12-08 11:05 |
 | General prices | Enabled; first run pending at 2026-12-08 11:10 |
 | Portfolio snapshots | Enabled; first run pending at 2026-12-08 11:30; existing bounded maintenance handles its normal pending work |
@@ -282,19 +296,19 @@ The user authorized the pinned latest application backup's recovery into the ind
 | --- | --- | --- |
 | R0–R2 design/contracts/implementation | Complete; offline checks and implementation review passed | Fixtures do not establish live acceptance |
 | R3 disconnected new TEST | Complete; independent resources, generated endpoints and delivery bindings accepted | Retain original ownership and failure receipts |
-| R4 new TEST data/runtime | Complete; independent restore, secrets/files/current verifiers and user-reported login/main-page acceptance accepted; five schedules enabled | First backup passed; other first runs and full release baseline remain pending |
+| R4 new TEST data/runtime | Complete; independent restore, secrets/files/current verifiers and user-reported login/main-page acceptance accepted; five schedules enabled | Backup/FundRock passed; remaining observations are non-blocking; baseline is required for ordinary publication |
 | R5/R7 source integration | Complete; reconciled main acff1c6839a547024e54660efbb9d67c29b8b7a8 passed CI #75 | No automatic PROD release or test-ref takeover |
 | R6 publisher/ref transition | Pending; legacy test ref and publisher route not taken over | Retire eligibility and drain/contain runs and issued sessions before ref reuse |
 | R8a PROD resources | Complete; existing bootstrap reused, independent application/generated endpoints/static files accepted with DB/runtime/jobs held | Historical held state is not the current active PROD state |
 | R8b PROD operations | Complete; original RDB/dependencies, old-service containment, reference reconciliation, runtime, five schedules and PROD domains accepted | First scheduled executions and real-user acceptance remain pending |
-| R9 new TEST domains | Pending; existing TEST DNS unchanged, new TEST uses generated endpoints | Transfer exact legacy aliases/mapping/DNS only under its own scope; preserve PROD |
+| R9 new TEST domains | Complete; public/configuration checks and user-reported final-URL login/main pages passed | Old stacks retained; the legacy web-certificate stack remains a dependency until separately replaced/transferred |
 | R10 steady releases | Pending | Qualify full TEST baseline/new publisher and operator-run PROD releases; never merge TEST data into PROD |
 
-PROD fund.kidrawer.com / fund-api.kidrawer.com are connected and verified. TEST test-fund.kidrawer.com / test-fund-api.kidrawer.com remain reserved for R9; their existing bindings are unchanged and new TEST uses generated HTTPS endpoints.
+PROD fund.kidrawer.com / fund-api.kidrawer.com remain connected and unchanged. TEST test-fund.kidrawer.com / test-fund-api.kidrawer.com now serve new TEST; R9 is accepted. Preserve the existing legacy web-certificate stack during later cleanup.
 
 R1, R2 and disconnected R3 preparation do not require a real new database. Schedule the independent restore so its verified output arrives immediately before R4, not as a prerequisite for coding, skeleton creation, endpoint binding, artifact storage or role qualification. No stage can substitute a placeholder/legacy database or fake schema attestation. Database-connected acceptance cannot be postponed beyond the first real binding/activation that needs it.
 
-Schedule restoration is an independently authorized operator action and does not require full code-delivery baseline registration. Verify the committed source reference, owned new TEST targets, runtime/permissions, existing schedule definitions and normal pending-work effects; apply only EnableScheduledJobs=true through the existing owned stack and verify completion. Keep full baseline registration and code integration for the pre-cutover stage; a later code publication still requires complete valid approvals and equivalence checks.
+Schedule restoration is complete and did not require full code-delivery baseline registration. Preserve its committed source/resource/configuration evidence. Main integration is also complete. Full baseline registration remains required before ordinary code publication, not before R9 domains.
 
 ## R8a independent PROD creation entry and resource preparation
 
@@ -339,7 +353,7 @@ The executed order and remaining acceptance are:
 - [x] **Close the operation checkpoint.** Verified full new TEST schedule hashes and TEST DNS unchanged, PROD five enabled, legacy five disabled/API paused, runtime API-role and attachment-bucket policies unchanged, and exact owner-lock release/absence. Preserve current original-RDB, auth/secret and both file-store states; use compatible forward fixes after activation.
 - [ ] **Observe scheduled executions.** Verify each PROD task at its eligible execution time and remaining new TEST first runs from actual job/provider/snapshot/backup evidence. Enabled configuration is not execution success; do not accelerate acceptance with cron edits or manual invocations.
 - [ ] **Complete real-user PROD acceptance.** Use real login for affected pages, retained files and authorized secret reveal; preserve original passwords/fresh-session isolation and collect no secrets in operator logs. Authenticated visual acceptance and normal release registration remain pending.
-- [ ] **Complete R6/R9/R10 separately.** Retire legacy publisher eligibility before test-ref reuse, qualify the full TEST release baseline and pipeline, then transfer TEST domains under their own scope. Keep PROD and new TEST tasks running while resolving these remaining transitions.
+- [x] **Connect TEST domains (R9).** [Accepted](../releases/2026-12-08-test-domain-cutover.md): final public/configuration checks, unchanged PROD/data/schedules, old stack retention and user-reported final-URL login/main pages. Finish R6/R10 before ordinary publication; review legacy deletion separately, preserving the web certificate dependency.
 
 No distributed SQL/DDB/SSM/S3 transaction or measured recovery time is claimed. Durable per-store intents and accepted readbacks remain private; failures and earlier checkpoints are retained unchanged. Future executable fixes require affected focused checks and root lint/typecheck/build; this consolidation is documentation-only.
 

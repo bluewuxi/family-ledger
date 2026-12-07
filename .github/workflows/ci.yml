@@ -22,7 +22,7 @@ jobs:
           selection: auto
   deploy-fl-test:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/fl-test-rebuild' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
     permissions:
       contents: read
       id-token: write

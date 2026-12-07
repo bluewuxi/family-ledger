@@ -1,6 +1,6 @@
 # Isolated TEST rebuild
 
-Status: new TEST runtime/data dependencies and scoped user login acceptance are complete. Its five schedules remain enabled with unchanged configuration; the first backup passed and the other first-run observations remain pending. R7 main integration/CI, R8a independent PROD resources, original-RDB dependency/runtime activation and PROD schedule/domain activation are accepted in the linked receipts below. Full TEST baseline registration, R6 publisher retirement, R9 TEST domain takeover, first PROD scheduled runs and real-user PROD acceptance remain outstanding. No Git publication is included in the current cloud operation.
+Status: R9 TEST domains are connected and accepted, including user-reported final-URL login/main pages. PROD, code, ledger revisions and schedules were preserved; old stacks/data remain retained. New TEST backup/FundRock scheduled runs passed. R6/R10 ordinary publication and separate legacy cleanup remain pending. See [R9 execution evidence](../releases/2026-12-08-test-domain-cutover.md); pending PROD user acceptance and other scheduled observations continue independently.
 
 ## Normal operation and schedule readiness
 
@@ -8,7 +8,23 @@ New TEST uses the independently restored RDB with active runtime and five enable
 
 PROD now also has active runtime and five enabled schedules against the original RDB. The old original-RDB job set stays disabled. Observe due executions from actual job/provider/snapshot/backup evidence without changing cron or invoking tasks to accelerate acceptance. Pending observations do not block other preparation or establish execution success.
 
-Full TEST baseline registration remains a prerequisite for ordinary code publication. R6 publisher retirement/ref reuse and R9 TEST-domain takeover have not been performed. Current work updates documentation only; it does not authorize another cloud or Git operation.
+Full TEST baseline registration remains a prerequisite for ordinary code publication, not domain transfer. R9 is complete; R6 publisher retirement/ref reuse and R10 release qualification remain pending. No publisher/ref change or stack deletion was performed.
+
+## Remaining transition procedure
+
+Follow the [remaining plan](../plans/2026-12-04-aws-project-environment-isolation.md#remaining-work-test-domains-first): connect TEST domains, finish ordinary publishing, then review legacy deletion. New TEST already runs against its independent TEST database and has user-reported login/main-page acceptance. Do not repeat recovery or make full release registration, pending PROD user acceptance or every first scheduled run a domain prerequisite.
+
+The user confirms no PROD/TEST data entry and freezes code unrelated to this plan until completion; parallel specification/documentation edits may continue. Preserve that work. Reuse accepted source/resource evidence and inspect relevant changes only. At R9 entry the TEST domains were logically unused but still bound to the old stack. The accepted operation has now transferred their business DNS/domain/mapping ownership to new TEST.
+
+R9 followed the checklist below and is [accepted](../releases/2026-12-08-test-domain-cutover.md). Final-domain login/main pages passed by user report. The issued web certificate remains in the retained legacy certificate stack; do not delete it without replacing/transferring that dependency. The repeatable domain procedure is:
+
+1. Confirm the new TEST distribution/API/database identity and the exact old alias/API mapping/DNS ownership. Verify old business functions/jobs stay paused. Check relevant scheduled trigger times and actual in-flight work; wait only for an overlapping job whose inputs/resources the operation touches.
+2. Transfer the two TEST domains with their required certificates, web alias, API mapping and A/AAAA records. Align public API config, CORS and CSP. Keep PROD, databases, credentials, files and normal schedule definitions unchanged. Update stack ownership/templates coherently so deleting the old stack cannot later delete records serving new TEST.
+3. Verify final HTTPS, health, unauthenticated private denial, frontend config and actual new TEST routing. Confirm real-user login at the final URL without bypass; record any pending user check honestly. If domain work fails, preserve PROD and the generated TEST endpoints and correct only the observed problem.
+
+Observe scheduled job/provider/snapshot/backup results separately; record expected data/revision changes and investigate unexplained deltas before a dependent destructive step. Do not edit cron, invoke business jobs manually or wait for every first run to complete R9. Backup and FundRock scheduled success are already evidenced; other unobserved runs remain pending.
+
+For R6/R10, inspect actual publishing runs and unexpired deployment sessions, retire the old route before test-ref reuse, then qualify/register ordinary publication. No-data-entry confirmation covers user activity, not AWS deployment sessions. For later cleanup, produce an exact old-stack deletion/retention list covering DNS/certificates, auth, files, backups and shared dependencies; deletion needs its own authorization.
 
 ## Independent PROD creation preparation
 
@@ -27,7 +43,7 @@ Preparation inputs independently pin account/role/regions, source commit, stack 
 5. **Schedules — complete configuration, execution observation pending.** Changed only EnableScheduledJobs; preview contained five State changes and full live schedule settings were preserved. PROD five and new TEST five are enabled; old five remain disabled. No business task was manually invoked.
 6. **Domains — complete.** Created/validated the web certificate and API domain/mapping, connected fund.kidrawer.com / fund-api.kidrawer.com A/AAAA records, conditionally updated public config.json and completed cache invalidation. HTTPS, health, private denial, CORS/CSP/config, deployed distribution and API mapping passed. TEST DNS is unchanged. See [domain acceptance](../releases/2026-12-08-prod-schedules-and-domains.md).
 7. **Checkpoint — complete.** Verified new TEST full schedule hashes, unchanged runtime API-role/bucket policies and exact operation-owner lock release/absence. All failed intents/events and successful physical IDs remain retained.
-8. **Acceptance and transition — pending.** Observe actual first scheduled runs and perform real-user PROD login/page/file/secret acceptance without bypass. Complete full TEST release qualification, R6 publisher/ref transition and R9 TEST domains under their own scopes. Preserve active PROD and new TEST service while doing so.
+8. **Acceptance and transition.** R9 TEST domains and final-URL user login/main pages are accepted. Scheduled observations and PROD user acceptance continue independently. Finish R6/R10 before ordinary TEST publication, then review legacy cleanup while preserving the reused web certificate.
 
 ### Bounded failure repair and later handover
 
@@ -35,17 +51,17 @@ For an observed failure, inspect exact service action/resource, stack state and 
 
 The disconnected adapter stops on failure rather than supplying a general recovery engine. Cleanup/recreation may be considered only within explicit scope after proving exact new ownership and retained-resource disposition; it must never remove live data, active schedules, foreign resources or shared dependencies. Unknown/in-progress outcomes retain the matching owner lock until reconciled.
 
-PROD is active against the original RDB with new external credential/secret/file state. Preserve the latest state and prefer compatible forward correction. Do not invert reference mappings, restore stale backups or restart legacy writers/file routes without fresh compatibility proof and applicable authority. TEST-domain failure must leave PROD stable; use new TEST's generated endpoints until its separate takeover is accepted.
+PROD is active against the original RDB with new external credential/secret/file state. Preserve the latest state and prefer compatible forward correction. Do not invert reference mappings, restore stale backups or restart legacy writers/file routes without fresh compatibility proof and applicable authority. Any later TEST-domain incident must leave PROD stable; preserve the generated TEST endpoints as a recovery option without reviving old writers.
 
 ## Offline implementation boundary
 
-New TEST schedule restoration follows the focused checks above. Full baseline registration remains a later code-publication/cutover gate. Existing independently owned work and the frozen code scope are preserved.
+New TEST schedule restoration is complete. Full baseline registration remains a later code-publication gate, not a domain-transfer gate. Existing independently owned work and the frozen code scope are preserved.
 
-Historical R2/R3 implementation used codex/fl-test-rebuild; the accepted source is now on main. Legacy deployment/bootstrap/register/backup/repair/live-snapshot entry points remain fail-closed for the rebuilt lineage. Branch renaming never makes them valid. Do not reuse legacy CLI/storage/approvals/locks/roles or inherited database configuration as a shortcut.
+Historical R2/R3 implementation used codex/fl-test-rebuild; ordinary release admission now requires test/custom domains, while creation/binding preparation retains feature/generated-domain admission. The accepted executable lineage was integrated through main. Legacy deployment/bootstrap/register/backup/repair/live-snapshot entry points remain fail-closed for the rebuilt lineage. Branch renaming never makes them valid. Do not reuse legacy CLI/storage/approvals/locks/roles or inherited database configuration as a shortcut.
 
 The feature profiles deliberately contain no database connection or Vite API fallback. Production browser startup requires valid runtime configuration and fails closed if it is missing; Vite fallback remains available to local development only. Backend database and authentication acquisition require explicit `PROJECT_ID=family-ledger`, `RESOURCE_PREFIX=fl`, environment, bound database, enabled runtime and resolved endpoint metadata. Runtime SSM paths are purpose-specific. Trading account passwords use stable UUID paths under `/fl/test/secrets/trading/accounts/{uuid}/password`; the gate is `/fl/test/secrets/trading/gate-verifier`. A shell value cannot redirect these calls to an old parameter or auth table. Fresh auth and current-verifier transfer were completed under separate recorded scopes; source sessions were not copied.
 
-The operator route now supports disconnected PROD creation on an accepted clean `main` commit; TEST and its CI route remain feature-only. Both preparation routes use generated domains. The generic entry still rejects PROD bound/runtime/release and custom-domain execution; completed scoped private operations do not relax those guards. Branch reuse remains pending.
+The operator route supports disconnected PROD creation on an accepted clean `main` commit. TEST provisioning remains feature-only; ordinary TEST publication uses test/custom domains under the R6/R10 handover. Both preparation routes use generated domains. The generic entry still rejects PROD bound/runtime/release and custom-domain execution; completed scoped private operations do not relax those guards. Branch reuse remains pending.
 
 ## R1 independent restore handoff contract
 
@@ -408,7 +424,7 @@ Normal code publication uses an attempt-specific request/journal and exact stack
 
 Normal code publication requires a fresh `code-release` proof, accepted runtime/dependencies, complete new approvals, clean exact triggering commit, current feature head, source/package/live-template equivalence and a code-only actual change set. Real Lambda environment/role/concurrency, stack parameters, Scheduler configuration and endpoint metadata are compared with the approved target/source. Atomic new locks precede mutation; all participants use owner readback/release and may not replace another live lock. Tagging failures leave recoverable state, not permission to remove locks.
 
-The `fl-test` workflow is initially disabled behind `FL_TEST_AUTO_DEPLOY_ENABLED`; it uses protected `FL_AWS_REGION`, `FL_AWS_ROLE_ARN`, `FL_TARGET_JSON` and `FL_EXPECTATIONS_JSON`. Enabling/configuring it requires its own authorization. Both workflow validation and the publishing runner build their own locked artifacts before backend mutation. Manual dispatch is pending until GitHub's default-branch workflow requirement is met; do not change `main` or push a probe to bypass it.
+The `fl-test` workflow is controlled by `FL_TEST_AUTO_DEPLOY_ENABLED` and admits only test/custom-domain code releases; it uses protected `FL_AWS_REGION`, `FL_AWS_ROLE_ARN`, `FL_TARGET_JSON` and `FL_EXPECTATIONS_JSON`. Enabling/configuring it requires its own authorization. Both workflow validation and the publishing runner build their own locked artifacts before backend mutation. Manual dispatch is pending until GitHub's default-branch workflow requirement is met; do not change `main` or push a probe to bypass it.
 
 Web preparation writes public `{ apiBaseUrl }` from owned outputs, uploads assets before index, retains old hashed assets and verifies static bytes. Prepare mode makes zero health/data calls and returns only `prepared`. Live mode additionally verifies permitted health/unauthenticated boundaries and actual configuration, then records success. Proven empty backend change sets permit frontend-only publication and identical-commit retries; unknown/failed previews do not. Failed publication has no automatic rollback/manual fallback.
 
@@ -476,6 +492,6 @@ R5/R7 integration and operational R8a/R8b are complete. Current PROD is active a
 
 R6 remains pending: retire old push/manual/rerun/Environment-role eligibility, drain or contain queued/running publications and issued sessions, preserve Git history/shared OIDC and verify the new pipeline before test-ref reuse. Existing old runtime containment must remain in force.
 
-R9 remains pending: transfer exact TEST aliases/API mappings/DNS under separate scope after the required replacement-service acceptance. Keep PROD stable and new TEST on generated endpoints during any domain failure. R10 requires full TEST baseline and independent steady-release qualification. First scheduled executions and real-user PROD acceptance remain pending as recorded above.
+R9 is complete: both TEST domains serve new TEST, public/configuration checks passed and the user confirmed final-domain login/main pages. PROD configuration/data and all schedule definitions were preserved; old stacks/data remain retained. R6/R10 ordinary publication and legacy cleanup are separate remaining work. Preserve the reused legacy web certificate.
 
 Offline fixtures do not establish live or authenticated acceptance; linked operation receipts and user reports define actual coverage.

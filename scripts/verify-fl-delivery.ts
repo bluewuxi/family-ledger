@@ -6,7 +6,7 @@ import { fixtureExpectations, fixtureProbe, fixtureTarget, fixtureStack } from "
 import { verifyInfrastructureTarget, verifiedContext } from "./fl-rebuild/target";
 import { provisionNewTest, type ProvisioningDependencies } from "./fl-rebuild/provision";
 import { acquireNewLock, deploymentPaths, putReleaseState, type ParameterTransport } from "./fl-rebuild/ssm";
-import { assertFeatureDeliveryEvent, isEmptyCodeChangeSet } from "./fl-rebuild/delivery";
+import { assertTestDeliveryEvent, isEmptyCodeChangeSet } from "./fl-rebuild/delivery";
 import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { createRebuildRuntime, assertNewPreview, type Preview } from "./fl-rebuild/runtime";
 import { resolveNewEndpoints } from "./fl-rebuild/bind-endpoints";
@@ -300,9 +300,10 @@ async function main() {
   await assert.rejects(() => putReleaseState(proof, transport, "success", "fake-success"));
   for (const branch of ["test", "main", "codex/fl-test-rebuild"]) {
     assert.throws(rejectLegacyOperation, branch);
-    assert.throws(() => assertFeatureDeliveryEvent({ GITHUB_ACTIONS: "true", GITHUB_REF: `refs/heads/${branch}`, GITHUB_EVENT_NAME: "push" }));
+    assert.throws(() => assertTestDeliveryEvent({ GITHUB_ACTIONS: "true", GITHUB_REF: `refs/heads/${branch}`, GITHUB_EVENT_NAME: "push" }));
   }
-  assert.doesNotThrow(() => assertFeatureDeliveryEvent({ GITHUB_ACTIONS: "true", GITHUB_REF: "refs/heads/codex/fl-test-rebuild", GITHUB_EVENT_NAME: "push", FL_TEST_AUTO_DEPLOY_ENABLED: "true" }));
+  for (const event of ["push", "workflow_dispatch"]) assert.doesNotThrow(() => assertTestDeliveryEvent({ GITHUB_ACTIONS: "true", GITHUB_REF: "refs/heads/test", GITHUB_EVENT_NAME: event, FL_TEST_AUTO_DEPLOY_ENABLED: "true" }));
+  assert.throws(() => assertTestDeliveryEvent({ GITHUB_ACTIONS: "true", GITHUB_REF: "refs/heads/codex/fl-test-rebuild", GITHUB_EVENT_NAME: "push", FL_TEST_AUTO_DEPLOY_ENABLED: "true" }));
   assert(isEmptyCodeChangeSet("FAILED", "The submitted information didn't contain changes. Submit different information to create a change set.", []));
   assert(!isEmptyCodeChangeSet("FAILED", "Access denied", []));
   assert(!isEmptyCodeChangeSet("FAILED", "No updates are to be performed.", [{}]));

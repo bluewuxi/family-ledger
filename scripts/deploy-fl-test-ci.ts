@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { readFile, readdir, mkdir, writeFile, appendFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createAwsCommand, createTargetProbe, readOperatorInputs, packageSam } from "./fl-rebuild/aws";
-import { assertFeatureDeliveryEvent, releaseNewTestCode, type ReleaseManifests } from "./fl-rebuild/delivery";
+import { assertTestDeliveryEvent, releaseNewTestCode, type ReleaseManifests } from "./fl-rebuild/delivery";
 import { collectDeliveryManifest } from "./fl-rebuild/release-manifest";
 import { createCodeReleaseBackend } from "./fl-rebuild/release-backend";
 import { verifyBoundTarget, verifiedContext, type BoundExpectations } from "./fl-rebuild/target";
@@ -17,7 +17,7 @@ import { canonical, decodeState, parseTemplate, sha256, type JsonObject } from "
 
 const exec = promisify(execFile);
 export async function deployFlTestCi(env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  assertFeatureDeliveryEvent(env);
+  assertTestDeliveryEvent(env);
   const required = (key: string) => { if (!env[key]) throw new Error("Missing protected new-delivery configuration."); return env[key]!; };
   const inputs = await readOperatorInputs(required("FL_TARGET_FILE"), required("FL_EXPECTATIONS_FILE"));
   const aws = createAwsCommand(inputs.target.appRegion, true);
@@ -49,7 +49,7 @@ export async function deployFlTestCi(env: NodeJS.ProcessEnv = process.env): Prom
   }
   await releaseNewTestCode(proof, {
     authorize,
-    async assertHeadCurrent() { const latest = (await exec("git", ["ls-remote", "origin", "refs/heads/codex/fl-test-rebuild"], { windowsHide: true })).stdout.split(/\s/)[0]; if (latest !== commit) throw new Error("Release was superseded."); },
+    async assertHeadCurrent() { const latest = (await exec("git", ["ls-remote", "origin", "refs/heads/test"], { windowsHide: true })).stdout.split(/\s/)[0]; if (latest !== commit) throw new Error("Release was superseded."); },
     manifests,
     async approvals() {
       const migrations = await state.get(paths.migrations), infrastructure = await state.get(paths.infrastructure);

@@ -1,6 +1,16 @@
 # TEST automatic deployment
 
-The [isolated TEST rebuild runbook](operations/fl-test-rebuild.md) owns the feature lineage. Its legacy publisher workflow/CLI copies are fail-closed; new CI uses a separately enabled `fl-test` Environment and `FL_TEST_AUTO_DEPLOY_ENABLED`, initially limited to `codex/fl-test-rebuild`. The remaining legacy deployment procedure describes the unchanged serving `test` lineage, not a fallback for the rebuild. No GitHub settings, OIDC trust, switches or live state were changed during offline implementation.
+The [isolated TEST runbook](operations/fl-test-rebuild.md) owns the rebuilt lineage. Ordinary publication uses only `test`, GitHub Environment `fl-test`, `FL_TEST_AUTO_DEPLOY_ENABLED` and the accepted custom-domain target. Disconnected resource preparation retains its feature/generated-domain rules. The old publisher workflow and switch are disabled; its AWS publishing role rejects new OIDC assumptions and all actions by existing sessions. Old runtime roles, stacks, certificates and shared OIDC remain preserved. See [R6/R10 evidence](releases/2026-12-08-test-publisher-handover.md).
+
+R9 TEST-domain transfer is [accepted](releases/2026-12-08-test-domain-cutover.md), using the already operating new TEST. No GitHub settings, publisher/ref takeover or automation enablement was included. Full release baseline registration and R6 publisher/ref qualification remain requirements before ordinary code publication. Retire the old publishing route and account for actual runs/issued sessions before reusing the test ref; preserve shared OIDC and history. The user's no-data-entry confirmation does not establish deployment-session expiry.
+
+## Isolated TEST publication
+
+A `test` push runs CI, then the reusable isolated TEST workflow when `FL_TEST_AUTO_DEPLOY_ENABLED=true`. The `fl-test` Environment restricts deployment to `test`; the role trusts its exact repository/Environment OIDC subject. `main` remains validation-only and PROD operator-run. Protected variables supply the new role/region, target and expectations; no server secret is a GitHub variable.
+
+Before enabling publication, register the complete migration and infrastructure/delivery manifests for the accepted source and independently verified live TEST. Registration reuses completed restore/schema/dependency/runtime evidence; it does not replay migrations or fabricate `last-success`. Code release verifies exact caller/stack ownership, independent database, current branch head, live runtime/environment/schedule/endpoint equivalence and an exact code-only change set. It does not repeat account-wide resource-creation collision discovery. The source profile's generated `DomainMode` is an initial-create default; runtime verification compares the live mode against the independently approved custom-domain target.
+
+A successful hosted publication must update only existing Lambda code and public web artifacts, pass HTTPS/private-denial/static verification and record the real triggering commit/artifact digest. No manual deployment substitutes for blocked/failed automation. The legacy bootstrap/registration procedure below is historical guidance for the old lineage and must not be used for rebuilt TEST.
 
 ## Release contract
 
@@ -10,7 +20,7 @@ CI opts into conservative `auto` selection inside the existing always-triggered 
 
 CI selection does not decide publication: the separate deployment `docsOnly` policy and its independently established release range remain unchanged. For example, `AGENTS.md` requires full CI but retains its existing deployment-only documentation skip. Manual Deploy TEST validation keeps full selection. No reduced-lane success claims code suites, hosted execution or later runtime acceptance that did not occur.
 
-CI runs on `main`, `test`, and pull requests. A successful `test` push calls the reusable **Deploy TEST** workflow when the repository variable `TEST_AUTO_DEPLOY_ENABLED` is `true`. Deterministic build/check jobs have no AWS credentials. A manual dispatch repeats those checks and accepts only `test`. GitHub requires a dispatchable workflow to exist on the default branch; until this workflow is promoted to `main`, use **Re-run all jobs** on the `test` CI run for controlled manual releases. Keep `main` as the default branch.
+Historically, CI ran on `main`, `test`, and pull requests, and `TEST_AUTO_DEPLOY_ENABLED` selected the old **Deploy TEST** workflow. That switch and route are now retired; use the isolated TEST contract above. Deterministic build/check jobs have no AWS credentials. A manual dispatch repeats those checks and accepts only `test`. GitHub requires a dispatchable workflow to exist on the default branch; until this workflow is promoted to `main`, use **Re-run all jobs** on the `test` CI run for controlled manual releases. Keep `main` as the default branch.
 
 The deployment job uses the branch-restricted `test` Environment and OIDC temporary credentials. GitHub concurrency prevents overlapping running releases; an SSM lock also excludes operator registration. New pushes never interrupt an active release. Queued releases check the branch head before mutation and exit if superseded. Runner loss or cancellation can leave a stale lock requiring operator recovery.
 

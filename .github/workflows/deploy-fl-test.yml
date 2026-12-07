@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    if: github.ref == 'refs/heads/codex/fl-test-rebuild' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-24.04
     steps:
       - &a1
@@ -17,7 +17,7 @@ jobs:
       - uses: ./.github/actions/validate
   deploy:
     needs: validate
-    if: github.ref == 'refs/heads/codex/fl-test-rebuild' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && (github.event_name == 'push' ||
+    if: github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && (github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 60

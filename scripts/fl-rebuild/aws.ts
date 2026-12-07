@@ -116,7 +116,7 @@ export function createTargetProbe(target: RebuildTarget, aws: AwsCommand): Targe
       const raw = (await aws<{ Stacks: RawStack[] }>("cloudformation", "describe-stacks", ["--stack-name", stack.id])).Stacks[0];
       const parameters = Object.fromEntries((raw.Parameters ?? []).map(p => [p.ParameterKey, p.ParameterValue]));
       const sourceProfile = JSON.parse(await readFile(environment === "test" ? "infra/aws/parameters.test.json" : "infra/aws/parameters.prod.example.json", "utf8")) as Record<string, string>;
-      const dynamic = new Set(["DatabaseBindingState", "EndpointBindingState", "EnableRuntime", "EnableScheduledJobs"]);
+      const dynamic = new Set(["DatabaseBindingState", "EndpointBindingState", "EnableRuntime", "EnableScheduledJobs", "DomainMode"]);
       for (const [key, value] of Object.entries(sourceProfile)) if (key in parameters && !dynamic.has(key) && parameters[key] !== value) throw new Error("Live stack parameters differ from the committed source profile.");
       const expected = { EnvironmentName: environment, DomainMode: desired.domainMode, DatabaseBindingState: stack.database.state, EndpointBindingState: stack.endpoints, EnableRuntime: String(stack.runtime), EnableScheduledJobs: String(stack.schedules) };
       for (const [key, value] of Object.entries(expected)) if (parameters[key] !== value) throw new Error("Live stack parameters differ from binding/hold metadata.");

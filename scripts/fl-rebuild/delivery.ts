@@ -1,8 +1,8 @@
 import { assertCodeOnlyChanges, assertManifest, type JsonObject, type Manifest } from "../deployment-policy";
 import { verifiedContext, type VerifiedBoundTarget } from "./target";
 
-export function assertFeatureDeliveryEvent(env: Record<string, string | undefined>): void {
-  if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REF !== "refs/heads/codex/fl-test-rebuild" || !["push", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME ?? "") || env.FL_TEST_AUTO_DEPLOY_ENABLED !== "true") throw new Error("New TEST code delivery is disabled or outside the approved feature event.");
+export function assertTestDeliveryEvent(env: Record<string, string | undefined>): void {
+  if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REF !== "refs/heads/test" || !["push", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME ?? "") || env.FL_TEST_AUTO_DEPLOY_ENABLED !== "true") throw new Error("New TEST code delivery is disabled or outside the approved test event.");
 }
 export interface ReleaseManifests { migrations: Manifest; infrastructure: Manifest; delivery: Manifest }
 export interface CodeReleaseDependencies {
