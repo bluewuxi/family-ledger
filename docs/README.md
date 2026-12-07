@@ -51,6 +51,8 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 
 ## Plans and decisions
 
+- The [PROD preparation main-integration receipt](releases/2026-12-07-prod-preparation-main-integration.md) records local R5/R7 fast-forward integration, frozen refs, executable-tree equality and the source-only CI delivery boundary; issue #149 owns exact remote/CI acceptance. No TEST takeover or AWS operation is included.
+
 New TEST schedules are restored: five enabled, first backup passed, four first runs pending their due times under the [focused checklist](operations/fl-test-rebuild.md#normal-operation-and-schedule-readiness). They keep running while [independent PROD-entry preparation](operations/fl-test-rebuild.md#independent-prod-creation-preparation) proceeds: complete main baseline, held disconnected resources/repairs, then separate data/traffic handover. Only new PROD schedules stay disabled during preparation. Offline PROD-entry validation/review are complete. Current delivery scope is commit, complete `main` integration and main-only push/CI verification under [issue #149](https://github.com/bluewuxi/family-ledger/issues/149); no TEST transition/schedule change or AWS operation.
 
 - The [R5 version reconciliation and merge checklist](releases/2026-12-07-r5-version-reconciliation.md) inventories legacy/main/feature refs and records F1-F4 corrections, local validation and independent review. Preserve that historical evidence and the exact R3-qualified IAM catalog exception. The current design/plan own the revised R7/R8a order; clean-source freeze, baseline registration, integration and later operations retain separate gates. Independently owned recovery work is preserved.
