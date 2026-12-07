@@ -438,6 +438,12 @@ Resources:
                       Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
                   - Effect: Allow
                     Action:
+                      - iam:GetRole
+                    Resource:
+                      - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-api-role
+                      - Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-${EnvironmentName}-jobs-role
+                  - Effect: Allow
+                    Action:
                       - lambda:GetFunction
                       - lambda:GetFunctionConfiguration
                       - lambda:UpdateFunctionCode

@@ -37,6 +37,11 @@ for (const id of Object.keys(resources)) visit(id, []);
 assert.equal(resources.JobsScheduleGroup.DeletionPolicy, "Retain");
 assert(!resources.LogRetentionFunction.Properties.ReservedConcurrentExecutions, "The new-log helper must remain callable");
 const delivery = parseTemplate(readFileSync("infra/aws/rebuild-delivery.yaml", "utf8")) as { Resources: { ProvisioningRole: { Properties: { Policies: { PolicyDocument: { Statement: { Effect?: string; Action?: string[]; Resource?: unknown; Condition?: unknown }[] } }[] } } } };
+const releaseRole = (parseTemplate(readFileSync("infra/aws/rebuild-delivery.yaml", "utf8")).Resources as Record<string, { Properties: { Policies: { PolicyDocument: { Statement: { "Fn::If": [string, { Action: string[]; Resource: unknown }[], unknown] } } }[] } }>).CodeExecutionRole;
+const roleReads = releaseRole.Properties.Policies[0].PolicyDocument.Statement["Fn::If"][1].filter(s => s.Action.some(a => a.startsWith("iam:")));
+assert.equal(roleReads.length, 1, "CloudFormation must read only the existing Lambda execution roles");
+assert.deepEqual(roleReads[0].Action, ["iam:GetRole"]);
+assert.deepEqual(roleReads[0].Resource, ["api", "jobs"].map(purpose => ({ "Fn::Sub": `arn:${"${AWS::Partition}"}:iam::${"${AWS::AccountId}"}:role/fl-${"${EnvironmentName}"}-${purpose}-role` })));
 let protectedTagDeny = false;
 let stageTagCompatibility = 0;
 for (const statement of delivery.Resources.ProvisioningRole.Properties.Policies[0].PolicyDocument.Statement) {

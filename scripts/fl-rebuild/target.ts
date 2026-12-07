@@ -134,7 +134,7 @@ async function inspect(target: RebuildTarget, expected: InfrastructureExpectatio
     const owner = expected.ownedStacks.find(s => s.name === name);
     if (!stack) { if (owner) throw new Error("Recorded owned stack is missing."); continue; }
     if (!owner || owner.id !== stack.id || !owner.attempt || stack.tags.Project !== "family-ledger" || stack.tags.Environment !== environment || stack.tags.Deployment !== prefix || stack.tags.ProvisioningAttempt !== owner.attempt || !stack.id.startsWith(`arn:aws:cloudformation:${name === names.certificates ? target.certificateRegion : target.appRegion}:${expected.accountId}:stack/${name}/`)) throw new Error("Occupied stack has no independently verified ownership.");
-    if (!["CREATE_COMPLETE", "UPDATE_COMPLETE"].includes(stack.status)) throw new Error("Interrupted or unstable stack requires operator reconciliation.");
+    if (!["CREATE_COMPLETE", "UPDATE_COMPLETE"].includes(stack.status) && !(codeRelease && stack.status === "UPDATE_ROLLBACK_COMPLETE")) throw new Error("Interrupted or unstable stack requires operator reconciliation.");
     stacks.push(stack);
   }
   // Creation collision discovery is not a prerequisite for updating code on existing owned resources.
