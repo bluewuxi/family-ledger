@@ -1,6 +1,6 @@
 # AWS Project and Environment Isolation Design
 
-**Status:** TEST domains, R6 publisher/ref takeover and TEST R10 automatic publication are accepted. TEST code publication ec44c6f passed its real push/CI/deployment; PROD and main stayed unchanged. Old stacks/certificates remain retained. [Handover evidence](../releases/2026-12-08-test-publisher-handover.md) records the scoped failure/repair, complete approvals and successful retry; PROD steady releases and cleanup remain separate.
+**Status:** TEST domains, R6 publisher/ref takeover and TEST R10 automatic publication are accepted. TEST code publication ec44c6f passed its real push/CI/deployment; PROD and main stayed unchanged. Old application/delivery stacks are deleted; data, certificates and the operator stack remain retained. The temporary IAM policy was revoked. See [retirement evidence](../releases/2026-12-08-legacy-stack-retirement.md). [Handover evidence](../releases/2026-12-08-test-publisher-handover.md) records the scoped failure/repair, complete approvals and successful retry; PROD steady releases and cleanup remain separate.
 **Created:** 2026-12-04 (Pacific/Auckland).
 **Updated:** 2026-12-08 (Pacific/Auckland).
 **Working branch:** test; automatic code publication ec44c6f is accepted. The earlier PROD executable baseline remains acff1c6839a547024e54660efbb9d67c29b8b7a8 (CI #75). Legacy test-ref takeover is complete without history rewriting; main/PROD were not changed by this TEST handover.

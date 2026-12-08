@@ -46,6 +46,12 @@ Before extending acceptance to CLI:
 
 The current documentation delivery records this gap; it does not resolve or accept CLI automation.
 
+## Execution observations and attribution
+
+The [selective-workflow plan](../plans/2026-12-08-selective-superpowers-workflow.md#observed-operation-and-attribution) records one M3 operational sample from legacy-stack retirement. Visible calls showed no upstream skill load or subagent dispatch; repeated discovery/checks and local helper failures indicate execution work to improve, not evidence that an upstream invocation chain caused the elapsed time. Journal spans/counts are not complete task duration, unique checks or billed tokens. No comparable before/after speedup or broader client acceptance is established.
+
+M4 places evidence currency, focused rechecks and review reuse in [Project Workflow](../project-workflow.md#shared-task-bootstrap), registered-check effects in [Local Testing](../local-testing.md#verification-entry-point), and dependency-scoped operations in the [operator runbook](fl-test-rebuild.md#bounded-operation-preparation-and-continuation). Prose changes need no repeat native-isolation session. M3 still needs representative observations, including a low-risk case; CLI/OpenCode remain deferred. Do not create a live operation or benchmark solely to complete observation coverage.
+
 ## Daily prompts
 
 State the goal, phase, and authorization. Existing project instructions supply the remaining constraints.
