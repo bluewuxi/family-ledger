@@ -1,6 +1,6 @@
 # Rules Cleanup: Adopted Policy Decisions
 
-Approved by the user on 2026-10-27. All seven decisions below are active through [AGENTS.md](../../AGENTS.md) and [Project Workflow](../project-workflow.md). This record supersedes the former pending proposals. Business contracts, the routine `test` branch, deployment mechanisms, and login/viewport requirements remain in place. Superpowers was not enabled during this preparation stage; [subsequent authorized adoption](#subsequent-authorized-adoption-2026-10-27) records its later activation and current operating guidance.
+Originally approved by the user on 2026-10-27. All seven decisions below are maintained through [AGENTS.md](../../AGENTS.md) and [Project Workflow](../project-workflow.md), including their current checkout-preservation and TEST-first delivery clarification. This record supersedes the former pending proposals. Business contracts, TEST-first delivery, deployment mechanisms, and login/viewport requirements remain in place. Superpowers was not enabled during this preparation stage; [subsequent authorized adoption](#subsequent-authorized-adoption-2026-10-27) records its later activation and current operating guidance.
 
 | Topic | Adopted decision |
 | --- | --- |
@@ -10,7 +10,7 @@ Approved by the user on 2026-10-27. All seven decisions below are active through
 | Documentation-only delivery | An authorized documentation-only delivery may close its issue after applicable local checks and CI pass and the workflow confirms the expected documentation-only skip for the pushed commit. Record commit/run evidence; report the skip without claiming live deployment. Other skip/failure conditions do not qualify. |
 | Completion checks | Code changes retain typecheck/build and affected focused verification. Documentation/instruction-only changes use meaning, consistency, link, diff, and applicable skill checks; no typecheck/build unless executable behavior/build inputs change. Read-only analysis uses evidence review. Mixed changes require all applicable checks. |
 | Authenticated frontend acceptance | Report implementation, deployment, and visual acceptance separately. User-deferred visual acceptance remains outstanding but does not block reporting implementation/deployment completion or deployment-verified issue closure. Never claim unperformed acceptance passed. Retain all five viewports and user agreement/login/readiness requirements. |
-| Branch switching | Retain the existing ask-before-switching policy: routine work uses `test`; ask before switching from another branch unless the user explicitly requested work on another branch. No automatic-switch exception is introduced. |
+| Branch switching | Preserve the task-selected checkout and ask before switching unless the user explicitly requested the destination. All repository changes enter `test` first before separately authorized main promotion; preserving local work on main is not a main-first commit exemption. No automatic switch or delivery permission is introduced. |
 
 ## Maintained sources
 

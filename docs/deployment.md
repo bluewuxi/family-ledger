@@ -16,9 +16,22 @@ R9 [acceptance](releases/2026-12-08-test-domain-cutover.md) covers TEST HTTPS, h
 
 The user confirms no PROD/TEST data entry and freezes code outside this plan until completion; parallel specification/documentation changes may continue. R9 reused the operating new TEST and existing data/dependency acceptance, with focused target, job-window and data checks. No business task was manually invoked and no schedule was changed. New TEST backup/FundRock scheduled runs passed; other observations and PROD user acceptance continue independently. No GitHub/ref/publisher transition, Git publication or stack/storage cleanup was included.
 
+## Branch and release ownership
+
+The maintained release branches are `main` for PROD and `test` for isolated TEST. Use the task's selected checkout; neither branch ownership nor a successful CI run grants deployment, migration or data-copy authorization.
+
+Repository delivery is TEST-first for every change, including documentation, instructions and project tooling configuration: enter `test`, satisfy applicable validation/TEST gates, then promote the accepted scope to `main` only under explicit authorization. Keeping local edits or performing desktop acceptance on `main` does not exempt them from this order. The absence of an automatic PROD publisher also does not permit main-first integration. See [delivery scope](project-workflow.md#delivery-scope-and-workflow); no exception is inferred from a change's file type.
+
+| Branch | Validation and release path | Evidence boundary |
+| --- | --- | --- |
+| `main` | CI validation; PROD remains under the separately authorized operator procedure | The current main CI has no automatic PROD publisher; a main push is not PROD deployment |
+| `test` | CI followed by the isolated `fl-test` publisher when its enable switch, protected configuration and release gates permit it | Inspect the actual test-branch workflows and run evidence; no legacy publisher fallback |
+
+Read-only GitHub source inspection on 2026-12-08 confirmed that [main CI](https://github.com/bluewuxi/family-ledger/blob/main/.github/workflows/ci.yml) still carries the earlier feature-ref TEST condition, while [test CI](https://github.com/bluewuxi/family-ledger/blob/test/.github/workflows/ci.yml) and its [isolated publisher](https://github.com/bluewuxi/family-ledger/blob/test/.github/workflows/deploy-fl-test.yml) use `refs/heads/test` and the `fl-test` Environment. The legacy publisher is retired in this main source. These branch-specific definitions can differ during integration; do not copy one branch's workflow into another or infer successful execution, switch state, live permissions or completed operational qualification from YAML. Existing dated cutover evidence retains its original limits.
+
 ## Automatic TEST delivery
 
-Routine `test` pushes are validated and deployed by GitHub Actions. See [TEST automatic deployment](test-auto-deployment.md) for OIDC bootstrap, full-manifest migration approvals, code-only change sets, independent changes, failure recovery and deployment verification. Do not duplicate a running workflow with a local deployment. Historical release evidence and one-time procedures are maintained in [historical TEST releases](releases/test-release-history.md); they do not bypass the automatic release gates. Production remains operator-run.
+Routine `test` pushes use the branch-specific isolated TEST pipeline above, subject to its configured gates. See [TEST automatic deployment](test-auto-deployment.md) and the [isolated deployment runbook](operations/fl-test-rebuild.md#failure-recovery-and-later-transitions) for release qualification and independent changes. Do not duplicate a running workflow with a local deployment or use retired legacy bootstrap/register commands for the new target. Historical release evidence and one-time procedures are maintained in [historical TEST releases](releases/test-release-history.md); they do not bypass current release gates. Production remains operator-run.
 
 ## Frontend
 

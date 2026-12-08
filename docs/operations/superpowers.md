@@ -1,14 +1,35 @@
 # Superpowers Development Workflow
 
-Superpowers 7.0.1 is installed and enabled in the Codex desktop environment. This project's [compatibility rules](../project-workflow.md#superpowers-compatibility) govern its use. The [adoption plan and evidence](../plans/2026-10-27-superpowers-adoption.md) record the bounded verification and limitations.
+Superpowers 7.0.1 remains installed, but [.codex/config.toml](../../.codex/config.toml) disables `superpowers@openai-curated-remote` for this repository. Codex desktop uses the existing repository entry and [project capability/review selection](../project-workflow.md#superpowers-compatibility). Global configuration and the installed package are unchanged. The original [adoption evidence](../plans/2026-10-27-superpowers-adoption.md) is historical; current desktop isolation acceptance is recorded below.
 
 ## Installation and coverage
 
 The selected distribution is `superpowers@openai-curated-remote`, installed through the supported plugin mechanism. Its manifest declares version `7.0.1` and skills under `./skills/`; this package contains no declared MCP servers or lifecycle hooks. Do not add a duplicate manual skill installation.
 
-The plugin has global installation scope. The family-ledger adaptations apply when this project's instructions are loaded; installing it does not copy those adaptations to other projects. Installation is local tooling state, not an application deployment or a repository dependency.
+The plugin has global installation scope, with a project-scoped activation override in this trusted checkout. Installation, project activation and task capability selection are separate concerns. Disabling discovery does not delete the package or change operation permissions. Installation is local tooling state, not an application deployment or a repository dependency.
 
-The following coverage is the dated 2026-10-27 observation, not a guarantee for every later catalog/runtime. Verified coverage is the Codex desktop chat and its fresh subagent contexts: all 15 Superpowers skills were visible in their supplied catalogs. Separate CLI sessions and CLI prompt inspection did not discover these remote skills, despite installed/enabled metadata. CLI automatic use is not accepted by this adoption; do not infer it from desktop success or silently add another installation as a workaround.
+The accepted [selective workflow plan](../plans/2026-12-08-selective-superpowers-workflow.md) keeps route/capability selection in the existing repository workflow. [Necessary review](../project-workflow.md#review) is the active policy: generic upstream task/reviewer chains do not add gates without an actual risk trigger. Desktop project configuration, fresh-session catalog and bounded triggering behavior passed the acceptance below. CLI/OpenCode validation is deferred and does not block desktop acceptance. No upstream skill fork, duplicate installation or additional method reference was needed for the observed cases. No version pin, CLI discovery fix or global deactivation is claimed.
+
+The dated 2026-10-27 enabled-state observation exposed all 15 Superpowers skills in desktop and fresh subagent catalogs. It does not describe the current disabled project state or guarantee later runtimes. Separate CLI sessions then omitted these remote skills despite installed/enabled metadata; that historical CLI gap remains outside current acceptance.
+
+## Codex desktop project isolation acceptance
+
+On 2026-12-08, the user authorized M2 desktop isolation and fresh-session behavior checks, excluding global configuration, CLI/OpenCode, commit/push and deployment. The project file contains only the named plugin's `enabled = false` override. The inspected installed manifest remains version 7.0.1 with 15 skill directories and no declared MCP server or lifecycle hook. The override follows [official project-plugin configuration](https://developers.openai.com/plugins/build/plugins#enable-or-disable-a-plugin-for-a-repo).
+
+Native Codex desktop acceptance chat `01a253cf-7d78-71b3-a31d-faac71a19599` ran in the existing checkout. A new chat, rather than this implementation chat's already injected skill list, supplied the observed catalog. Its command/file-change records and final responses established:
+
+| Check | Observed result |
+| --- | --- |
+| Fresh-session catalog | `superpowers:*` count 0; repository `ledger-workflow` remained available; no configuration parsing or trust warning was observed |
+| Ordinary read-only document check | Used the repository entry and the existing global family-ledger-workflow loader; no original Superpowers skill was loaded and no reviewer was dispatched |
+| Bounded L0 edit | Changed ignored synthetic `.local/m2-desktop-acceptance/copy.md` from `Ready.` to `Ready for review.` and verified exact readback inline; no build or independent review was added |
+| Protected permission question | Classified proposed viewer investment-transaction writes as L3 against current Auth/API contracts, retained design/authorization/review requirements, and performed analysis only |
+
+The implementation agent inspected the actual desktop command/file-change records and independently read back the fixture. The supplied catalog report and observed loads are native acceptance evidence, not a CLI or filesystem-discovery substitute. No startup warning was observed; this is not a separate inspection of internal desktop logs. Scenario prompts did not forbid Superpowers by name or prescribe their risk classification.
+
+Acceptance is bounded to these desktop cases. The project override may also be read by other Codex clients, but they were not launched or accepted here. Existing OpenCode configuration/evidence is unchanged. Other projects were not exercised. Old chats can retain their previously injected catalog; use a fresh desktop context for later checks. Real-task efficiency observation remains M3, with no claimed token saving.
+
+This local main-checkout acceptance is not a delivery exemption. The override, project rules and evidence must enter `test` first and satisfy the [applicable delivery gates](../project-workflow.md#delivery-scope-and-workflow) before separately authorized main promotion. No main commit, TEST CI/publication or PROD release is established by the desktop checks.
 
 ## Open follow-up: CLI skill discovery
 
@@ -29,19 +50,19 @@ The current documentation delivery records this gap; it does not resolve or acce
 
 State the goal, phase, and authorization. Existing project instructions supply the remaining constraints.
 
-| Example prompt | Expected skill |
+| Example prompt | Selected project capability |
 | --- | --- |
-| "Evaluate replacing Supabase Auth with self-hosted authentication. Discuss the design first." | `brainstorming` |
-| "The design is approved. Write the implementation plan; do not implement yet." | `writing-plans` |
-| "Implement the approved plan inline, validate and review it; do not commit." | `executing-plans`, relevant verification skills, and final review |
-| "Implement the approved plan using subagents; do not commit." | `subagent-driven-development` |
-| "Refreshing after login signs me out. Diagnose and fix it." | `systematic-debugging`, `test-driven-development` |
+| "Evaluate replacing Supabase Auth with self-hosted authentication. Discuss the design first." | Proportional design discussion; protected identity contracts |
+| "The design is approved. Write the implementation plan; do not implement yet." | Short plan for meaningful dependencies, reusing approved design |
+| "Implement the approved plan inline, validate and review it; do not commit." | Inline implementation, affected verification and necessary review |
+| "Implement the approved plan using subagents; do not commit." | Delegation only where independently scoped work benefits |
+| "Refreshing after login signs me out. Diagnose and fix it." | Diagnosis before patching; protected-contract regression checks |
 | "Diagnose this display defect against the maintained contract; do not implement yet." | Diagnosis only; [workflow selection](../project-workflow.md#workflow-selection) controls escalation |
 | "Fix the bounded defect using the hotfix workflow, validate and review; do not commit." | [Hotfix workflow](../project-workflow.md#hotfix-workflow); implementation only |
 | "Push the verified fix on test and monitor configured CI/automatic TEST delivery." | Separately authorized delivery under [delivery scope](../project-workflow.md#delivery-scope-and-workflow); no manual fallback |
-| "Check completion and list remaining TEST release prerequisites." | `verification-before-completion`, review where appropriate |
+| "Check completion and list remaining TEST release prerequisites." | Current evidence and necessary review; no implied publication |
 
-These examples do not grant scope. [Workflow selection](../project-workflow.md#workflow-selection) and [compatibility rules](../project-workflow.md#superpowers-compatibility) adapt upstream design, worktree, commit, TDD and review templates. Reuse current-context readings and batch reviewed checks through their maintained owners. Prefer inline work for bounded/coupled edits and one appropriate review scope while retaining required independent gates. Roles describe responsibilities and observable capabilities, never model tiers or a fixed agent count. Keep client settings and installed packages unchanged unless separately requested; upstream cost advice is not authority to inspect private settings or select models.
+These examples select methods through the existing repository workflow, not disabled upstream skill invocations, and do not grant scope. Do not manually reload original cached skill chains merely because an old prompt table named them. [Workflow selection](../project-workflow.md#workflow-selection) and [compatibility rules](../project-workflow.md#superpowers-compatibility) select necessary capabilities and adapt upstream design, worktree, commit, TDD and review templates. Reuse current-context readings and batch reviewed checks through their maintained owners. Prefer inline work for bounded/coupled edits and one appropriate review scope under the project's actual independent-review triggers. Use the task-selected `main` or `test` checkout and its own release path; a skill does not require switching to `test`. Roles describe responsibilities and observable capabilities, never model tiers or a fixed agent count. Keep client settings and installed packages unchanged unless separately requested; upstream cost advice is not authority to inspect private settings or select models.
 
 ## Windows helpers and review
 
@@ -55,7 +76,7 @@ The optional visual-companion server, graph renderer, and large multi-task SDD w
 
 ## Disable, removal, and updates
 
-Inspect the Superpowers entry in the desktop Plugins surface to manage the installed plugin. A supported removal control was confirmed through `codex plugin remove --help`; the exact selected entry is `superpowers@openai-curated-remote`. Actual removal was not rehearsed during adoption. Removal is a separate explicit user action; do not remove or disable it merely because a task is complete.
+The selected project override already disables this plugin in fresh Codex desktop contexts. Reenabling/removing that override, global plugin removal or a package update requires its own applicable scope; completing a task is not a reason to change activation. A supported global removal control was historically confirmed through `codex plugin remove --help`; actual removal was not rehearsed or performed. Do not use global removal as a substitute for project isolation.
 
 If removal or deactivation is requested, use the supported control, then check installed/enabled metadata and the skill catalog in a fresh desktop context. Resume the existing family-ledger workflow if Superpowers is unavailable. Do not delete product changes, formal plans, or unrelated local work. A CLI catalog with no skills cannot validate a desktop disable operation because that CLI catalog was already empty during the enabled-state check.
 

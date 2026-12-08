@@ -19,7 +19,7 @@ Phase 4 passed its bounded Codex desktop/OpenCode native API acceptance on 2026-
 
 | Project integration | Reference | Acceptance |
 | --- | --- | --- |
-| Codex desktop workflow | Existing curated Superpowers 7.0.1 | Preserve [dated desktop evidence](superpowers.md); no new runtime acceptance |
+| Codex desktop workflow | Existing repository entry; project override disables curated Superpowers 7.0.1 | [Desktop M2 acceptance](superpowers.md#codex-desktop-project-isolation-acceptance): fresh catalog and bounded read-only/L0/L3 behavior; M3 observation pending |
 | Codex CLI | Existing installation | CLI discovery gap in Superpowers guidance remains open |
 | OpenCode project configuration | V2, floor 2.2.3; installed CLI 2.4.3 | Native configuration, shared skill and three commands discovered on Windows |
 | OpenCode Superpowers workflow | Upstream 7.0.2 commit 22f0b463e7a5e579904dd6211a520321035526f7 | Active; 15 skills discovered; model loaded verification-before-completion and continued after native manual compaction |
@@ -42,7 +42,9 @@ Use the single [repository skill](../../.agents/skills/ledger-workflow/SKILL.md)
 
 ## Project configuration and permissions
 
-The only auto-loaded project configuration is [OpenCode project configuration](../../.opencode/opencode.jsonc). It contains schema metadata, project instruction references, permissions and the pinned shared workflow plugin. It contains no provider declarations, models, default model/agent overrides, endpoint/credential references or model-specific options. Thin ledger-start, ledger-verify and ledger-handoff commands route to maintained sources without shell interpolation or new authority. Personal client connection changes require no repository edit.
+[Codex project configuration](../../.codex/config.toml) contains only the project-scoped Superpowers disable override. Its [desktop acceptance](superpowers.md#codex-desktop-project-isolation-acceptance) does not establish Codex CLI or OpenCode behavior. [OpenCode project configuration](../../.opencode/opencode.jsonc) retains its separately accepted schema metadata, project instruction references, permissions and pinned shared workflow plugin. Neither project file contains provider declarations, models, default model/agent overrides, endpoint/credential references or model-specific options. Thin ledger-start, ledger-verify and ledger-handoff commands route to maintained sources without shell interpolation or new authority. Personal client connection changes require no repository edit.
+
+Repository-owned client configuration follows [TEST-first delivery](../project-workflow.md#delivery-scope-and-workflow) just like other tracked changes. Native desktop acceptance establishes only the tested checkout/context; it is neither TEST pipeline evidence nor permission for a main-first commit. Preserve unrelated work and recheck applicable context/input changes during an authorized handoff.
 
 Ordered native permissions permit routine project reads/edits and ask for shell commands, subagents, external directories, sensitive files and policy edits. No broad shell allow prefix is supplied. Patterns and environment filtering are defense in depth, not an OS sandbox. Saved client approvals do not grant task authorization. Later valid delivery/operator authorization follows its owning contracts. Exercise permission behavior with harmless scratch sentinels only during authorized native acceptance.
 

@@ -83,6 +83,8 @@ corepack pnpm smoke:stage1:test
 
 These examples illustrate intent; they are not required command phrases. See [delivery scope and workflow](docs/project-workflow.md#delivery-scope-and-workflow) for the authoritative procedure and authorization boundaries.
 
+Every repository change, including documentation, project instructions and client configuration, follows TEST-first delivery: enter `test`, pass applicable CI/TEST gates, then promote the accepted scope to `main` only when separately authorized. Keeping a local main checkout does not authorize committing there first. A documentation-only deployment skip must be established by the actual workflow; main promotion does not itself deploy PROD.
+
 | Example request | Execution scope |
 | --- | --- |
 | "Fix this issue and summarize the result." | Make and validate the changes, then summarize; leave changes local without creating an issue, committing, or pushing. |

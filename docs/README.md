@@ -51,6 +51,8 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 
 ## Plans and decisions
 
+- The [selective Superpowers workflow plan](plans/2026-12-08-selective-superpowers-workflow.md) records project-owned routing, necessary reviews and main/test release ownership. M1 policy and bounded [M2 desktop isolation](operations/superpowers.md#codex-desktop-project-isolation-acceptance) are implemented; M3 real-task observation and CLI/OpenCode validation remain deferred. No separate roadmap file is needed.
+
 - The [PROD preparation main-integration receipt](releases/2026-12-07-prod-preparation-main-integration.md) records local R5/R7 fast-forward integration, frozen refs, executable-tree equality and the source-only CI delivery boundary; issue #149 owns exact remote/CI acceptance. No TEST takeover or AWS operation is included.
 
 New TEST and PROD run at their final domains with five schedules each; old business functions/jobs remain paused. [R9 TEST-domain acceptance](releases/2026-12-08-test-domain-cutover.md) passed public/configuration checks and user-reported final-URL login/main pages; PROD/data/schedules were preserved and old stacks retained. Next: R6/R10 ordinary publisher/ref qualification, then a separate legacy deletion/retention review preserving the reused web certificate. The [remaining plan](plans/2026-12-04-aws-project-environment-isolation.md#remaining-work-test-domains-first) and [procedure](operations/fl-test-rebuild.md#remaining-transition-procedure) own the focused steps. Scheduled observation and pending PROD user acceptance remain non-blocking; the unrelated-code freeze and allowance for parallel documentation still apply.
@@ -109,7 +111,7 @@ New TEST and PROD run at their final domains with five schedules each; old busin
 - Formal plans belong in version control and reach GitHub through authorized commit/push work. Temporary drafts, private mappings, backups, and diagnostic output remain in ignored local locations.
 - Plan status should be explicit: Draft, Approved, Implemented, or Superseded. Link the maintained specification and, when available, delivery evidence. Design approval does not imply implementation or delivery authorization.
 
-When documents disagree, reconcile the affected maintained sources against implementation and release evidence. Do not silently change business contracts or infer live environment state from local code. Superpowers is enabled for the Codex desktop workflow; [usage and verified coverage](operations/superpowers.md) and [project compatibility rules](project-workflow.md#superpowers-compatibility) define its boundaries.
+When documents disagree, reconcile the affected maintained sources against implementation and release evidence. Do not silently change business contracts or infer live environment state from local code. Codex desktop uses the project-owned workflow with the upstream Superpowers plugin disabled for this repository; [usage and verified coverage](operations/superpowers.md) and [project compatibility rules](project-workflow.md#superpowers-compatibility) define its boundaries.
 
 ## Rules review remediation
 

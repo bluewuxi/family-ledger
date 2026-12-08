@@ -1,10 +1,12 @@
 # Project Workflow
 
-Read this document for planning, implementation, review, delegation, validation, migration, or delivery work. [AGENTS.md](../AGENTS.md) holds universal project constraints and mandatory reading routes; the [documentation map](README.md#maintained-sources) identifies the maintained product and cross-layer contracts. The [adopted cleanup decisions](decisions/rules-cleanup-decisions.md) record approved authorization and completion policies. Superpowers is enabled for the Codex desktop workflow; see [usage and verified coverage](operations/superpowers.md).
+Read this document for planning, implementation, review, delegation, validation, migration, or delivery work. [AGENTS.md](../AGENTS.md) holds universal project constraints and mandatory reading routes; the [documentation map](README.md#maintained-sources) identifies the maintained product and cross-layer contracts. The [adopted cleanup decisions](decisions/rules-cleanup-decisions.md) record approved authorization and completion policies. Codex desktop follows project-owned capability selection with the upstream Superpowers plugin disabled for this repository; see [usage and verified coverage](operations/superpowers.md).
 
 ## Workspace and implementation
 
-Before editing, inspect `git branch --show-current` and `git status --short`. Use the existing `test` branch for routine work; do not create feature branches unless explicitly requested. If the current branch is not `test`, ask before switching unless the user explicitly requested work on another branch.
+Before editing, inspect `git branch --show-current`, HEAD and `git status --short`. Use the checkout selected for the task; do not switch automatically to `test`. The maintained branches are `main` for PROD and `test` for isolated TEST, with separate release paths described in [branch and release ownership](deployment.md#branch-and-release-ownership). Ask before switching unless the user explicitly requested the destination. Create a branch or worktree only when explicitly requested.
+
+Preserving a checkout protects existing work; it does not select the first delivery branch. Local implementation/acceptance on `main` is not permission to commit or integrate the change there first. Repository delivery follows the TEST-first order below, including documentation, project instructions and coding-client configuration.
 
 Prefer small vertical slices, changing only the necessary layers in this order: shared types/validation, migration if needed, repositories, services, routes/handlers, frontend API client, frontend components, documentation, and validation. Update architecture, schema, API, auth, deployment, and roadmap documentation when their decisions change.
 
@@ -43,6 +45,23 @@ Choose by affected behavior and risk, not urgency, line/file count, client or mo
 
 Complex cross-layer work, data repair and risky migrations warrant a short plan before execution. A small correction restoring specified behavior needs no retrospective plan. Use `docs/specs/YYYY-MM-DD-<topic>-design.md` for proposals and `docs/plans/YYYY-MM-DD-<topic>.md` for plans; mark approval/status and link affected maintained contracts. Approval does not silently replace those contracts. Follow [documentation maintenance](#documentation-maintenance).
 
+### Risk and capability selection
+
+First identify the requested phase: analysis, design, implementation or operation. A read-only review stays read-only even when its subject is a high-risk operation. Classify implementation risk by actual effects, uncertainty, affected contracts and reversibility:
+
+| Level | Admission | Default safeguards |
+| --- | --- | --- |
+| L0 | Prose/format corrections without behavior or enforcement changes | Author semantic/link/diff checks; no automatic agent dispatch |
+| L1 | Clear, bounded, low-risk and reversible behavior with no protected-contract change | Inline work, focused verification and author review; no mandatory design document or independent reviewer |
+| L2 | Material cross-layer behavior, financial/date semantics, important design uncertainty, or changed safety/review enforcement | Reuse approved decisions; short design/plan where needed; relevant regression evidence and one whole-scope independent review |
+| L3 | Authentication/permission boundaries, shared-data migration/repair, consequential live infrastructure or irreversible effects | Owning operator/security procedure, effect-specific authorization, relevant independent review and recovery prerequisites |
+
+Configuration and instruction changes are classified by their effects, never automatically L0. Diagnose an unknown defect before admitting it to the hotfix path. Raise or lower the level when evidence changes and briefly record why; unresolved material uncertainty cannot justify a downgrade. Risk determines safeguards, while original user authorization separately determines permitted actions. L3 does not require every available skill.
+
+Load only capabilities needed for the selected route: design exploration for material unanswered decisions; formal planning for meaningful dependencies/handoffs; deeper diagnosis for uncertain causes; focused failing-then-passing checks for regression-prone business logic; independent review under [Review](#review). Read applicable maintained contracts in every route. Reuse current evidence and approved decisions; do not add artificial tests for prose/styling or repeat valid checks without changed inputs or another concrete reason. Required final code checks and authenticated UI acceptance remain unchanged.
+
+Continue through necessary authorized tasks until the goal is complete, a real blocker or authorization boundary is reached, or a material user decision is needed. Task/review completion alone is not a stopping condition. Adjust ordering and combine equivalent steps within scope; defer nonblocking improvements without dropping correctness or safety requirements. Small work needs no separate roadmap; use milestones inside its plan when phases need tracking.
+
 ## Hotfix workflow
 
 ### Admission and escalation
@@ -78,7 +97,9 @@ Residual risk / recovery prerequisites:
 
 Review the final task scope across committed changes since the recorded baseline, working/index diffs and relevant untracked contents. A `BASE...HEAD` range alone misses uncommitted work. Identify task changes within modified files without adopting/reverting unrelated work. Give reviewers that scoped evidence, applicable root-to-target instructions/contracts and validation results.
 
-Prefer one appropriate whole-scope review over duplicate reviewer chains; retain task-level or independent gates required by applicable skills. Author review is not independent review. If the required capability is absent, continue unaffected work and report the gate pending/blocked. A review limit or parked material finding does not establish acceptance. Keep progress notes until decisions/findings are recorded durably in the plan or completion report.
+Perform only necessary reviews. Author review applies to every change. Independent review is required for L2/L3 effects, an explicitly requested independent review, or a specific maintained contract requiring it. Combine requirement/specification and code-quality concerns into one whole-scope review when the same reviewer can cover them. Extra task-level, specialist or repeat reviews need a concrete uncovered risk, materially changed scope, or unresolved finding; generic skill wording and task counts do not create additional gates. Reviewers do not automatically dispatch more reviewers.
+
+After a fix, verify the affected behavior and original finding; repeat broader review only when changed risk or scope warrants it. There is no fixed review count that permits unresolved material correctness/security findings. Author review is not independent review. If a required capability is absent, continue unaffected work and report that gate pending/blocked. Keep scope, review reason, findings and disposition in the existing plan or completion report rather than creating another mandatory artifact.
 
 Delegate only with actual host support and user/applicable-skill authorization. Prefer inline work for bounded or coupled tasks; use delegation when independent work benefits. Include original scope, branch/HEAD, existing changes, applicable instructions/contracts and authorization/validation limits in every handoff. Keep overlapping writes sequential. Rulings cannot alter protected financial/date/auth contracts, login/viewports or delivery authority.
 
@@ -86,7 +107,7 @@ Delegate only with actual host support and user/applicable-skill authorization. 
 
 Superpowers and native client tools apply this shared workflow; they do not own additional authorization. Installed versions and observed coverage belong to [Superpowers guidance](operations/superpowers.md) and [client integration guidance](operations/coding-environment.md), rather than becoming universal prerequisites.
 
-Apply local workflow selection instead of unconditional upstream design ceremonies. Preserve required review gates; this is not a blanket waiver of independent review. Use the existing `test` checkout, omit automatic design/per-task commits without commit authorization, and use the project delivery workflow instead of generic branch/worktree/merge menus. Formal document locations follow this workflow, not upstream `docs/superpowers/` defaults. Use appropriate documentation/styling evidence and existing verification scripts instead of artificial tests or a new test framework; prefer a failing focused check for business logic and do not delete user code merely because it predates TDD.
+Apply local workflow selection instead of unconditional upstream design ceremonies. The selected project route owns capability and review selection; a skill's internal references do not automatically upgrade the route, dispatch agents or add review gates. Apply the necessary independent-review triggers above, including specific protected-contract requirements; this is not a blanket waiver of independent review. Follow the selected checkout/branch policy, omit automatic design/per-task commits without commit authorization, and use the project delivery workflow instead of generic branch/worktree/merge menus. Formal document locations follow this workflow, not upstream `docs/superpowers/` defaults. Use appropriate documentation/styling evidence and existing verification scripts instead of artificial tests or a new test framework; prefer a failing focused check for business logic and do not delete user code merely because it predates TDD.
 
 Implementer/reviewer are responsibilities, not model assignments or mandatory process counts. Shared policy prescribes observable capabilities and evidence. Client adapters own native tool invocation; clients own providers, model/default selection and reasoning settings. Upstream cost/routing advice must not prescribe model tiers, inspect private catalogs/connections or change global configuration. A model/client change needs no project-rule edit and grants no authority. Use actual available capabilities; labels alone establish neither review independence nor correctness.
 
@@ -125,17 +146,19 @@ Use the full executable path or temporarily add its bin directory to PATH. Read 
 
 Implementation requests, including "finish" or "complete the task," stop after changes, applicable validation, and a summary. They do not authorize issue creation, commit, push, or deployment. Existing explicit authorization persists within its scope; do not ask repeatedly.
 
+All changes intended for repository delivery enter `test` first, by an authorized commit or merge, and pass applicable local checks, hosted CI and configured TEST qualification before separately authorized `test` to `main` promotion. Documentation/tooling changes have no automatic main-first exemption. An actual policy-confirmed deployment skip can satisfy the applicable TEST publication gate; merely calling a change documentation-only cannot. Local work on `main`, a selected checkout, a successful main CI run or a generic main commit/push request does not silently waive this order. If a proposed request conflicts with it, reconcile the scope or obtain an explicit, bounded exception before that operation. PROD publication remains a separate operator action.
+
 | Request | Authorized scope |
 | --- | --- |
-| Commit | Validate/review, create a GitHub issue, commit locally with `Refs`; do not push or close the issue as delivered. |
-| Push | Necessary validation, issue and commit preparation, push `test`, monitor/verify configured CI and automatic TEST deployment, and close the issue after the applicable delivery evidence passes. |
-| Default delivery workflow | Execute the complete sequence below. |
+| Commit | Validate/review, create a GitHub issue, and commit locally to `test` with `Refs`; do not push or close the issue as delivered. A main-target request must first satisfy the promotion order or explicitly resolve an exception. |
+| Push | Necessary validation, issue and commit preparation, then push `test` and monitor configured CI/automatic TEST delivery. A separately authorized main push must follow accepted TEST promotion; it does not imply PROD publication. Clarify an ambiguous target or conflicting order. Close the issue only after the applicable delivery evidence passes. |
+| Default delivery workflow | Execute the TEST sequence below. Main promotion and PROD publication require their separate explicit scope. |
 | Deploy current version to TEST | Deploy the identified committed version through the existing mechanism; do not include uncommitted edits. Clarify which version if unclear. |
 | Release/ship without a clear environment | Clarify the target before deployment. Production remains operator-run. |
 
 Authorization to push `test` includes its configured automatic TEST deployment. It does not include applying migrations, data repairs, independent infrastructure/configuration changes, enabling automation, or manual deployment/bootstrap/recovery. Obtain separate explicit authorization for those operations, respecting existing verification, registration, and lock requirements. If automation is disabled, blocked, or fails, diagnose and report; do not bypass gates or silently replace it with manual deployment. Read-only diagnosis and ordinary local fixes remain within the authorized task; do not push a new corrective commit without push authorization covering it.
 
-Full default delivery sequence:
+Default TEST delivery sequence (execute only under the applicable delivery/branch authorization):
 
 1. Run validation and review `git status --short` and `git diff` to confirm intended changes.
 2. Create a GitHub issue with `gh issue create`, summarizing the task and validation/deployment plan.
@@ -143,6 +166,8 @@ Full default delivery sequence:
 4. Push with `git push origin test`.
 5. Wait for GitHub CI and automatic TEST deployment; do not run a duplicate local deployment. Inspect workflow results, summaries, and deployment checks before reporting success.
 6. Close the issue only after deployment verification succeeds, or after the documented documentation-only skip evidence below. Report authenticated visual acceptance separately.
+
+Before later main promotion, inspect the exact accepted test/main refs and integration range, preserve branch-specific CI/CD targets and independently owned work, and exclude unaccepted changes. Do not merge an entire divergent main checkout into test merely to move a local patch, or assume main/test workflow files must become identical. Moving uncommitted work from another checkout needs an ownership-aware handoff to the existing test checkout and fresh validation of changed candidate inputs. No merge, cherry-pick, branch switch, push or force-reset follows from this guidance alone.
 
 GitHub CLI authentication is expected to be available. [TEST automatic deployment](test-auto-deployment.md) is the detailed deployment contract: database migrations and non-code infrastructure/configuration changes require independent verification and operator registration; missing approvals and unknown changes fail closed. Production remains operator-run. Bootstrap and incident recovery use the documented independent procedure and shared deployment lock.
 

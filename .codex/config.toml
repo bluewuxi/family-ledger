@@ -1,0 +1,4 @@
+# Keep workflow selection in this repository's maintained project rules.
+# This disables only the upstream plugin in this trusted project.
+[plugins."superpowers@openai-curated-remote"]
+enabled = false
