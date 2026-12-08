@@ -1,14 +1,14 @@
 # Isolated TEST rebuild
 
-Status: R9 TEST domains are connected and accepted, including user-reported final-URL login/main pages. PROD, code, ledger revisions and schedules were preserved; old stacks/data remain retained. New TEST backup/FundRock scheduled runs passed. R6/R10 ordinary publication and separate legacy cleanup remain pending. See [R9 execution evidence](../releases/2026-12-08-test-domain-cutover.md); pending PROD user acceptance and other scheduled observations continue independently.
+Status: R9, R6 and TEST R10 are accepted. Both TEST domains serve new TEST; code publication ec44c6f passed actual automatic publication after the minimum IAM/Scheduler handler repair. Legacy publishing is denied; old runtime/stacks/certificates remain preserved. PROD/main and schedule configuration were unchanged; data matched the fresh retry checkpoint. See [handover evidence](../releases/2026-12-08-test-publisher-handover.md).
 
 ## Normal operation and schedule readiness
 
-New TEST uses the independently restored RDB with active runtime and five enabled schedules. Its first scheduled backup passed on 2026-12-07 at 12:00 Pacific/Auckland (10,414 records, no job error); the encrypted versioned gzip metadata declares secrets excluded. Remaining first-run observations are pending, not failed or passed. Schedule activation was completed from candidate 8db3080 with unchanged timing, timezone, target, context and retries, and no manual business invocation.
+New TEST uses the independently restored RDB with active runtime and five enabled schedules. Its first backup and FundRock runs passed; December 8 FX, general prices and backup also succeeded. Snapshot maintenance has mixed success/failure records requiring independent follow-up; it does not block R10. See [actual observations](../releases/2026-12-08-test-publisher-handover.md#scheduler-handler-recovery). The first backup's encrypted versioned gzip metadata declares secrets excluded. Normal timing, timezone, target, context and retries remain unchanged; no business task was manually invoked.
 
 PROD now also has active runtime and five enabled schedules against the original RDB. The old original-RDB job set stays disabled. Observe due executions from actual job/provider/snapshot/backup evidence without changing cron or invoking tasks to accelerate acceptance. Pending observations do not block other preparation or establish execution success.
 
-Full TEST baseline registration remains a prerequisite for ordinary code publication, not domain transfer. R9 is complete; R6 publisher retirement/ref reuse and R10 release qualification remain pending. No publisher/ref change or stack deletion was performed.
+Full TEST baseline registration is complete for the accepted release and remains a requirement for future source/manifest changes. R6 publisher/ref takeover and TEST R10 automatic publication passed. The old publisher is retired; no legacy stack/certificate deletion or PROD release occurred.
 
 ## Remaining transition procedure
 
@@ -61,7 +61,7 @@ Historical R2/R3 implementation used codex/fl-test-rebuild; ordinary release adm
 
 The feature profiles deliberately contain no database connection or Vite API fallback. Production browser startup requires valid runtime configuration and fails closed if it is missing; Vite fallback remains available to local development only. Backend database and authentication acquisition require explicit `PROJECT_ID=family-ledger`, `RESOURCE_PREFIX=fl`, environment, bound database, enabled runtime and resolved endpoint metadata. Runtime SSM paths are purpose-specific. Trading account passwords use stable UUID paths under `/fl/test/secrets/trading/accounts/{uuid}/password`; the gate is `/fl/test/secrets/trading/gate-verifier`. A shell value cannot redirect these calls to an old parameter or auth table. Fresh auth and current-verifier transfer were completed under separate recorded scopes; source sessions were not copied.
 
-The operator route supports disconnected PROD creation on an accepted clean `main` commit. TEST provisioning remains feature-only; ordinary TEST publication uses test/custom domains under the R6/R10 handover. Both preparation routes use generated domains. The generic entry still rejects PROD bound/runtime/release and custom-domain execution; completed scoped private operations do not relax those guards. Branch reuse remains pending.
+The operator route supports disconnected PROD creation on an accepted clean `main` commit. TEST provisioning remains feature-only; ordinary TEST publication uses test/custom domains under the accepted R6/R10 handover. Both preparation routes use generated domains. The generic entry still rejects PROD bound/runtime/release and custom-domain execution; completed scoped private operations do not relax those guards. TEST branch takeover is complete.
 
 ## R1 independent restore handoff contract
 
@@ -422,7 +422,7 @@ Normal-delivery baseline preparation must use `collectDeliveryManifest` from `sc
 
 Normal code publication uses an attempt-specific request/journal and exact stack/change-set receipt. Implicit AWS command retries are disabled. Complete Lambda environments are resolved from SAM globals plus per-function variables and compared before/after publication. Success and owner unlock require correlated quiescence; unknown create/execute outcomes, active rollback and failed durable checkpoints retain the lock. Preserve that journal and reconcile the exact attempt under the owning recovery scope rather than replaying CI, deleting locks or using a manual publisher.
 
-Normal code publication requires a fresh `code-release` proof, accepted runtime/dependencies, complete new approvals, clean exact triggering commit, current feature head, source/package/live-template equivalence and a code-only actual change set. Real Lambda environment/role/concurrency, stack parameters, Scheduler configuration and endpoint metadata are compared with the approved target/source. Atomic new locks precede mutation; all participants use owner readback/release and may not replace another live lock. Tagging failures leave recoverable state, not permission to remove locks.
+Normal code publication requires a fresh `code-release` proof, accepted runtime/dependencies, complete new approvals, clean exact triggering commit, current test head, source/package/live-template equivalence and a code-only actual change set. Real Lambda environment/role/concurrency, stack parameters, Scheduler configuration and endpoint metadata are compared with the approved target/source. Atomic new locks precede mutation; all participants use owner readback/release and may not replace another live lock. Tagging failures leave recoverable state, not permission to remove locks.
 
 The `fl-test` workflow is controlled by `FL_TEST_AUTO_DEPLOY_ENABLED` and admits only test/custom-domain code releases; it uses protected `FL_AWS_REGION`, `FL_AWS_ROLE_ARN`, `FL_TARGET_JSON` and `FL_EXPECTATIONS_JSON`. Enabling/configuring it requires its own authorization. Both workflow validation and the publishing runner build their own locked artifacts before backend mutation. Manual dispatch is pending until GitHub's default-branch workflow requirement is met; do not change `main` or push a probe to bypass it.
 
@@ -490,8 +490,8 @@ For an observed failure, reconcile exact ownership and terminal state before a s
 
 R5/R7 integration and operational R8a/R8b are complete. Current PROD is active against the original RDB with new auth/secrets/file references and accepted PROD domains. Preserve latest database/external state and prefer compatible forward correction; no stale restore or blind legacy-writer reenable. Generic disconnected-entry guards remain intact.
 
-R6 remains pending: retire old push/manual/rerun/Environment-role eligibility, drain or contain queued/running publications and issued sessions, preserve Git history/shared OIDC and verify the new pipeline before test-ref reuse. Existing old runtime containment must remain in force.
+R6 is complete: legacy workflow/switch/role publishing eligibility was retired before test-ref reuse, no old run remained active and issued sessions were denied. TEST code publication ec44c6f passed the new route; independent drafts and history remain preserved.
 
-R9 is complete: both TEST domains serve new TEST, public/configuration checks passed and the user confirmed final-domain login/main pages. PROD configuration/data and all schedule definitions were preserved; old stacks/data remain retained. R6/R10 ordinary publication and legacy cleanup are separate remaining work. Preserve the reused legacy web certificate.
+R9, R6 and TEST R10 are complete: both TEST domains serve new TEST, user-reported final-domain login/main pages are accepted, and automatic publication passed. PROD configuration and schedule definitions were preserved; release data matched the fresh retry checkpoint. Legacy cleanup remains separate. Preserve old stacks/data and the reused legacy web certificate.
 
 Offline fixtures do not establish live or authenticated acceptance; linked operation receipts and user reports define actual coverage.

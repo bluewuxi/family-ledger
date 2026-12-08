@@ -1,9 +1,9 @@
 # AWS Project and Environment Isolation Design
 
-**Status:** Independent TEST and PROD are operational at their final domains. R9 public/configuration checks and final-domain login/main pages passed, the latter by user report. PROD configuration/data remained unchanged. R6 publisher/ref transition, R10 ordinary delivery and separately authorized legacy cleanup remain outstanding; scheduled observation and PROD user acceptance continue independently. The [plan](../plans/2026-12-04-aws-project-environment-isolation.md) owns step status and [R9 evidence](../releases/2026-12-08-test-domain-cutover.md) records acceptance.
+**Status:** TEST domains, R6 publisher/ref takeover and TEST R10 automatic publication are accepted. TEST code publication ec44c6f passed its real push/CI/deployment; PROD and main stayed unchanged. Old stacks/certificates remain retained. [Handover evidence](../releases/2026-12-08-test-publisher-handover.md) records the scoped failure/repair, complete approvals and successful retry; PROD steady releases and cleanup remain separate.
 **Created:** 2026-12-04 (Pacific/Auckland).
 **Updated:** 2026-12-08 (Pacific/Auckland).
-**Working branch:** main, accepted executable commit acff1c6839a547024e54660efbb9d67c29b8b7a8 (CI #75), integrated from the rebuilt feature lineage. Legacy test ref takeover remains pending.
+**Working branch:** test; automatic code publication ec44c6f is accepted. The earlier PROD executable baseline remains acff1c6839a547024e54660efbb9d67c29b8b7a8 (CI #75). Legacy test-ref takeover is complete without history rewriting; main/PROD were not changed by this TEST handover.
 **Implementation plan:** [Tasks, gates, and roadmap](../plans/2026-12-04-aws-project-environment-isolation.md).
 **Governing sources:** [Project rules](../../AGENTS.md), [workflow](../project-workflow.md), [architecture](../architecture.md), [auth](../auth.md), [API](../api.md), [data model](../data-model.md), [deployment](../deployment.md), [legacy TEST delivery](../test-auto-deployment.md), [time policy](../time-policy.md), [backup/restore](../operations/backup-restore.md), and [local verification](../local-testing.md#verification-entry-point).
 **Component instructions:** [Infrastructure](../../infra/aws/AGENTS.md), [scripts](../../scripts/AGENTS.md); future runtime/shared/web changes must load their own root-to-target instructions.
@@ -39,7 +39,7 @@ Current live evidence covers independent TEST/PROD resources and databases, orig
 
 The accepted main source includes the reconciled legacy application, rebuilt TEST infrastructure/CI and qualified independent PROD creation entry. R5/R7 source integration and CI #75 are complete. R8a resources and R8b operational handover used that unchanged executable baseline. No unrelated application work is included in the cutover.
 
-The completed order was R5/R7, R8a/R8b and R9 TEST domains. Remaining work is R6/R10 ordinary delivery, then separate legacy-deletion review. R6 remains mandatory before test-ref reuse; it did not block R9.
+The completed order was R5/R7, R8a/R8b, R9 TEST domains, then R6 publisher/ref transition and TEST R10 automatic publication. Legacy publisher retirement preceded test-ref reuse. Legacy cleanup and PROD steady-release qualification remain separate.
 
 New TEST's five schedules remain enabled with unchanged configuration. Its scheduled backup and FundRock runs have passed; remaining TEST and PROD first-run checks continue independently. Pending observations and PROD user acceptance do not block R9 or count as passed. Full TEST baseline registration remains a code-publication gate, not a domain-transfer gate.
 
@@ -49,11 +49,11 @@ New TEST's five schedules remain enabled with unchanged configuration. Its sched
 | R3 disconnected new TEST | Complete; independent resources, generated endpoints and delivery bindings accepted | Retain original ownership and failure receipts |
 | R4 new TEST data/runtime | Complete; independent restore, secrets/files/current verifiers and user-reported login/main-page acceptance accepted; five schedules enabled | Backup/FundRock passed; remaining observations are non-blocking; baseline is required for ordinary publication |
 | R5/R7 source integration | Complete; reconciled main acff1c6839a547024e54660efbb9d67c29b8b7a8 passed CI #75 | No automatic PROD release or test-ref takeover |
-| R6 publisher/ref transition | Pending; legacy test ref and publisher route not taken over | Retire eligibility and drain/contain runs and issued sessions before ref reuse |
+| R6 publisher/ref transition | Complete; legacy publishing denied and test fast-forwarded to ec44c6f | History, old runtime roles, shared OIDC and independent drafts preserved |
 | R8a PROD resources | Complete; existing bootstrap reused, independent application/generated endpoints/static files accepted with DB/runtime/jobs held | Historical held state is not the current active PROD state |
 | R8b PROD operations | Complete; original RDB/dependencies, old-service containment, reference reconciliation, runtime, five schedules and PROD domains accepted | First scheduled executions and real-user acceptance remain pending |
 | R9 new TEST domains | Complete; public/configuration checks and user-reported final-URL login/main pages passed | Legacy stacks retained; preserve the reused web certificate during later cleanup |
-| R10 steady releases | Pending | Qualify full TEST baseline/new publisher and operator-run PROD releases; never merge TEST data into PROD |
+| R10 steady releases | TEST complete; full baseline and automatic publication accepted | PROD operator-run qualification and legacy cleanup remain separate |
 
 New TEST already runs against its independent TEST database; do not repeat its restore, dependency transfer or broad readiness qualification for R9. The user confirms no PROD/TEST data entry and freezes code outside this plan until completion, while allowing parallel specification/documentation edits. Preserve those edits and check relevant conflicts only. At R9 entry TEST domains were logically vacant but still had legacy AWS bindings; the separately authorized transfer is now accepted. Use the [focused remaining checklist](../plans/2026-12-04-aws-project-environment-isolation.md#remaining-work-test-domains-first). Check actual schedule times/in-flight jobs and explain scheduled data changes; wait only for a relevant overlapping execution rather than imposing a general application drain. Keep old writers/jobs paused and active PROD/new TEST schedules unchanged. No-data-entry confirmation is not proof that old deployment runs or issued AWS sessions are absent; inspect those when retiring publishers. Preserve history, current data and required retained resources. R9 had explicit domain-operation authorization; subsequent ref/publisher changes and cleanup retain their own scope.
 

@@ -8,7 +8,7 @@ PROD uses the original RDB at fund.kidrawer.com / fund-api.kidrawer.com; new TES
 
 New TEST's first backup passed on 2026-12-07 at 12:00 Pacific/Auckland (10,414 records); its 20:00 FundRock run also succeeded. Other scheduled-run checks and PROD real-user login/page/file acceptance continue separately and do not block TEST domains. New TEST login/main-page acceptance passed by [user report](releases/2026-12-07-fl-test-user-acceptance.md). Enabled state is not execution success.
 
-Next: R6/R10 ordinary publishing, then a separate exact legacy deletion/retention review. Preserve the reused web certificate in the legacy certificate stack. Full release baseline and publisher/ref transition remain requirements for ordinary publication; they did not block R9. The user freezes unrelated code until plan completion while allowing parallel specification/documentation edits. Scheduled observations and pending PROD user acceptance continue independently. The [remaining plan](plans/2026-12-04-aws-project-environment-isolation.md#remaining-work-test-domains-first) owns the short checklist.
+R6 and TEST R10 are [accepted](releases/2026-12-08-test-publisher-handover.md): legacy publisher retired, test fast-forwarded and [real push ec44c6f](https://github.com/bluewuxi/family-ledger/actions/runs/47989850385) passed isolated TEST automatic publication with complete approvals. PROD/main and schedule configuration stayed unchanged; data matched the fresh retry checkpoint. Next is a separately requested exact legacy deletion/retention review, preserving the reused web certificate. PROD steady-release qualification and pending scheduled/user observations remain independent.
 
 ## FundRock NAV acquisition and snapshot recovery (2026-11-27)
 

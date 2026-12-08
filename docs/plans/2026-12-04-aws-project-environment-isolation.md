@@ -2,14 +2,14 @@
 
 > Execution status below distinguishes completed implementation/cloud operations from pending runtime acceptance. Historical stage evidence is retained in the linked receipts. Future code work follows the maintained workflow; completed permissions do not authorize another operation.
 
-**Status:** Implemented; R2–R5, R7, R8a/R8b and R9 are complete. New TEST is served at test-fund.kidrawer.com / test-fund-api.kidrawer.com; final-domain login and main pages passed by user report. PROD remains unchanged. R6 publisher/ref takeover, R10 steady release qualification and separately authorized legacy cleanup remain outstanding. Scheduled observation and pending PROD real-user acceptance continue independently. Latest acceptance: [TEST domains](../releases/2026-12-08-test-domain-cutover.md).
+**Status:** Implemented; R2–R9 and TEST R10 are accepted. TEST code publication ec44c6f passed actual isolated TEST automatic publication. PROD configuration/main stayed unchanged; ledger revisions matched the fresh retry checkpoint; old stacks/certificates remain retained. Legacy cleanup and PROD steady-release qualification remain separate. Latest acceptance: [TEST publisher handover](../releases/2026-12-08-test-publisher-handover.md).
 **Created:** 2026-12-04 (Pacific/Auckland).
 **Updated:** 2026-12-08 (Pacific/Auckland).
 **Goal:** Operate independently named TEST and PROD deployments, with the original real-data RDB retained by PROD and an independently restored RDB used by new TEST; finish the remaining acceptance and TEST delivery/domain transition.
 **Architecture:** Parallel fresh provisioning in the same AWS account, independent artifacts/roles/auth/storage/SSM/locks, generated-domain disconnected creation followed by explicit data binding, runtime activation, schedule activation and custom-domain connection. PROD remains operator-run.
 **Tech Stack:** Existing strict TypeScript/pnpm, React/Vite, SAM/CloudFormation, AWS CLI/SDK, Lambda/API Gateway/CloudFront/S3, DynamoDB auth, Scheduler, and Supabase. No new infrastructure/test framework.
 **Spec:** [Consolidated design and roadmap](../specs/2026-12-04-aws-project-environment-isolation-design.md).
-**Current branch/baseline:** main at accepted executable commit acff1c6839a547024e54660efbb9d67c29b8b7a8, verified by CI #75. The rebuilt lineage originated at candidate 8db3080 and legacy test fork 8fa7bee3d7043af987f5e415c58e9c428ba7d100; legacy test ref/publisher takeover has not been performed. Documentation publication is tracked in [issue #150](https://github.com/bluewuxi/family-ledger/issues/150).
+**Current branch/baseline:** test; automatic code publication ec44c6f is accepted. The rebuilt lineage originated at candidate 8db3080 and legacy test fork 8fa7bee3d7043af987f5e415c58e9c428ba7d100. R6 retired the legacy publisher before history-preserving test-ref takeover. The earlier PROD executable baseline remains acff1c6839a547024e54660efbb9d67c29b8b7a8 (CI #75); main/PROD were unchanged in this handover. Earlier documentation publication is tracked in [issue #150](https://github.com/bluewuxi/family-ledger/issues/150).
 **Governing sources:** [Root rules](../../AGENTS.md), [workflow/authorization](../project-workflow.md), [architecture](../architecture.md), [auth](../auth.md), [API](../api.md), [data model](../data-model.md), [deployment](../deployment.md), [legacy TEST contract](../test-auto-deployment.md), [time policy](../time-policy.md), [backup/restore](../operations/backup-restore.md), [verification](../local-testing.md#verification-entry-point), and [browser acceptance](../local-testing.md#authenticated-browser-acceptance).
 **Instructions for future target areas:** [Infrastructure](../../infra/aws/AGENTS.md), [scripts](../../scripts/AGENTS.md), [shared](../../packages/shared/AGENTS.md), [API](../../apps/api/AGENTS.md), [jobs](../../apps/jobs/AGENTS.md), and [web](../../apps/web/AGENTS.md). Load them explicitly when executing the relevant task.
 
@@ -19,7 +19,7 @@ The accepted source contains the reconciled legacy application, rebuilt TEST inf
 
 The user authorized each cloud/data phase and minimal repairs based on actual failures, explicitly waiving additional independent review. Successful owned resources and all failure receipts were preserved through same-stack retries. Documentation-only publication to main and exact-commit CI verification are tracked in [issue #150](https://github.com/bluewuxi/family-ledger/issues/150); no additional cloud operation is included.
 
-New TEST's five schedules stay enabled. Backup and FundRock scheduled runs passed; remaining TEST/PROD observations continue independently and do not count as passed. R9 TEST domains and final-URL user login/main pages are accepted. Full TEST baseline registration and R6 publisher retirement remain required before ordinary TEST publication/ref reuse. Follow [remaining work](#remaining-work-test-domains-first) under the user's code freeze and no-data-entry confirmation.
+New TEST's five schedules stay enabled. Backup, FundRock, FX and general price scheduled runs have succeeded; snapshot maintenance has mixed results and remains an independent follow-up. R9 final domains/user-reported login, full TEST registration, R6 publisher retirement/ref takeover and TEST R10 publication are accepted. Follow [remaining work](#remaining-work-test-domains-first) under the user's code freeze and no-data-entry confirmation.
 
 - Canonical project is `family-ledger`; infrastructure prefix is `fl`; application environments are `test` and `prod`. Names are `fl-test-{purpose}` and `fl-prod-{purpose}`. Branch names are not resource identity.
 - SSM roots are `/fl/test/` and `/fl/prod/`; components/paths and final-domain assignments are exactly those in the design. No legacy-name compatibility fallback or in-place SSM rename is planned.
@@ -242,7 +242,7 @@ type DatabaseBinding = { state: "unbound" }
 The remaining order is:
 
 1. **R9 — complete.** Both TEST domains now point to new TEST. HTTPS, health, unauthenticated denial, DNS/API mapping, public config, CORS/CSP, unchanged code/permissions/schedules and protected PROD configuration passed; the user confirmed login and normal main pages at the final URL. Old stacks/data remain retained. See [execution evidence](../releases/2026-12-08-test-domain-cutover.md).
-2. **R6/R10 — finish ordinary TEST delivery.** Retire the old publishing route, account for any actual running publication or unexpired deployment session, then update the test ref/new publisher binding while preserving history. Register the full baseline and verify the ordinary delivery path before its first code publication. These are publication requirements, not prerequisites for R9. With code frozen, inspect actual runs/sessions rather than inventing a general drain exercise; the no-data-entry confirmation does not prove deployment sessions absent.
+2. **R6 / TEST R10 — complete.** Legacy publishing is disabled at GitHub and AWS, test history was fast-forwarded without rewriting, complete new approvals are registered, and [push ec44c6f](https://github.com/bluewuxi/family-ledger/actions/runs/47989850385) passed the new TEST automatic publisher. No SQL, PROD release or manual deployment fallback occurred. Independent draft documents were restored. Normal future TEST publication uses this accepted route.
 3. **Legacy retirement — review deletion scope last.** After final TEST URLs work, identify the exact old stacks and retain required authentication, files, backups and shared dependencies. Check that DNS/certificates and active TEST/PROD resources no longer depend on them. Produce a concrete deletion/retention list before separately authorized deletion; domain transfer alone does not authorize deleting stacks or emptying buckets.
 
 Scheduled first-run observation and pending PROD user acceptance continue separately and do not block TEST domains. Do not wait for every schedule or run jobs manually to satisfy a checklist. Around each operation, check relevant trigger times and actual in-flight jobs; if a job overlaps a step that touches its inputs/resources, wait only for that job. Attribute observed price/FX/snapshot/backup or ledger-revision changes to actual scheduled results; investigate unexplained changes before a dependent destructive step. Preserve old-job containment and keep normal new TEST/PROD schedules unchanged.
@@ -257,9 +257,9 @@ All five new TEST schedules were enabled on 2026-12-07 at 11:46:57 Pacific/Auckl
 | --- | --- |
 | Ledger backup | Passed: 2026-12-07 12:00:00–12:00:57, scheduled trigger, 10,414 records, no job error |
 | FundRock NAV | Passed: 2026-12-07 20:00 scheduled run; two records inserted and provider succeeded, observed in private evidence on 2026-12-08 at 08:19 |
-| FX | Enabled; first run pending at 2026-12-08 11:05 |
-| General prices | Enabled; first run pending at 2026-12-08 11:10 |
-| Portfolio snapshots | Enabled; first run pending at 2026-12-08 11:30; existing bounded maintenance handles its normal pending work |
+| FX | Passed: 2026-12-08 11:05 scheduled run; three records inserted |
+| General prices | Passed: 2026-12-08 11:10 scheduled run; 12 records inserted |
+| Portfolio snapshots | Observed: nine succeeded and 14 failed maintenance records at the 2026-12-08 17:46 checkpoint; independent follow-up, not full acceptance or an R10 blocker |
 
 
 
@@ -298,11 +298,11 @@ The user authorized the pinned latest application backup's recovery into the ind
 | R3 disconnected new TEST | Complete; independent resources, generated endpoints and delivery bindings accepted | Retain original ownership and failure receipts |
 | R4 new TEST data/runtime | Complete; independent restore, secrets/files/current verifiers and user-reported login/main-page acceptance accepted; five schedules enabled | Backup/FundRock passed; remaining observations are non-blocking; baseline is required for ordinary publication |
 | R5/R7 source integration | Complete; reconciled main acff1c6839a547024e54660efbb9d67c29b8b7a8 passed CI #75 | No automatic PROD release or test-ref takeover |
-| R6 publisher/ref transition | Pending; legacy test ref and publisher route not taken over | Retire eligibility and drain/contain runs and issued sessions before ref reuse |
+| R6 publisher/ref transition | Complete; old workflow/switch/role retired and test fast-forwarded to ec44c6f | Preserve history, runtime roles, shared OIDC and independently owned drafts |
 | R8a PROD resources | Complete; existing bootstrap reused, independent application/generated endpoints/static files accepted with DB/runtime/jobs held | Historical held state is not the current active PROD state |
 | R8b PROD operations | Complete; original RDB/dependencies, old-service containment, reference reconciliation, runtime, five schedules and PROD domains accepted | First scheduled executions and real-user acceptance remain pending |
 | R9 new TEST domains | Complete; public/configuration checks and user-reported final-URL login/main pages passed | Old stacks retained; the legacy web-certificate stack remains a dependency until separately replaced/transferred |
-| R10 steady releases | Pending | Qualify full TEST baseline/new publisher and operator-run PROD releases; never merge TEST data into PROD |
+| R10 steady releases | TEST complete; full approvals and actual automatic push ec44c6f accepted | PROD remains operator-run; PROD steady-release qualification and old-resource cleanup are separate |
 
 PROD fund.kidrawer.com / fund-api.kidrawer.com remain connected and unchanged. TEST test-fund.kidrawer.com / test-fund-api.kidrawer.com now serve new TEST; R9 is accepted. Preserve the existing legacy web-certificate stack during later cleanup.
 
