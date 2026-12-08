@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { probeEnvironment } from '../coding-environment/tools';
+import { probeEnvironment } from '../coding-environment/tools.ts';
 
 export interface CiChangeSet { paths: string[]; complete: boolean; reasons: string[]; base?: string; head?: string }
 export interface CiEvent { name: string; payload: unknown }
