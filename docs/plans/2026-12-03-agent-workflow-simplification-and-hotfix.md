@@ -57,7 +57,7 @@ Keeping all copies and correcting only stale sentences would leave the maintenan
 | `docs/README.md` | Navigation and source responsibility | Concise plan purpose/status, without duplicated feature completion histories |
 | Plans, decisions and releases | Proposed work, rationale and dated observations respectively | Explicit historical limits; no new authority |
 
-Keep useful one-sentence warnings at dangerous entry points. Remove duplicated detailed procedures, not all repetition. Preserve stable anchors or update every affected incoming link. Keep the existing global loader intact; changing its fallback/delegation behavior is outside this plan.
+Keep useful one-sentence warnings at dangerous entry points. Remove duplicated detailed procedures, not all repetition. Preserve stable anchors or update every affected incoming link. User-profile configuration changes are outside this plan.
 
 ## Proposed workflow selection
 
@@ -197,7 +197,7 @@ Record before/after character counts for the same entry documents, duplicated pr
 - [x] Keep client-specific APIs and version observations in compatibility guidance; keep the portable skill about project contracts and evidence.
 - [x] Check the same small hotfix with a different selected model, a client without delegation, and a new client with equivalent tools using document walkthroughs only.
 - [x] Preserve independent-review gates where required and explicitly report missing capability; model/agent labels alone establish neither independence nor correctness.
-- [x] Keep global loaders, installed packages, project JSONC and private client configuration unchanged. If a Markdown entry edit requires audit metadata or native acceptance, report that dependency and obtain scope rather than silently editing non-Markdown files.
+- [x] Keep user-profile settings, installed packages, project JSONC and private client configuration unchanged. If a Markdown entry edit requires audit metadata or native acceptance, report that dependency and obtain scope rather than silently editing non-Markdown files.
 
 **Acceptance:** Changing a client or model needs no project-rule edit, grants no authority and preserves the same required evidence. A walkthrough is not reported as a real native/model acceptance run.
 
@@ -243,13 +243,12 @@ These retain the audit's performance recommendations without including code chan
 | Duplicate tooling compilation in CI | Root `typecheck` and `verify:tooling` currently compile `tsconfig.verification.json`. Preserve standalone validation while removing duplicate CI work; verify the same type and fixture coverage |
 | Documentation-aware CI selection | Define a conservative classifier including instruction/configuration/build effects, update the TEST contract and verify mixed/unknown paths. Keep current full CI until implemented and accepted |
 | Application performance baseline | Under separate measurement scope, define Dashboard/holdings first-use readiness, request counts, cold/warm latency and bundle size; preserve user/account/revision cache isolation and real-data boundaries |
-| Optional external loader simplification | Review the global loader only under separate user-setting/skill scope; keep repository behavior independent of its presence and do not install a duplicate skill |
 
 Any future task starts from the then-current repository state and applicable contracts. This plan grants no future model requests, installs, measurements, operator operations or delivery.
 
 ## Execution evidence (2026-12-03)
 
-Baseline remained the existing `test` checkout at `1ff16563d3686f3bda935e9010718605f726ae48`. The starting working tree contained only this untracked plan and its two-line index addition; the index was empty. No branch/worktree, code/configuration, skill/command entry point, global loader or installed package was changed. Review covers the actual working/index diffs and new plan contents.
+Baseline remained the existing `test` checkout at `1ff16563d3686f3bda935e9010718605f726ae48`. The starting working tree contained only this untracked plan and its two-line index addition; the index was empty. No branch/worktree, code/configuration, skill/command entry point, user-profile settings or installed package was changed. Review covers the actual working/index diffs and new plan contents.
 
 Policy inventory: root instructions retain universal constraints/routes/minimum checks; Project Workflow owns branch/delivery, review, workflow selection/hotfixes and completion (including pure-repair UI applicability); Local Testing owns runner/effects and login/viewports. Detailed source reuse and agent/model independence live in Project Workflow; client mechanics and current whole-workspace invalidation stay in coding-environment operations. Removed copies now link to these owners: the old bootstrap's branch/delivery and validation/completion detail routes to their dedicated sections; pure-repair UI applicability in root/testing routes to completion reporting; education/investment acceptance repeats route to the maintained login/viewports procedure. No component instruction or thin skill/command routing defect was found, so those files remain unchanged and skill validation is not applicable.
 

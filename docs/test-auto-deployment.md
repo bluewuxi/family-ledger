@@ -8,9 +8,13 @@ R9 TEST-domain transfer is [accepted](releases/2026-12-08-test-domain-cutover.md
 
 A `test` push runs CI, then the reusable isolated TEST workflow when `FL_TEST_AUTO_DEPLOY_ENABLED=true`. The `fl-test` Environment restricts deployment to `test`; the role trusts its exact repository/Environment OIDC subject. `main` remains validation-only and PROD operator-run. Protected variables supply the new role/region, target and expectations; no server secret is a GitHub variable.
 
+Develop on task branches and integrate the authorized scope into `test` under [delivery scope](project-workflow.md#delivery-scope-and-workflow). Pushing a task branch does not authorize integration or TEST publication; inspect its actual configured checks rather than assuming every `codex/*` push triggers CI. No workflow/ref trigger changes are included in this policy update.
+
 Before enabling publication, register the complete migration and infrastructure/delivery manifests for the accepted source and independently verified live TEST. Registration reuses completed restore/schema/dependency/runtime evidence; it does not replay migrations or fabricate `last-success`. Code release verifies exact caller/stack ownership, independent database, current branch head, live runtime/environment/schedule/endpoint equivalence and an exact code-only change set. It does not repeat account-wide resource-creation collision discovery. The source profile's generated `DomainMode` is an initial-create default; runtime verification compares the live mode against the independently approved custom-domain target.
 
 A successful hosted publication must update only existing Lambda code and public web artifacts, pass HTTPS/private-denial/static verification and record the real triggering commit/artifact digest. No manual deployment substitutes for blocked/failed automation. The legacy bootstrap/registration procedure below is historical guidance for the old lineage and must not be used for rebuilt TEST.
+
+The [documentation-only task endpoint](project-workflow.md#documentation-only-delivery-endpoint) controls agent work, not workflow execution. Unless tracking/qualification was requested, confirm the authorized push's remote ref and stop without polling or changing CI/CD. Report outcomes as not tracked/unverified; preserve all later release, issue-closure and main-promotion gates. Current `deploy-fl-test.yml` and `deploy-fl-test-ci.ts` do not implement the legacy publisher's early documentation-only return: a Markdown push may still build and publish. This documentation update neither repairs that behavior nor cancels background runs.
 
 ## Release contract
 
@@ -18,13 +22,13 @@ The shared validation action defaults to full validation: ESLint, root typecheck
 
 CI opts into conservative `auto` selection inside the existing always-triggered `build` job after locked dependency setup and a complete-history checkout. A complete nonempty diff containing only `README.md`, `docs/README.md`, or Markdown beneath `docs/plans/` or `docs/releases/` can use documentation validation. All `AGENTS.md`, private/unsafe paths and everything outside that allowlist require full validation. Push discovery compares before/after; PR discovery covers merge-base/head and the actual merge result against its first parent. Missing history, uncertain events, new-branch zero bases, empty diffs and manual validation use full or fail. Both lanes run CI-policy/documentation fixtures and reviewed docs/registry checks; omitted stages are summarized as intentionally not run. Invalid or absent classification cannot select the reduced lane. The required `build` identity and deployment dependencies stay unchanged.
 
-CI selection does not decide publication: the separate deployment `docsOnly` policy and its independently established release range remain unchanged. For example, `AGENTS.md` requires full CI but retains its existing deployment-only documentation skip. Manual Deploy TEST validation keeps full selection. No reduced-lane success claims code suites, hosted execution or later runtime acceptance that did not occur.
+CI selection does not decide publication. The legacy `deploy-test-ci.ts` uses a separate `docsOnly` policy and release range; for example, it can skip deployment for `AGENTS.md` even though that path requires full CI. That legacy skip is not wired into the isolated publisher above. Manual Deploy TEST validation keeps full selection. No reduced-lane success claims code suites, hosted execution or later runtime acceptance that did not occur.
 
 Historically, CI ran on `main`, `test`, and pull requests, and `TEST_AUTO_DEPLOY_ENABLED` selected the old **Deploy TEST** workflow. That switch and route are now retired; use the isolated TEST contract above. Deterministic build/check jobs have no AWS credentials. A manual dispatch repeats those checks and accepts only `test`. GitHub requires a dispatchable workflow to exist on the default branch; until this workflow is promoted to `main`, use **Re-run all jobs** on the `test` CI run for controlled manual releases. Keep `main` as the default branch.
 
 The deployment job uses the branch-restricted `test` Environment and OIDC temporary credentials. GitHub concurrency prevents overlapping running releases; an SSM lock also excludes operator registration. New pushes never interrupt an active release. Queued releases check the branch head before mutation and exit if superseded. Runner loss or cancellation can leave a stale lock requiring operator recovery.
 
-Only documentation changes skip deployment. Other changes publish backend and frontend. Identical-commit reruns are supported. No SQL, data repair, production deployment, issue closure, or authenticated visual acceptance is performed automatically.
+In the legacy publisher, documentation-only changes skip deployment; other changes publish backend and frontend. Do not infer this skip for the isolated publisher. Identical-commit reruns are supported. No SQL, data repair, production deployment, issue closure, or authenticated visual acceptance is performed automatically.
 
 ## Bootstrap
 
@@ -88,4 +92,4 @@ For a stale lock, pause automatic pushes, confirm the owning run ended and Cloud
 
 ## Procedure authorization
 
-Bootstrap, registration, lock removal, manual dispatch/recovery, and independent migration/infrastructure work require the applicable explicit scope in [Project Workflow](project-workflow.md#delivery-scope-and-workflow). Command examples are operational references, not authorization. Existing push authorization covers configured automatic delivery and monitoring; failed or disabled automation must not be bypassed.
+Bootstrap, registration, lock removal, manual dispatch/recovery, and independent migration/infrastructure work require the applicable explicit scope in [Project Workflow](project-workflow.md#delivery-scope-and-workflow). Command examples are operational references, not authorization. Push authorization covers configured automatic delivery; monitoring follows the workflow's task endpoint and explicit requests. Failed or disabled automation must not be bypassed.

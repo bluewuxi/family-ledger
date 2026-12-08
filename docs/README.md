@@ -35,7 +35,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 | Project entry point | [AGENTS.md](../AGENTS.md): product boundaries, code map, universal constraints, authorization, required checks, and mandatory task-reading routes |
 | Local operating guidance | [API](../apps/api/AGENTS.md), [web](../apps/web/AGENTS.md), [jobs](../apps/jobs/AGENTS.md), [shared](../packages/shared/AGENTS.md), [scripts](../scripts/AGENTS.md), [database](../supabase/AGENTS.md), and [AWS infrastructure](../infra/aws/AGENTS.md): directory actions and contract links supplement root rules; explicitly include applicable files in handoffs without assuming host auto-loading |
 | Coding clients and handoff | [Coding environment operations](operations/coding-environment.md): client integration, portable handoffs and dated native acceptance limits; clients own model/provider selection |
-| Execution | [Project workflow](project-workflow.md): bootstrap/source reuse, workflow selection, hotfixes, review, authorization and completion reporting |
+| Execution | [Project workflow](project-workflow.md): bootstrap/source reuse, workflow selection, hotfixes, review, authorization and completion reporting; [workflow design](specs/2026-12-09-project-workflow-design.md): synchronized selection flowchart and conditional capabilities |
 | Architecture and identity | [Architecture](architecture.md), [auth](auth.md) |
 | Interface and persistence | [API](api.md): endpoint/DTO contracts; [data model](data-model.md): persistence semantics; versioned SQL in `supabase/migrations` defines schema changes |
 | Shared frontend conventions | [Frontend guidelines](frontend-guidelines.md): mobile layout and navigation; [internationalization foundation](specs/ui-internationalization.md): bundled bilingual coverage, language menu, glossary, lifecycle and formatting |
@@ -51,7 +51,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 
 ## Plans and decisions
 
-- The [selective Superpowers workflow plan](plans/2026-12-08-selective-superpowers-workflow.md) records project-owned routing, necessary reviews and main/test release ownership. M1 policy and bounded [M2 desktop isolation](operations/superpowers.md#codex-desktop-project-isolation-acceptance) are implemented; M3 has one operational sample with representative coverage still incomplete. M4 owner-document implementation and independent boundary review are complete locally; follow-up observation and CLI/OpenCode validation remain deferred. No separate roadmap file is needed.
+- The [selective Superpowers workflow plan](plans/2026-12-08-selective-superpowers-workflow.md) records project-owned routing, necessary reviews, task-branch development and main/test release ownership. M1 policy and bounded [M2 desktop isolation](operations/superpowers.md#codex-desktop-project-isolation-acceptance) are implemented; M3 has one operational sample with representative coverage still incomplete. M4 includes the maintained flowchart, self-contained repository entry and documentation-only task endpoint; current validation/review status is recorded in the plan. Follow-up observation and CLI/OpenCode validation remain deferred. No separate roadmap file is needed.
 
 - The [PROD preparation main-integration receipt](releases/2026-12-07-prod-preparation-main-integration.md) records local R5/R7 fast-forward integration, frozen refs, executable-tree equality and the source-only CI delivery boundary; issue #149 owns exact remote/CI acceptance. No TEST takeover or AWS operation is included.
 

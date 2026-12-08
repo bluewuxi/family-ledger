@@ -15,7 +15,7 @@ Application services, financial calculations, ledger data/permissions, migration
 
 ## Shared project core
 
-Use root AGENTS.md and explicit root-to-target instructions plus behavior/dependency contracts. The single ledger-workflow skill routes to these owners and reviewed verification; it does not copy policies, select a model or expose client-specific tool APIs. Existing global loaders and the curated Codex workflow remain unchanged. Preserve all shared bootstrap invariants, authorization and completion categories.
+Use root AGENTS.md and explicit root-to-target instructions plus behavior/dependency contracts. The single ledger-workflow skill routes to these owners and reviewed verification; it does not copy policies, select a model or expose client-specific tool APIs. Project workflow entry has no user-profile skill dependency; client installations remain outside this repository change. Preserve all shared bootstrap invariants, authorization and completion categories.
 
 One OpenCode V2 project configuration provides schema metadata, instruction references, ordered permissions and the pinned shared workflow plugin. It contains no personal connection/model entries. Thin start/verify/handoff commands provide prompt entry points without shell interpolation or authorization. The workflow plugin pin and client version floor establish project-tool compatibility rather than a preferred model. Native loading/discovery passed within the [2026-12-02 acceptance scope](../releases/2026-12-02-opencode-native-acceptance.md); file/subset checks alone do not establish native acceptance for another runtime or version.
 

@@ -28,7 +28,9 @@ Read-only source inspection on 2026-12-01 used the [OpenCode V2 schema](https://
 
 ## Shared discovery and compatibility
 
-Use the single [repository skill](../../.agents/skills/ledger-workflow/SKILL.md) with root/workflow and applicable component instructions. Clients differ in nested instruction loading, system prompts, catalogs, tool APIs and permissions. Explicitly load affected contracts even when native discovery exists. Keep the distinct global family-ledger-workflow loader intact; check fresh-session discovery only during separately authorized acceptance. Do not add another skill tree or edit global client configuration to use the repository skill.
+Use the single [repository skill](../../.agents/skills/ledger-workflow/SKILL.md) with root/workflow and applicable component instructions. Clients differ in nested instruction loading, system prompts, catalogs, tool APIs and permissions. Explicitly load affected contracts even when native discovery exists. Project workflow entry must work from the selected checkout without user-profile skills. Check fresh-session discovery only during separately authorized acceptance. Do not add another skill tree or edit global client configuration to use the repository skill.
+
+Apply [task-branch policy](../project-workflow.md#task-branches) before source edits. Carry task-owned changes only with a confirmed test base and preservation checks; do not silently stash/reset or switch unrelated work. Branch changes require accurate handoff identity/fingerprint reconciliation, not repeated independent review of unchanged content. Task-branch push, TEST integration and main promotion are separate scopes.
 
 | Shared requirement | Maintained owner |
 | --- | --- |

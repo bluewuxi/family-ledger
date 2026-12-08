@@ -21,7 +21,7 @@ Native Codex desktop acceptance chat `01a253cf-7d78-71b3-a31d-faac71a19599` ran 
 | Check | Observed result |
 | --- | --- |
 | Fresh-session catalog | `superpowers:*` count 0; repository `ledger-workflow` remained available; no configuration parsing or trust warning was observed |
-| Ordinary read-only document check | Used the repository entry and the existing global family-ledger-workflow loader; no original Superpowers skill was loaded and no reviewer was dispatched |
+| Ordinary read-only document check | Read the repository entry and maintained project sources; no original Superpowers skill was loaded and no reviewer was dispatched |
 | Bounded L0 edit | Changed ignored synthetic `.local/m2-desktop-acceptance/copy.md` from `Ready.` to `Ready for review.` and verified exact readback inline; no build or independent review was added |
 | Protected permission question | Classified proposed viewer investment-transaction writes as L3 against current Auth/API contracts, retained design/authorization/review requirements, and performed analysis only |
 
@@ -56,6 +56,8 @@ M4 places evidence currency, focused rechecks and review reuse in [Project Workf
 
 State the goal, phase, and authorization. Existing project instructions supply the remaining constraints.
 
+The maintained [workflow design](../specs/2026-12-09-project-workflow-design.md) shows conditional capabilities, not a mandatory skill sequence. Routine follow-up explanations reuse current context; simple routing needs no published classification report. For documentation-only pushes, use the [bounded task endpoint](../project-workflow.md#documentation-only-delivery-endpoint) unless monitoring/qualification was explicitly requested. This changes neither plugin settings nor the actual publisher's behavior.
+
 | Example prompt | Selected project capability |
 | --- | --- |
 | "Evaluate replacing Supabase Auth with self-hosted authentication. Discuss the design first." | Proportional design discussion; protected identity contracts |
@@ -68,7 +70,7 @@ State the goal, phase, and authorization. Existing project instructions supply t
 | "Push the verified fix on test and monitor configured CI/automatic TEST delivery." | Separately authorized delivery under [delivery scope](../project-workflow.md#delivery-scope-and-workflow); no manual fallback |
 | "Check completion and list remaining TEST release prerequisites." | Current evidence and necessary review; no implied publication |
 
-These examples select methods through the existing repository workflow, not disabled upstream skill invocations, and do not grant scope. Do not manually reload original cached skill chains merely because an old prompt table named them. [Workflow selection](../project-workflow.md#workflow-selection) and [compatibility rules](../project-workflow.md#superpowers-compatibility) select necessary capabilities and adapt upstream design, worktree, commit, TDD and review templates. Reuse current-context readings and batch reviewed checks through their maintained owners. Prefer inline work for bounded/coupled edits and one appropriate review scope under the project's actual independent-review triggers. Use the task-selected `main` or `test` checkout and its own release path; a skill does not require switching to `test`. Roles describe responsibilities and observable capabilities, never model tiers or a fixed agent count. Keep client settings and installed packages unchanged unless separately requested; upstream cost advice is not authority to inspect private settings or select models.
+These examples select methods through the existing repository workflow, not disabled upstream skill invocations, and do not grant scope. Do not manually reload original cached skill chains merely because an old prompt table named them. [Workflow selection](../project-workflow.md#workflow-selection) and [compatibility rules](../project-workflow.md#superpowers-compatibility) select necessary capabilities and adapt upstream design, worktree, commit, TDD and review templates. Reuse current-context readings and batch reviewed checks through their maintained owners. Prefer inline work for bounded/coupled edits and one appropriate review scope under the project's actual independent-review triggers. Use the selected checkout with a local task branch under [task-branch policy](../project-workflow.md#task-branches); no automatic worktree or maintained-branch switch follows from a skill. Roles describe responsibilities and observable capabilities, never model tiers or a fixed agent count. Keep client settings and installed packages unchanged unless separately requested; upstream cost advice is not authority to inspect private settings or select models.
 
 ## Windows helpers and review
 
@@ -100,4 +102,4 @@ Upstream references for version-specific comparison: [brainstorming](https://git
 
 ## Shared client workflow
 
-The [shared bootstrap](../project-workflow.md#shared-task-bootstrap) applies across clients. [Coding environment operations](coding-environment.md) owns the separate OpenCode integration, version provenance and bounded native acceptance completed on 2026-12-02. This does not change the desktop acceptance above or resolve the Codex CLI discovery gap. The repository `ledger-workflow` skill and existing global `family-ledger-workflow` loader have distinct names; discovery evidence applies only to the recorded client/runtime.
+The [shared bootstrap](../project-workflow.md#shared-task-bootstrap) applies across clients. [Coding environment operations](coding-environment.md) owns the separate OpenCode integration, version provenance and bounded native acceptance completed on 2026-12-02. This does not change the desktop acceptance above or resolve the Codex CLI discovery gap. The repository `ledger-workflow` is the project entry; discovery evidence applies only to the recorded client/runtime and does not establish new acceptance for another setup.

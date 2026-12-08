@@ -20,6 +20,8 @@ R9 [acceptance](releases/2026-12-08-test-domain-cutover.md) covers TEST HTTPS, h
 
 The maintained release branches are `main` for PROD and `test` for isolated TEST. Use the task's selected checkout; neither branch ownership nor a successful CI run grants deployment, migration or data-copy authorization.
 
+Development uses a local `codex/<topic>` task branch from a confirmed `test` baseline under [task-branch guidance](project-workflow.md#task-branches). Task commits/pushes are not TEST integration or release qualification. Explicit TEST delivery authorizes integration of the selected task scope; main promotion remains separate. A generic task-branch push grants no TEST publication or PR creation, and direct maintenance-branch edits need an explicit bounded exception.
+
 Repository delivery is TEST-first for every change, including documentation, instructions and project tooling configuration: enter `test`, satisfy applicable validation/TEST gates, then promote the accepted scope to `main` only under explicit authorization. Keeping local edits or performing desktop acceptance on `main` does not exempt them from this order. The absence of an automatic PROD publisher also does not permit main-first integration. See [delivery scope](project-workflow.md#delivery-scope-and-workflow); no exception is inferred from a change's file type.
 
 | Branch | Validation and release path | Evidence boundary |
