@@ -10,7 +10,7 @@
 
 The implementation request authorized local changes, validation, measurement, documentation and review. The subsequent push/deploy request authorizes issue/Refs commits, test pushes and configured automatic TEST delivery verification under [issue #146](https://github.com/bluewuxi/family-ledger/issues/146). Workflow dispatch, repository settings, migrations, shared-data writes and manual deployment remain excluded. Work stayed in the existing `test` checkout at `6c1970cb220f5afb3088d750f799ff1f7e47380d`, with an empty index. The initial uncommitted plan and documentation-map link belonged to this task and were retained and consolidated.
 
-Application/UI behavior, financial calculations, schemas, ledger data, AWS resources, deployment classification, global loaders, client configuration and provider/model settings are unchanged. All Git/task/process fixtures and benchmark outputs are synthetic or local; no shared TEST writes occurred. No branch/worktree was created; authorized delivery uses the existing test branch.
+Application/UI behavior, financial calculations, schemas, ledger data, AWS resources, deployment classification, user-profile settings, client configuration and provider/model settings are unchanged. All Git/task/process fixtures and benchmark outputs are synthetic or local; no shared TEST writes occurred. No branch/worktree was created; authorized delivery uses the existing test branch.
 
 ## Final design
 

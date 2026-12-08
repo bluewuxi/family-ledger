@@ -32,7 +32,7 @@ The implementation adds no application feature, financial/auth/schema change, in
 
 - [x] Record starting branch/HEAD and existing work ownership.
 - [x] Establish the shared bootstrap with all seven workflow invariants and preserve the Superpowers compatibility anchor.
-- [x] Add one portable ledger-workflow routing skill, distinct from the existing global loader, without client tool APIs or model choices.
+- [x] Add one portable repository-owned ledger-workflow routing skill without client tool APIs or model choices.
 - [x] Require explicit root-to-target instructions and behavior/dependency contracts; retain existing Codex coverage and its CLI discovery limitation accurately.
 - [x] Validate skill metadata and document the repository/client ownership boundary.
 

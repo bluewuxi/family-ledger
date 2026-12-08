@@ -83,11 +83,14 @@ corepack pnpm smoke:stage1:test
 
 These examples illustrate intent; they are not required command phrases. See [delivery scope and workflow](docs/project-workflow.md#delivery-scope-and-workflow) for the authoritative procedure and authorization boundaries.
 
+Develop on a local `codex/<topic>` task branch from a confirmed `test` baseline; development requests permit creating that branch, not committing, pushing or integrating it. Release integration is TEST-first: integrate the authorized scope into `test`, pass applicable CI/TEST gates, then promote to `main` only when separately authorized. Direct maintenance-branch edits need an explicit bounded exception. A documentation-only deployment skip must be established by the actual workflow; main promotion does not itself deploy PROD.
+
 | Example request | Execution scope |
 | --- | --- |
 | "Fix this issue and summarize the result." | Make and validate the changes, then summarize; leave changes local without creating an issue, committing, or pushing. |
-| "Commit these changes." | Validate, review, create a GitHub issue, and commit locally; stop before pushing. |
-| "Push these changes to test." | Complete necessary commit preparation, push `test`, and monitor CI and the configured automatic TEST deployment. |
+| "Commit these changes." | Validate, review, reuse/create the task issue, and commit locally on the task branch; no push or integration. |
+| "Push this task branch." | Push that branch after necessary preparation; no TEST integration, PR or deployment is implied. |
+| "Push these changes to test." | Prepare the task commit, integrate its authorized scope into `test`, and push `test`. Documentation-only tasks stop after remote-ref confirmation unless tracking/qualification was requested; other changes include CI/automatic TEST monitoring. |
 | "Use the default delivery workflow for these changes." | Run the complete project delivery workflow and close the issue after the required verification. |
 | "Deploy the current committed version to TEST." | Deploy the identified committed version through the existing mechanism; exclude uncommitted local changes. |
 | "Release this." | Clarify the target environment before deployment. |
