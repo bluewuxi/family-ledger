@@ -3,6 +3,11 @@ import { fixtureExpectations, fixtureProbe, fixtureTarget, fixtureStack } from "
 import { verifyProdCodeRelease, verifyBoundTarget, verifiedContext, type BoundExpectations, type RebuildTarget } from "./target";
 import { assertDeliveryEvent, assertDeliveryTarget, releaseCode, type CodeReleaseDependencies } from "./delivery";
 import { deploymentPaths } from "./ssm";
+import { createCodeReleaseBackend } from "./release-backend";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve, sep } from "node:path";
+import type { AwsCommand } from "./aws";
 
 /** Synthetic metadata/transports only; no cloud client, SQL or provider invocation. */
 export async function verifyProdRelease(): Promise<void> {
@@ -17,6 +22,28 @@ export async function verifyProdRelease(): Promise<void> {
   assert.equal(runtimeReads, 1);
   assert.equal(verifiedContext(proof).expectations.sourceCommit, commit);
   assert.equal(deploymentPaths(proof).lock, "/fl/prod/delivery/lock");
+  const directory = await mkdtemp(join(tmpdir(), "fl-prod-backend-"));
+  try {
+    const scope = { environment: "prod" as const, stackId: stacks[0].id, account: expected.accountId, region: target.appRegion, changeSetName: "release-prod-fixture", tags: stacks[0].tags };
+    const changeId = `arn:aws:cloudformation:${scope.region}:${scope.account}:changeSet/${scope.changeSetName}/fixture-id`;
+    let returnedName = "fl-prod";
+    const aws = (async (_service: string, operation: string) => {
+      if (operation === "create-change-set") return { Id: changeId, StackId: scope.stackId };
+      if (operation === "describe-change-set") return { ChangeSetId: changeId, StackId: scope.stackId, StackName: returnedName, Status: "FAILED", ExecutionStatus: "UNAVAILABLE", StatusReason: "No updates are to be performed.", Changes: [] };
+      if (operation === "describe-stacks") return { Stacks: [{ StackId: scope.stackId, StackName: returnedName, StackStatus: "UPDATE_COMPLETE", Tags: Object.entries(scope.tags).map(([Key, Value]) => ({ Key, Value })) }] };
+      throw new Error("Unexpected synthetic backend operation");
+    }) as AwsCommand;
+    const backend = createCodeReleaseBackend(aws, scope, { requestFile: join(directory, "request.json"), journal: async () => {}, pause: async () => {} });
+    assert.throws(() => createCodeReleaseBackend(aws, { ...scope, stackId: scope.stackId.replace("fl-prod/", "fl-test/") }, { requestFile: "unused", journal: async () => {} }));
+    const preview = await backend.preview({ StackName: scope.stackId, ChangeSetName: scope.changeSetName, ChangeSetType: "UPDATE" });
+    assert.equal(preview.empty, true);
+    await backend.assertQuiescent();
+    returnedName = "fl-test";
+    await assert.rejects(() => backend.assertQuiescent(), /ownership/);
+  } finally {
+    assert(resolve(directory).startsWith(resolve(tmpdir()) + sep));
+    await rm(directory, { recursive: true, force: true });
+  }
   assert.throws(() => assertDeliveryTarget(target, expected, "test"));
   for (const patch of [{ sourceCommit: "c".repeat(40) }, { originalProjectAuthorization: "" }, { originalProjectRef: "newproject" }, { handoff: { ...expected.handoff, dependencies: { ...expected.handoff.dependencies, attachments: "pending" as const } } }, { roleArn: fixtureExpectations.roleArn }, { ownedStacks: [] }]) await assert.rejects(() => verifyProdCodeRelease(target, { ...expected, ...patch }, probe));
   for (const change of [{ source: async () => ({ commit, clean: false }) }, { caller: async () => ({ accountId: "111111111111", arn: expected.roleArn }) }, { branch: async () => "test" }, { runtimeState: async () => { throw new Error("Synthetic live drift"); } }]) await assert.rejects(() => verifyProdCodeRelease(target, expected, { ...probe, ...change }));

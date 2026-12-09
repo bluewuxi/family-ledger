@@ -1,6 +1,6 @@
 # PROD Automatic Deployment
 
-**Status:** Implemented and validated locally under [issue #148](https://github.com/bluewuxi/family-ledger/issues/148). GitHub/AWS activation, complete approval registration and the first hosted PROD publication have not been performed. Until that activation is accepted, `main` continues to run CI without publishing PROD.
+**Status:** Configured under [issue #148](https://github.com/bluewuxi/family-ledger/issues/148), with original-data readiness, complete approvals and main-only Environment installed. First hosted qualification exposed remaining TEST-only backend guards before application mutation; the switch is paused while the environment-bound correction follows TEST-first delivery. Production publication is not accepted until the corrected hosted run succeeds.
 
 ## Release route
 
