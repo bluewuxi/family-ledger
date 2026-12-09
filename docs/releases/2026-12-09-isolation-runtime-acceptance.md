@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-09 (Pacific/Auckland).
 **Tracking:** [Issue #148](https://github.com/bluewuxi/family-ledger/issues/148), [environment isolation plan](../plans/2026-12-04-aws-project-environment-isolation.md).
-**Status:** TEST automatic deployment and actual PROD five-schedule execution are verified. Thirteen user-confirmed historical holiday/closure dates remain preserved. PROD real-user acceptance is complete by user report on December 9; normal release qualification remains pending.
-**Documentation branch:** `codex/issue-148-environment-isolation`, created from verified local/remote `test` at `d36f59308b2b34038d1b65a013dfe55ba5830096`. This documentation change is not committed or published by this record.
+**Status:** TEST automatic deployment and actual PROD five-schedule execution are verified. Thirteen user-confirmed historical holiday/closure dates remain preserved. PROD real-user acceptance is complete by user report on December 9; subsequent [normal automatic release qualification is accepted](2026-12-09-prod-automatic-deployment.md).
+**Documentation branch:** `codex/issue-148-environment-isolation`, created from verified local/remote `test` at `d36f59308b2b34038d1b65a013dfe55ba5830096`. The documentation was subsequently delivered with R11; see the [automatic-publication receipt](2026-12-09-prod-automatic-deployment.md).
 
 ## TEST automatic deployment
 
@@ -62,6 +62,6 @@ On December 9 the user confirmed completion of the previously listed work item 1
 - As a non-blocking operational follow-up, observe the next normal snapshot maintenance execution for the December 7 invalidation after the evening FundRock update. Do not manually invoke a job or infer that later result from this checkpoint.
 - Preserve the thirteen historical holiday dates without repair or deletion. Any future holiday-policy change is a separate product/data decision, not a remaining isolation repair.
 - Retained legacy data, storage, logs, certificates and the operator stack remain protected. Further disposition is optional, separately authorized work; the reused TEST web certificate remains a serving dependency. Old application/delivery stack deletion is already complete.
-- This issue-linked documentation change requires its own authorized commit/integration/publication before it becomes a delivered repository record. Existing TEST deployment success does not publish these local edits.
+- Subsequent authorized TEST-first delivery and successful PROD automatic publication are recorded in the [R11 release receipt](2026-12-09-prod-automatic-deployment.md). This earlier checkpoint retains its original scheduled-observation limits.
 
 Documentation evidence/meaning/link review, reviewed `verify:docs` and `git diff --check` passed for the local documentation set. Application build checks and new visual acceptance do not apply to these prose-only changes; the already accepted TEST deployment is separate from publication of these edits.
