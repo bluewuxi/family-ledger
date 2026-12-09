@@ -53,6 +53,7 @@ export async function verifyReleaseCorrections(): Promise<void> {
     const put = (path: string, text: string) => writeFile(join(directory, path), text);
     await put("package.json", "{}"); await put("pnpm-lock.yaml", "synthetic-lock"); await put("pnpm-workspace.yaml", "packages: []");
     await put("scripts/deploy-fl-test-ci.ts", 'import "./deployment-schedules"; import "../packages/shared/src/resourceIdentity";');
+    await put("scripts/deploy-fl-prod-ci.ts", 'import "./deployment-schedules";');
     await put("scripts/deployment-schedules.ts", "export const schedule = 1;");
     await put("packages/shared/src/resourceIdentity.ts", "export const identity = 1;");
     const baseline = await manifest.collectDeliveryManifest(directory);

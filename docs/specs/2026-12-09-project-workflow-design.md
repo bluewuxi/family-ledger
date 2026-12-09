@@ -48,7 +48,10 @@ flowchart TD
     F --> T[End at requested scope]
     O --> T
     R --> T
-    S --> T
+    S --> Z{Authorized main promotion and PROD publisher activated?}
+    Z -->|Yes| AA[main CI success then isolated PROD code publication]
+    Z -->|No| T
+    AA --> T
 ```
 
 The unresolved-boundary path continues only work that is already authorized and safe; missing authority or review capability leaves the affected gate pending. It is not permission to loop, mutate or spawn a reviewer. Simple tasks need no published risk report or formal plan.

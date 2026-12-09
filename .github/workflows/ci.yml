@@ -37,3 +37,10 @@ jobs:
       contents: read
       id-token: write
     uses: ./.github/workflows/deploy-fl-test.yml
+  deploy-fl-prod:
+    needs: build
+    if: needs.build.outputs.deployment != 'skip' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.FL_PROD_AUTO_DEPLOY_ENABLED == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-fl-prod.yml

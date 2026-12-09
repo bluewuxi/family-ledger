@@ -61,6 +61,22 @@ for (const [outcome, mode, full, docs] of [['success', 'documentation', false, t
 const manual = parse(readFileSync('.github/workflows/deploy-test.yml', 'utf8'));
 for (const job of Object.values(manual.jobs) as {steps?: {uses?: string; with?: {selection?: string}}[]}[]) for (const step of job.steps ?? []) if (step.uses === './.github/actions/validate') assert(['full', undefined].includes(step.with?.selection));
 assert.equal(ci.jobs['deploy-fl-test'].needs, 'build');
+const prodPublisher = parse(readFileSync('.github/workflows/deploy-fl-prod.yml', 'utf8'));
+assert.equal(ci.jobs['deploy-fl-prod'].needs, 'build');
+assert.equal(ci.jobs['deploy-fl-prod'].uses, './.github/workflows/deploy-fl-prod.yml');
+assert.equal(ci.jobs['deploy-fl-prod'].if, "needs.build.outputs.deployment != 'skip' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.FL_PROD_AUTO_DEPLOY_ENABLED == 'true'");
+assert.equal(prodPublisher.jobs.deploy.environment, 'fl-prod');
+assert.equal(prodPublisher.jobs.deploy.concurrency.group, 'fl-prod-deployment');
+assert.equal(prodPublisher.jobs.deploy.concurrency['cancel-in-progress'], false);
+assert.equal(prodPublisher.jobs.deploy.needs, 'validate');
+assert(prodPublisher.jobs.validate.if.includes("github.ref == 'refs/heads/main'"));
+assert(prodPublisher.jobs.deploy.if.includes("github.ref == 'refs/heads/main'"));
+assert(prodPublisher.jobs.deploy.if.startsWith("needs.validate.outputs.deployment != 'skip' && "));
+assert.equal(prodPublisher.jobs.deploy.env.FL_PROD_AUTO_DEPLOY_ENABLED, '${{ vars.FL_PROD_AUTO_DEPLOY_ENABLED }}');
+assert(prodPublisher.jobs.deploy.steps.some((s: {run?: string}) => s.run === 'corepack pnpm deploy:fl-prod-ci'));
+assert(!JSON.stringify(prodPublisher).includes('fl-test'));
+assert(!JSON.stringify(prodPublisher.jobs.validate).includes('configure-aws-credentials'));
+assert.equal(prodPublisher.jobs.deploy.permissions['id-token'], 'write');
 assert.equal(ci.jobs['deploy-test'], undefined, 'The feature lineage must not regain the legacy publisher after ref reuse');
 assert(!('paths' in ci.on.push)); assert(!('paths-ignore' in ci.on.push));
 

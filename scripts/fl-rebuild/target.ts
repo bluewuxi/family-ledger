@@ -121,8 +121,10 @@ async function inspect(target: RebuildTarget, expected: InfrastructureExpectatio
   if (target.identity.environment !== expected.environment || target.branch !== expected.branch || target.appRegion !== expected.appRegion || target.certificateRegion !== expected.certificateRegion) throw new Error("Target differs from independent expectations.");
   const environment = target.identity.environment, prefix = `fl-${environment}`;
   if (environment === "test" && target.branch !== (codeRelease ? "test" : "codex/fl-test-rebuild") || environment === "prod" && target.branch !== "main") throw new Error("Checkout is outside the approved TEST release or preparation branch.");
-  await assertProdPreparationSource(target, expected, probe);
-  await assertProtectedStacks(target, expected, probe);
+  if (!codeRelease) {
+    await assertProdPreparationSource(target, expected, probe);
+    await assertProtectedStacks(target, expected, probe);
+  }
   if (target.domainMode !== (codeRelease ? "custom" : "generated")) throw new Error("Domain mode differs from the accepted release or preparation stage.");
   const caller = await probe.caller();
   if (caller.accountId !== expected.accountId || normalizeRoleArn(caller.arn) !== expected.roleArn || !expected.roleArn.startsWith(`arn:aws:iam::${expected.accountId}:role/${prefix}-`)) throw new Error("AWS caller differs from independent expectations.");
@@ -178,6 +180,15 @@ export function assertHandoff(handoff: DatabaseHandoff, expected: BoundExpectati
 }
 export async function verifyBoundTarget<S extends BoundStage>(input: RebuildTarget, expected: BoundExpectations, probe: TargetProbe, stage: S): Promise<VerifiedBoundTarget<S>> {
   if (input.identity.environment === "prod") throw new Error("PROD supports disconnected preparation only; bound operations require a separate implementation.");
+  return verifyBoundState(input, expected, probe, stage);
+}
+/** Existing PROD code only; binding, activation and disconnected creation retain separate guards. */
+export async function verifyProdCodeRelease(input: RebuildTarget, expected: BoundExpectations, probe: TargetProbe): Promise<VerifiedBoundTarget<"code-release">> {
+  if (input.identity.environment !== "prod" || expected.environment !== "prod" || expected.roleArn !== `arn:aws:iam::${expected.accountId}:role/fl-prod-delivery-role`) throw new Error("PROD code release requires its exact dedicated delivery role.");
+  await assertProdPreparationSource(input, expected, probe);
+  return verifyBoundState(input, expected, probe, "code-release");
+}
+async function verifyBoundState<S extends BoundStage>(input: RebuildTarget, expected: BoundExpectations, probe: TargetProbe, stage: S): Promise<VerifiedBoundTarget<S>> {
   if (!["database-binding", "runtime-activation", "code-release"].includes(stage)) throw new Error("Unknown bound stage.");
   const target = parseTarget(input), expectations = structuredClone(expected);
   assertHandoff(expectations.handoff, expectations);

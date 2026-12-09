@@ -2,11 +2,16 @@
 
 **Status:** TEST domains, R6 publisher/ref takeover and TEST R10 automatic publication are accepted. TEST code publication ec44c6f passed its real push/CI/deployment; PROD and main stayed unchanged. Old application/delivery stacks are deleted; data, certificates and the operator stack remain retained. The temporary IAM policy was revoked. See [retirement evidence](../releases/2026-12-08-legacy-stack-retirement.md). [Handover evidence](../releases/2026-12-08-test-publisher-handover.md) records the scoped failure/repair, complete approvals and successful retry; PROD steady releases and cleanup remain separate.
 **Created:** 2026-12-04 (Pacific/Auckland).
-**Updated:** 2026-12-08 (Pacific/Auckland).
-**Working branch:** test; automatic code publication ec44c6f is accepted. The earlier PROD executable baseline remains acff1c6839a547024e54660efbb9d67c29b8b7a8 (CI #75). Legacy test-ref takeover is complete without history rewriting; main/PROD were not changed by this TEST handover.
+**Updated:** 2026-12-09 (Pacific/Auckland).
+**Current acceptance:** [December 9 deployment and schedule evidence](../releases/2026-12-09-isolation-runtime-acceptance.md) verifies TEST d36f593 automatic publication with approval version 4 and actual PROD five-task execution. Thirteen user-confirmed historical holiday dates remain untouched. Real-user PROD acceptance is complete by December 9 user report; normal PROD release qualification remains pending; retained-resource disposition is separate.
+**Tracking/working branch:** [Issue #148](https://github.com/bluewuxi/family-ledger/issues/148); codex/issue-148-environment-isolation from verified test d36f59308b2b34038d1b65a013dfe55ba5830096. Documentation edits are local pending authorized delivery. The earlier PROD executable baseline remains acff1c6839a547024e54660efbb9d67c29b8b7a8 (CI #75). Legacy test-ref takeover is complete without history rewriting; this TEST retry did not publish PROD.
 **Implementation plan:** [Tasks, gates, and roadmap](../plans/2026-12-04-aws-project-environment-isolation.md).
 **Governing sources:** [Project rules](../../AGENTS.md), [workflow](../project-workflow.md), [architecture](../architecture.md), [auth](../auth.md), [API](../api.md), [data model](../data-model.md), [deployment](../deployment.md), [legacy TEST delivery](../test-auto-deployment.md), [time policy](../time-policy.md), [backup/restore](../operations/backup-restore.md), and [local verification](../local-testing.md#verification-entry-point).
 **Component instructions:** [Infrastructure](../../infra/aws/AGENTS.md), [scripts](../../scripts/AGENTS.md); future runtime/shared/web changes must load their own root-to-target instructions.
+
+## PROD publication extension
+
+The user selected main CI followed by automatic PROD code publication, reusing TEST rather than creating another release method. The [PROD contract](../prod-auto-deployment.md) owns branch/Environment/OIDC separation, initial original-data readiness confirmation and complete existing release gates. The shared publisher is implemented locally; live role/configuration/approval installation, switch activation and first hosted acceptance remain separate authorized operations. Initial disconnected preparation and binding/activation guards remain unchanged. The thirteen historical holiday dates remain untouched.
 
 ## Intent and selected approach
 

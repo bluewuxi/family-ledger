@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-07–08 (Pacific/Auckland); final verification on December 8.
 **Status:** Five PROD schedules enabled and PROD web/API custom domains accepted. First scheduled runs and real-user login/page/file acceptance remain pending.
+**Subsequent observation:** The [December 9 read-only acceptance](2026-12-09-isolation-runtime-acceptance.md#prod-scheduled-execution), tracked in [issue #148](https://github.com/bluewuxi/family-ledger/issues/148), verifies actual execution of all five PROD tasks, including snapshot success after retries. Thirteen user-confirmed historical holiday dates remain untouched. Real-user PROD acceptance is complete by December 9 user report; normal release qualification remains pending. The status above preserves this operation's original checkpoint.
 **Baseline:** [Controlled runtime activation](2026-12-07-prod-controlled-runtime-activation.md), executable main `acff1c6839a547024e54660efbb9d67c29b8b7a8` (accepted CI #75). The user explicitly authorized schedule activation, domain connection and minimal trial/repair/retry, waiving additional independent review. No commit, push or merge occurred.
 
 ## Execution and repairs
