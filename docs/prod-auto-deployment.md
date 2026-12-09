@@ -1,6 +1,6 @@
 # PROD Automatic Deployment
 
-**Status:** Configured under [issue #148](https://github.com/bluewuxi/family-ledger/issues/148), with original-data readiness, complete approvals and main-only Environment installed. First hosted qualification exposed remaining TEST-only backend guards before application mutation; the switch is paused while the environment-bound correction follows TEST-first delivery. Production publication is not accepted until the corrected hosted run succeeds.
+**Status:** Enabled and accepted under [issue #148](https://github.com/bluewuxi/family-ledger/issues/148). Main `865b863` passed [CI #89](https://github.com/bluewuxi/family-ledger/actions/runs/48218776547), including its first successful PROD automatic publication. Complete approvals, real accepted state, exact executed change set, runtime/static checks and lock absence are verified in the [release receipt](releases/2026-12-09-prod-automatic-deployment.md).
 
 ## Release route
 
