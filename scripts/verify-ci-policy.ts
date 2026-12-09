@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { classifyCiChanges } from './verification/ci-policy';
+import { join, resolve } from 'node:path';
+import { classifyCiChanges, classifyDeploymentChanges } from './verification/ci-policy';
 import { discoverCiChanges } from './verification/ci-changes';
 import { probeEnvironment } from './coding-environment/tools';
 import { ciMain, resolveCiSelection } from './verification/ci-cli';
@@ -24,7 +24,24 @@ assert(steps.some(s => s.run?.includes('--check verify:ci-policy') && s.run.incl
 assert(!JSON.stringify(action).includes('continue-on-error'));
 const ci = parse(readFileSync('.github/workflows/ci.yml', 'utf8'));
 assert(ci.on.push && ci.on.pull_request !== undefined); assert(ci.jobs.build);
-assert.equal(ci.jobs.build.steps.find((s: {uses?: string}) => s.uses === './.github/actions/validate').with.selection, 'auto');
+const publisher = parse(readFileSync('.github/workflows/deploy-fl-test.yml', 'utf8'));
+for (const job of [ci.jobs.build, publisher.jobs.validate]) {
+  assert.equal(job.outputs.mode, '${{ steps.selection.outputs.mode }}');
+  assert.equal(job.outputs.deployment, '${{ steps.selection.outputs.deployment }}');
+  const gate = job.steps.findIndex((s: {id?: string}) => s.id === 'selection');
+  const validation = job.steps.findIndex((s: {uses?: string}) => s.uses === './.github/actions/validate');
+  assert(gate > 0 && validation > gate);
+  assert.equal(job.steps[gate].run, 'node --experimental-strip-types scripts/verification/ci-cli.ts auto');
+  assert.equal(job.steps[gate].env.CI_SKIP_PREFLIGHT, 'true');
+  assert.equal(job.steps[validation].if, "steps.selection.outputs.mode != 'documentation'");
+  assert(['full', undefined].includes(job.steps[validation].with?.selection));
+  assert(!JSON.stringify(job.steps.slice(0, gate)).includes('pnpm'));
+  assert(!JSON.stringify(job.steps.slice(0, gate)).includes('cache'));
+  assert.equal(job.steps[0].with['fetch-depth'], 0);
+}
+assert(ci.jobs['deploy-fl-test'].if.startsWith("needs.build.outputs.deployment != 'skip' && "));
+assert(publisher.jobs.deploy.if.startsWith("needs.validate.outputs.deployment != 'skip' && "));
+assert.equal(publisher.jobs.deploy.needs, 'validate');
 assert.equal(ci.jobs.build.steps[0].with['fetch-depth'], 0);
 const fullRunner = steps.find(s => s.run?.includes('--profile core')); assert(fullRunner);
 assert.equal(fullRunner.if, "success() && steps.selection.outputs.mode != 'documentation'");
@@ -44,20 +61,46 @@ for (const [outcome, mode, full, docs] of [['success', 'documentation', false, t
 const manual = parse(readFileSync('.github/workflows/deploy-test.yml', 'utf8'));
 for (const job of Object.values(manual.jobs) as {steps?: {uses?: string; with?: {selection?: string}}[]}[]) for (const step of job.steps ?? []) if (step.uses === './.github/actions/validate') assert(['full', undefined].includes(step.with?.selection));
 assert.equal(ci.jobs['deploy-fl-test'].needs, 'build');
+const prodPublisher = parse(readFileSync('.github/workflows/deploy-fl-prod.yml', 'utf8'));
+assert.equal(ci.jobs['deploy-fl-prod'].needs, 'build');
+assert.equal(ci.jobs['deploy-fl-prod'].uses, './.github/workflows/deploy-fl-prod.yml');
+assert.equal(ci.jobs['deploy-fl-prod'].if, "needs.build.outputs.deployment != 'skip' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.FL_PROD_AUTO_DEPLOY_ENABLED == 'true'");
+assert.equal(prodPublisher.jobs.deploy.environment, 'fl-prod');
+assert.equal(prodPublisher.jobs.deploy.concurrency.group, 'fl-prod-deployment');
+assert.equal(prodPublisher.jobs.deploy.concurrency['cancel-in-progress'], false);
+assert.equal(prodPublisher.jobs.deploy.needs, 'validate');
+assert(prodPublisher.jobs.validate.if.includes("github.ref == 'refs/heads/main'"));
+assert(prodPublisher.jobs.deploy.if.includes("github.ref == 'refs/heads/main'"));
+assert(prodPublisher.jobs.deploy.if.startsWith("needs.validate.outputs.deployment != 'skip' && "));
+assert.equal(prodPublisher.jobs.deploy.env.FL_PROD_AUTO_DEPLOY_ENABLED, '${{ vars.FL_PROD_AUTO_DEPLOY_ENABLED }}');
+assert(prodPublisher.jobs.deploy.steps.some((s: {run?: string}) => s.run === 'corepack pnpm deploy:fl-prod-ci'));
+assert(!JSON.stringify(prodPublisher).includes('fl-test'));
+assert(!JSON.stringify(prodPublisher.jobs.validate).includes('configure-aws-credentials'));
+assert.equal(prodPublisher.jobs.deploy.permissions['id-token'], 'write');
 assert.equal(ci.jobs['deploy-test'], undefined, 'The feature lineage must not regain the legacy publisher after ref reuse');
 assert(!('paths' in ci.on.push)); assert(!('paths-ignore' in ci.on.push));
 
-for (const path of ['README.md', 'docs/README.md', 'docs/plans/a.md', 'docs/releases/nested/a.md']) {
+for (const path of ['README.md', 'docs/README.md', 'docs/plans/a.md', 'docs/releases/nested/a.md', 'docs/auth.md', 'docs/operations/a.md', 'docs/specs/a.md']) {
   assert.equal(classifyCiChanges([path], true).mode, 'documentation', path);
   assert.equal(classifyCiChanges([path], false).mode, 'full');
 }
-for (const path of ['AGENTS.md', 'docs/plans/AGENTS.md', 'docs/plans/nested/AGENTS.md', '.agents/skills/x/SKILL.md', '.opencode/commands/a.md', 'docs/auth.md', 'docs/operations/a.md', 'docs/example.ts', 'pnpm-lock.yaml', 'package.json', '.github/a.yml', '../README.md', '/README.md', 'docs/plans/private/a.md', 'docs/plans/.env.md', 'unknown.md', 'docs/plans/a.md\nmode=documentation', 'docs//plans/a.md', 'docs/plans/a.md/../a.md']) {
+for (const path of ['AGENTS.md', 'docs/plans/AGENTS.md', 'docs/plans/nested/AGENTS.md', 'docs/SKILL.md', 'docs/.agents/a.md', '.agents/skills/x/SKILL.md', '.opencode/commands/a.md', 'docs/example.ts', 'docs/assets/a.svg', 'pnpm-lock.yaml', 'package.json', '.github/a.yml', '../README.md', '/README.md', 'docs/plans/private/a.md', 'docs/plans/.env.md', 'unknown.md', 'docs/plans/a.md\nmode=documentation', 'docs//plans/a.md', 'docs/plans/a.md/../a.md']) {
   assert.equal(classifyCiChanges([path], true).mode, 'full', path);
   assert.equal(classifyCiChanges(['README.md', path], true).mode, 'full');
 }
 assert.equal(classifyCiChanges([], true).mode, 'full');
+for (const path of ['README.md', 'AGENTS.md', 'apps/web/AGENTS.md', 'infra/aws/README.md', '.agents/skills/ledger-workflow/SKILL.md', '.opencode/commands/ledger-start.md', '.codex/config.toml', '.opencode/opencode.jsonc']) {
+  assert.equal(classifyDeploymentChanges([path], true), 'skip', path);
+  assert.equal(classifyDeploymentChanges([path], false), 'required');
+  for (const input of ['apps/web/src/main.tsx', 'infra/aws/template.yaml', 'docs/cloudformation.yml', 'supabase/migrations/a.sql', 'pnpm-lock.yaml', '.github/workflows/ci.yml', '.agents/skills/x/helper.py']) {
+    assert.equal(classifyDeploymentChanges([path, input], true), 'required', input);
+  }
+}
+for (const path of ['../AGENTS.md', 'docs/private/a.md', 'docs/a.md\n', 'unknown.json']) assert.equal(classifyDeploymentChanges([path], true), 'required');
+assert.equal(classifyDeploymentChanges([], true), 'required');
 for (const path of ['docs/plans/agents.md', 'docs/releases/Agents.md']) assert.equal(classifyCiChanges([path], true).mode, 'full', 'Instruction aliases on case-insensitive filesystems require full validation');
 const root = mkdtempSync(join(tmpdir(), 'ledger ci policy '));
+const nativeCli = resolve('scripts/verification/ci-cli.ts');
 const git = (args: string[]) => execFileSync('git', ['-c', 'core.hooksPath=.no-hooks', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { cwd: root, windowsHide: true, env: { ...probeEnvironment(process.env), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' }, stdio: 'pipe' }).toString().trim();
 function put(path: string, text = '# Narrative') { mkdirSync(join(root, path, '..'), { recursive: true }); writeFileSync(join(root, path), text); }
 function commit() { git(['add', '.']); git(['commit', '-m', 'fixture']); return git(['rev-parse', 'HEAD']); }
@@ -74,10 +117,35 @@ try {
   const output = join(root, 'github-output');
   ciMain(['auto'], { GITHUB_EVENT_NAME: 'push', GITHUB_EVENT_PATH: join(root, 'event.json'), GITHUB_OUTPUT: output });
   // ciMain uses the real current checkout: mismatched refs conservatively produce full output.
-  assert.match(readFileSync(output, 'utf8'), /^mode=full\nreason=[^\n]+\n$/);
+  assert.match(readFileSync(output, 'utf8'), /^mode=full\nreason=[^\n]+\ndeployment=required\n$/);
+  // Exercise the actual no-install entry point, not tsx or a copied policy implementation.
+  rmSync(output);
+  const summary = join(root, 'summary');
+  const runNative = (name: string) => execFileSync(process.execPath, ['--experimental-strip-types', nativeCli, 'auto'], {
+    cwd: root, windowsHide: true, stdio: 'pipe', env: { ...probeEnvironment(process.env), GITHUB_EVENT_NAME: name,
+      GITHUB_EVENT_PATH: join(root, 'event.json'), GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, CI_SKIP_PREFLIGHT: 'true' }
+  });
+  runNative('push');
+  assert.match(readFileSync(output, 'utf8'), /^mode=documentation\n/);
+  assert.match(readFileSync(summary, 'utf8'), /CI\/CD skipped: documentation only/);
+  assert.match(readFileSync(output, 'utf8'), /\ndeployment=skip\n/);
+  rmSync(output); runNative('workflow_dispatch');
+  assert.match(readFileSync(output, 'utf8'), /^mode=full\n/);
+  rmSync(output); writeFileSync(join(root, 'event.json'), '{'); runNative('push');
+  assert.match(readFileSync(output, 'utf8'), /^mode=full\n/);
+  rmSync(summary);
   assert.throws(() => ciMain(['invalid'], {}));
   rmSync(join(root, 'event.json')); rmSync(output);
   git(['mv', 'docs/plans/space $().md', 'AGENTS.md']); const rename = commit();
+  const instructionEvent = { name: 'push', payload: { before: after, after: rename } };
+  assert.equal(resolveCiSelection(root, 'auto', instructionEvent).mode, 'full');
+  assert.equal(resolveCiSelection(root, 'auto', instructionEvent).deployment, 'skip');
+  assert.equal(resolveCiSelection(root, 'full', instructionEvent).deployment, 'required');
+  writeFileSync(join(root, 'event.json'), JSON.stringify(instructionEvent.payload)); runNative('push');
+  assert.match(readFileSync(output, 'utf8'), /^mode=full\n/);
+  assert.match(readFileSync(output, 'utf8'), /\ndeployment=skip\n/);
+  assert.match(readFileSync(summary, 'utf8'), /Full CI selected; deployment skipped/);
+  rmSync(join(root, 'event.json')); rmSync(output); rmSync(summary);
   changes = discoverCiChanges(root, { name: 'push', payload: { before: after, after: rename } });
   assert(changes.complete); assert(changes.paths.includes('AGENTS.md')); assert(changes.paths.includes('docs/plans/space $().md')); assert.equal(classifyCiChanges(changes.paths, changes.complete).mode, 'full');
   mkdirSync(join(root, 'docs/releases'), { recursive: true });

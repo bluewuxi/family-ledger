@@ -13,9 +13,15 @@ export async function verifyReleaseCorrections(): Promise<void> {
   const app = fixtureStack("fl-test"), delivery = fixtureStack("fl-test-delivery");
   const database = { state: "bound", projectRef: "newproject", readinessEvidence: "fixture-restore" } as const;
   Object.assign(app, { database, endpoints: "resolved", runtime: true });
-  const target = { ...fixtureTarget, database, endpointBindingState: "resolved", enableRuntime: true } as const;
-  const expectations: BoundExpectations = { ...fixtureExpectations, ownedStacks: [app, delivery].map(s => ({ name: s.name, id: s.id, attempt: "fixture-attempt" })), originalProjectRef: "oldproject", handoff: { projectRef: "newproject", apiUrl: "https://newproject.supabase.co", host: "db.newproject.supabase.co", user: "postgres", port: 5432, database: "postgres", backup: { identity: "synthetic", capturedAt: "2026-12-07T00:00:00Z", sha256: "a".repeat(64), format: 16 }, schemaEvidence: "fixture-schema", restoreEvidence: "fixture-restore", identityEvidence: "fixture-identities", leaseEvidence: "fixture-leases", dependencies: { auth: "ready", tradingSecrets: "ready", attachments: "ready", versions: "ready" } } };
-  const proof = await verifyBoundTarget(target, expectations, fixtureProbe([app, delivery]), "code-release");
+  const target = { ...fixtureTarget, branch: "test", domainMode: "custom", database, endpointBindingState: "resolved", enableRuntime: true } as const;
+  const expectations: BoundExpectations = { ...fixtureExpectations, branch: target.branch, ownedStacks: [app, delivery].map(s => ({ name: s.name, id: s.id, attempt: "fixture-attempt" })), originalProjectRef: "oldproject", handoff: { projectRef: "newproject", apiUrl: "https://newproject.supabase.co", host: "db.newproject.supabase.co", user: "postgres", port: 5432, database: "postgres", backup: { identity: "synthetic", capturedAt: "2026-12-07T00:00:00Z", sha256: "a".repeat(64), format: 16 }, schemaEvidence: "fixture-schema", restoreEvidence: "fixture-restore", identityEvidence: "fixture-identities", leaseEvidence: "fixture-leases", dependencies: { auth: "ready", tradingSecrets: "ready", attachments: "ready", versions: "ready" } } };
+  const probe = { ...fixtureProbe([app, delivery]), branch: async () => target.branch, collisions: async () => { throw new Error("Code publication must not repeat creation collision discovery"); }, distributions: async () => { throw new Error("Code publication must not inventory unrelated distributions"); } };
+  const proof = await verifyBoundTarget(target, expectations, probe, "code-release");
+  const rollbackProbe = { ...probe, stack: async (name: string) => [ { ...app, status: "UPDATE_ROLLBACK_COMPLETE" }, delivery ].find(s => s.name === name) ?? null };
+  await verifyBoundTarget(target, expectations, rollbackProbe, "code-release");
+  await assert.rejects(() => verifyBoundTarget(target, expectations, { ...rollbackProbe, stack: async (name: string) => [ { ...app, status: "UPDATE_ROLLBACK_IN_PROGRESS" }, delivery ].find(s => s.name === name) ?? null }, "code-release"));
+  for (const branch of ["main", "codex/fl-test-rebuild"]) await assert.rejects(() => verifyBoundTarget({ ...target, branch }, { ...expectations, branch }, { ...probe, branch: async () => branch }, "code-release"));
+  await assert.rejects(() => verifyBoundTarget({ ...target, domainMode: "generated" }, expectations, probe, "code-release"));
   let unlocked = false;
   const dependencies = { authorize: async () => {}, assertHeadCurrent: async () => {}, manifests: async () => ({ migrations: {}, infrastructure: {}, delivery: {} }), approvals: async () => ({ migrations: {}, infrastructure: {}, delivery: {} }), lock: async () => async () => { unlocked = true; }, liveTemplate: async () => ({ Resources: {} }), package: async () => ({ Resources: {} }), preview: async () => ({ id: "fixture", changes: [] }), execute: async () => { throw new Error("Synthetic lost execution response"); }, assertLiveEquivalent: async () => {}, assertQuiescent: async () => { throw new Error("Synthetic active/unknown stack"); }, publishAndVerify: async () => ({ status: "accepted", commit: "a".repeat(40), digest: "b".repeat(64) }), save: async () => {} } satisfies CodeReleaseDependencies;
   await assert.rejects(() => releaseNewTestCode(proof, dependencies));
@@ -47,6 +53,7 @@ export async function verifyReleaseCorrections(): Promise<void> {
     const put = (path: string, text: string) => writeFile(join(directory, path), text);
     await put("package.json", "{}"); await put("pnpm-lock.yaml", "synthetic-lock"); await put("pnpm-workspace.yaml", "packages: []");
     await put("scripts/deploy-fl-test-ci.ts", 'import "./deployment-schedules"; import "../packages/shared/src/resourceIdentity";');
+    await put("scripts/deploy-fl-prod-ci.ts", 'import "./deployment-schedules";');
     await put("scripts/deployment-schedules.ts", "export const schedule = 1;");
     await put("packages/shared/src/resourceIdentity.ts", "export const identity = 1;");
     const baseline = await manifest.collectDeliveryManifest(directory);

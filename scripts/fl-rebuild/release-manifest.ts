@@ -7,8 +7,9 @@ import { sha256, type Manifest } from "../deployment-policy";
 /** Protect local executable imports as well as the maintained delivery source trees. */
 export async function collectDeliveryManifest(root = process.cwd()): Promise<Manifest> {
   root = await realpath(root);
-  const files = new Set<string>(["scripts/deploy-fl-test-ci.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]);
-  const graph = await build({ absWorkingDir: root, entryPoints: ["scripts/deploy-fl-test-ci.ts"], bundle: true, packages: "external", platform: "node", format: "cjs", write: false, metafile: true, logLevel: "silent" });
+  const entryPoints = ["scripts/deploy-fl-test-ci.ts", "scripts/deploy-fl-prod-ci.ts"];
+  const files = new Set<string>([...entryPoints, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]);
+  const graph = await build({ absWorkingDir: root, entryPoints, outdir: resolve(root, ".local/delivery-manifest"), bundle: true, packages: "external", platform: "node", format: "cjs", write: false, metafile: true, logLevel: "silent" });
   const imports = new Set<string>();
   for (const input of Object.keys(graph.metafile!.inputs)) {
     const path = relative(root, resolve(root, input)).split(sep).join("/");

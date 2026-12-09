@@ -18,6 +18,7 @@ docs/
   local-testing.md       Verification guidance
   deployment.md          Current deployment entry point
   test-auto-deployment.md TEST release gates
+  prod-auto-deployment.md PROD release gates and activation
   specs/                 Maintained product behavior
   plans/                 Implementation plans
   operations/            Backup, restore, and repair procedures
@@ -45,7 +46,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 | Family cashflow behavior | [Spending](specs/spending.md), [education reserve](specs/education-reserve.md) |
 | Verification | [Local testing](local-testing.md): commands, focused checks, user-login handoff, and all five viewport requirements; specifications define behavioral acceptance criteria |
 | Current progress | [Roadmap](roadmap.md): implemented/pending work and outstanding acceptance |
-| Deployment | [TEST automatic deployment](test-auto-deployment.md): release gates and recovery; [deployment](deployment.md): current operational entry point; [historical TEST releases](releases/test-release-history.md): dated delivery evidence and one-time procedures |
+| Deployment | [TEST automatic deployment](test-auto-deployment.md) and [PROD automatic deployment](prod-auto-deployment.md): release gates, activation and recovery; [deployment](deployment.md): current operational entry point; [historical TEST releases](releases/test-release-history.md): dated delivery evidence and one-time procedures |
 | Backup and repair | [Backup and restore](operations/backup-restore.md), [Kernel NTA repair](operations/kernel-nta-repair.md); data changes and migration application require separate authorization |
 | Development skills | [Superpowers](operations/superpowers.md): installed version, desktop coverage, daily prompts, helper caveats, and recovery controls |
 
@@ -55,7 +56,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 
 - The [PROD preparation main-integration receipt](releases/2026-12-07-prod-preparation-main-integration.md) records local R5/R7 fast-forward integration, frozen refs, executable-tree equality and the source-only CI delivery boundary; issue #149 owns exact remote/CI acceptance. No TEST takeover or AWS operation is included.
 
-New TEST and PROD run at their final domains. [R6/TEST R10 acceptance](releases/2026-12-08-test-publisher-handover.md) records old publisher retirement, history-preserving test takeover and the successful automatic publication of ec44c6f. PROD/main and schedules were preserved; data matched the fresh retry checkpoint. Subsequent [legacy retirement](releases/2026-12-08-legacy-stack-retirement.md) deleted the old application/delivery stacks and revoked temporary IAM permissions; data, certificates (including the reused web certificate) and the operator stack remain retained. Retained-resource disposition and PROD steady-release qualification remain separate.
+New TEST and PROD run at their final domains. [R6/TEST R10 acceptance](releases/2026-12-08-test-publisher-handover.md) records old publisher retirement, history-preserving test takeover and the successful automatic publication of ec44c6f. PROD/main and schedules were preserved; data matched the fresh retry checkpoint. Subsequent [legacy retirement](releases/2026-12-08-legacy-stack-retirement.md) deleted the old application/delivery stacks and revoked temporary IAM permissions; data, certificates (including the reused web certificate) and the operator stack remain retained. Retained-resource disposition remains separate. [PROD automatic deployment](prod-auto-deployment.md) reuses TEST release gates for main; local implementation is separate from activation and first hosted qualification. The [December 9 deployment and scheduled execution acceptance](releases/2026-12-09-isolation-runtime-acceptance.md), tracked by [issue #148](https://github.com/bluewuxi/family-ledger/issues/148), records TEST d36f593 automatic retry success, approval version 4, actual PROD five-task execution and preservation of thirteen historical holiday dates. Real-user PROD acceptance is complete by December 9 user report; normal PROD release qualification remains pending.
 
 - The [R5 version reconciliation and merge checklist](releases/2026-12-07-r5-version-reconciliation.md) inventories legacy/main/feature refs and records F1-F4 corrections, local validation and independent review. Preserve that historical evidence and the exact R3-qualified IAM catalog exception. The current design/plan own the revised R7/R8a order; clean-source freeze, baseline registration, integration and later operations retain separate gates. Independently owned recovery work is preserved.
 

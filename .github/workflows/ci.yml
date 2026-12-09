@@ -12,18 +12,35 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      mode: ${{ steps.selection.outputs.mode }}
+      deployment: ${{ steps.selection.outputs.deployment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: ./.github/actions/validate
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          selection: auto
+          node-version: 22
+      - id: selection
+        name: Classify before installing dependencies
+        env:
+          CI_SKIP_PREFLIGHT: 'true'
+        run: node --experimental-strip-types scripts/verification/ci-cli.ts auto
+      - uses: ./.github/actions/validate
+        if: steps.selection.outputs.mode != 'documentation'
   deploy-fl-test:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/fl-test-rebuild' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
+    if: needs.build.outputs.deployment != 'skip' && github.event_name == 'push' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/deploy-fl-test.yml
+  deploy-fl-prod:
+    needs: build
+    if: needs.build.outputs.deployment != 'skip' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.FL_PROD_AUTO_DEPLOY_ENABLED == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-fl-prod.yml

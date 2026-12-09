@@ -4,7 +4,7 @@
 
 PROD uses the original real-data Supabase RDB and independently created fl-prod AWS resources. New TEST uses fl-test resources and its separately restored database. Both have active runtime and five enabled schedules. Legacy original-RDB functions and schedules have been removed with the old application stack. PROD remains at [fund.kidrawer.com](https://fund.kidrawer.com) / [fund-api.kidrawer.com](https://fund-api.kidrawer.com). R9 now serves new TEST at [test-fund.kidrawer.com](https://test-fund.kidrawer.com) / [test-fund-api.kidrawer.com](https://test-fund-api.kidrawer.com).
 
-The accepted executable main commit is acff1c6839a547024e54660efbb9d67c29b8b7a8 (CI #75). The [implementation plan](plans/2026-12-04-aws-project-environment-isolation.md#r8-prod-dependency-migration-and-handover) and [runbook](operations/fl-test-rebuild.md#independent-prod-creation-preparation) own the staged operations. The generic deploy:fl-prod-prepare entry remains disconnected-only; later binding/activation/domain steps used scoped private operators and do not create a general PROD release command.
+The accepted executable main commit is acff1c6839a547024e54660efbb9d67c29b8b7a8 (CI #75). The [implementation plan](plans/2026-12-04-aws-project-environment-isolation.md#r8-prod-dependency-migration-and-handover) and [runbook](operations/fl-test-rebuild.md#independent-prod-creation-preparation) own the staged operations. The generic deploy:fl-prod-prepare entry remains disconnected-only; later binding/activation/domain steps used scoped private operators. The [PROD automatic publisher](prod-auto-deployment.md) now has a local main-only implementation using the shared TEST release gates; activation and first hosted publication remain pending.
 
 ## Launch and database lifecycle
 
@@ -18,6 +18,8 @@ R9 [acceptance](releases/2026-12-08-test-domain-cutover.md) covers TEST HTTPS, h
 
 ## Branch and release ownership
 
+The [December 9 acceptance](releases/2026-12-09-isolation-runtime-acceptance.md) supersedes the initial TEST publication checkpoint with d36f593, CI #85 attempt 2 and complete approval version 4. Actual PROD five-task execution is verified separately from TEST deployment; historical holiday exceptions are preserved. [Issue #148](https://github.com/bluewuxi/family-ledger/issues/148) tracks the December 9 user-reported completion of PROD real-user acceptance and the remaining normal PROD release qualification.
+
 The maintained release branches are `main` for PROD and `test` for isolated TEST. Use the task's selected checkout; neither branch ownership nor a successful CI run grants deployment, migration or data-copy authorization.
 
 Development uses a local `codex/<topic>` task branch from a confirmed `test` baseline under [task-branch guidance](project-workflow.md#task-branches). Task commits/pushes are not TEST integration or release qualification. Explicit TEST delivery authorizes integration of the selected task scope; main promotion remains separate. A generic task-branch push grants no TEST publication or PR creation, and direct maintenance-branch edits need an explicit bounded exception.
@@ -26,14 +28,14 @@ Repository delivery is TEST-first for every change, including documentation, ins
 
 | Branch | Validation and release path | Evidence boundary |
 | --- | --- | --- |
-| `main` | CI validation; PROD remains under the separately authorized operator procedure | The current main CI has no automatic PROD publisher; a main push is not PROD deployment |
+| `main` | CI, followed by the isolated PROD publisher after its separate activation | The local main-only route requires successful CI, its PROD switch/Environment and all release gates; live activation/first publication remain pending |
 | `test` | CI followed by the isolated `fl-test` publisher when its enable switch, protected configuration and release gates permit it | Inspect the actual test-branch workflows and run evidence; no legacy publisher fallback |
 
 Read-only GitHub source inspection on 2026-12-08 confirmed that [main CI](https://github.com/bluewuxi/family-ledger/blob/main/.github/workflows/ci.yml) still carries the earlier feature-ref TEST condition, while [test CI](https://github.com/bluewuxi/family-ledger/blob/test/.github/workflows/ci.yml) and its [isolated publisher](https://github.com/bluewuxi/family-ledger/blob/test/.github/workflows/deploy-fl-test.yml) use `refs/heads/test` and the `fl-test` Environment. The legacy publisher is retired in this main source. These branch-specific definitions can differ during integration; do not copy one branch's workflow into another or infer successful execution, switch state, live permissions or completed operational qualification from YAML. Existing dated cutover evidence retains its original limits.
 
 ## Automatic TEST delivery
 
-Routine `test` pushes use the branch-specific isolated TEST pipeline above, subject to its configured gates. See [TEST automatic deployment](test-auto-deployment.md) and the [isolated deployment runbook](operations/fl-test-rebuild.md#failure-recovery-and-later-transitions) for release qualification and independent changes. Do not duplicate a running workflow with a local deployment or use retired legacy bootstrap/register commands for the new target. Historical release evidence and one-time procedures are maintained in [historical TEST releases](releases/test-release-history.md); they do not bypass current release gates. Production remains operator-run.
+Routine `test` pushes use the branch-specific isolated TEST pipeline above, subject to its configured gates. See [TEST automatic deployment](test-auto-deployment.md) and the [isolated deployment runbook](operations/fl-test-rebuild.md#failure-recovery-and-later-transitions) for release qualification and independent changes. Do not duplicate a running workflow with a local deployment or use retired legacy bootstrap/register commands for the new target. Historical release evidence and one-time procedures are maintained in [historical TEST releases](releases/test-release-history.md); they do not bypass current release gates. PROD follows the [separately activated automatic route](prod-auto-deployment.md); before activation, main remains validation-only.
 
 ## Frontend
 
@@ -94,11 +96,11 @@ corepack pnpm deploy:infra:test
 corepack pnpm deploy:web:test
 ```
 
-Production uses the same sequence with the `:prod` suffix after creating a local `infra/aws/parameters.prod.json` from `parameters.prod.example.json`.
+These legacy deploy-aws.ts commands are retired in the rebuilt lineage and must not be used for current PROD. Initial PROD preparation remains deploy:fl-prod-prepare only; normal publication uses the [main-only automatic route](prod-auto-deployment.md) after its separate qualification/activation.
 
 ## Scheduled Jobs
 
-This section documents configured default schedules and retry policy. Production remains operator-run; its current activation/configuration checks are recorded in the [PROD schedules/domain receipt](releases/2026-12-08-prod-schedules-and-domains.md), with first executions still pending observation.
+This section documents configured default schedules and retry policy. Release activation is tracked separately in the [PROD contract](prod-auto-deployment.md); activation/configuration checks are recorded in the [PROD schedules/domain receipt](releases/2026-12-08-prod-schedules-and-domains.md). Actual five-task execution is verified by the [December 9 read-only observation](releases/2026-12-09-isolation-runtime-acceptance.md#prod-scheduled-execution), including snapshot success after retries. Thirteen user-confirmed historical holiday dates remain pending and untouched; invocation success does not certify historical completeness.
 
 Scheduled jobs use EventBridge Scheduler, not EventBridge Rules, so cron expressions are evaluated in the configured timezone instead of being hand-converted to UTC. The default timezone is `Asia/Shanghai`. Shared instant/calendar/business-date conventions are maintained in the [time policy](time-policy.md).
 

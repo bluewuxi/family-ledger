@@ -1,8 +1,17 @@
 import { assertCodeOnlyChanges, assertManifest, type JsonObject, type Manifest } from "../deployment-policy";
-import { verifiedContext, type VerifiedBoundTarget } from "./target";
+import { verifiedContext, type VerifiedBoundTarget, type RebuildTarget, type InfrastructureExpectations } from "./target";
 
-export function assertFeatureDeliveryEvent(env: Record<string, string | undefined>): void {
-  if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REF !== "refs/heads/codex/fl-test-rebuild" || !["push", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME ?? "") || env.FL_TEST_AUTO_DEPLOY_ENABLED !== "true") throw new Error("New TEST code delivery is disabled or outside the approved feature event.");
+export function assertDeliveryEvent(env: Record<string, string | undefined>, environment: "test" | "prod"): void {
+  const branch = environment === "prod" ? "main" : "test";
+  if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REF !== `refs/heads/${branch}` || !["push", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME ?? "") || env[`FL_${environment.toUpperCase()}_AUTO_DEPLOY_ENABLED`] !== "true") throw new Error("Code delivery is disabled or outside the approved environment event.");
+}
+export function assertDeliveryTarget(target: RebuildTarget, expected: InfrastructureExpectations, environment: "test" | "prod"): void {
+  const branch = environment === "prod" ? "main" : "test";
+  if (target.identity.environment !== environment || expected.environment !== environment || target.branch !== branch || expected.branch !== branch || expected.roleArn !== `arn:aws:iam::${expected.accountId}:role/fl-${environment}-delivery-role`) throw new Error("CI target or role differs from the selected release environment.");
+}
+
+export function assertTestDeliveryEvent(env: Record<string, string | undefined>): void {
+  assertDeliveryEvent(env, "test");
 }
 export interface ReleaseManifests { migrations: Manifest; infrastructure: Manifest; delivery: Manifest }
 export interface CodeReleaseDependencies {
@@ -20,7 +29,8 @@ export interface CodeReleaseDependencies {
   publishAndVerify(): Promise<{ status: "accepted"; commit: string; digest: string }>;
   save(kind: "status" | "success", evidence: Record<string, unknown>): Promise<void>;
 }
-export async function releaseNewTestCode(proof: VerifiedBoundTarget<"code-release">, dependencies: CodeReleaseDependencies): Promise<void> {
+export const releaseNewTestCode = releaseCode;
+export async function releaseCode(proof: VerifiedBoundTarget<"code-release">, dependencies: CodeReleaseDependencies): Promise<void> {
   verifiedContext(proof, "code-release");
   await dependencies.authorize("code-release");
   await dependencies.assertHeadCurrent();
@@ -45,7 +55,7 @@ export async function releaseNewTestCode(proof: VerifiedBoundTarget<"code-releas
     await dependencies.save("success", { ...evidence });
   } catch {
     await dependencies.save("status", { status: "failed", acceptance: "incomplete" });
-    throw new Error("New TEST release failed; no automatic rollback or manual fallback is authorized.");
+    throw new Error("Release failed; no automatic rollback or manual fallback is authorized.");
   } finally { await dependencies.assertQuiescent(); await unlock(); }
 }
 export function isEmptyCodeChangeSet(status: string, reason: string | undefined, changes: readonly unknown[]): boolean {

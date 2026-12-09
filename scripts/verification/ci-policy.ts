@@ -1,10 +1,19 @@
-import { normalizePath, privatePath } from '../coding-environment/paths';
+import { normalizePath, privatePath } from '../coding-environment/paths.ts';
 
 export interface CiSelection { mode: 'full' | 'documentation'; reasons: string[] }
-export function narrativePath(path: string): boolean {
-  try { if (normalizePath(path) !== path || privatePath(path) || path.split('/').at(-1)?.toLowerCase() === 'agents.md') return false; }
+export function nonDeploymentPath(path: string): boolean {
+  try { if (normalizePath(path) !== path || privatePath(path)) return false; }
   catch { return false; }
-  return path === 'README.md' || path === 'docs/README.md' || /^docs\/(?:plans|releases)\/.+\.md$/.test(path);
+  // Markdown instructions and client configuration are not application release inputs.
+  return /\.md$/i.test(path) || ['.codex/config.toml', '.opencode/opencode.jsonc', 'opencode.json', 'opencode.jsonc'].includes(path);
+}
+export function classifyDeploymentChanges(paths: string[], complete: boolean): 'required' | 'skip' {
+  return complete && paths.length > 0 && paths.every(nonDeploymentPath) ? 'skip' : 'required';
+}
+export function narrativePath(path: string): boolean {
+  try { if (normalizePath(path) !== path || privatePath(path) || path.split('/').some(part => part.startsWith('.') || /^(?:agents|skill)\.md$/i.test(part))) return false; }
+  catch { return false; }
+  return path === 'README.md' || /^docs\/.+\.md$/.test(path);
 }
 export function classifyCiChanges(paths: string[], complete: boolean): CiSelection {
   if (!complete) return { mode: 'full', reasons: ['Change discovery is incomplete.'] };

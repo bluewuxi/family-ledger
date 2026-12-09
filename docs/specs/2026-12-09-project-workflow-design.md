@@ -48,7 +48,10 @@ flowchart TD
     F --> T[End at requested scope]
     O --> T
     R --> T
-    S --> T
+    S --> Z{Authorized main promotion and PROD publisher activated?}
+    Z -->|Yes| AA[main CI success then isolated PROD code publication]
+    Z -->|No| T
+    AA --> T
 ```
 
 The unresolved-boundary path continues only work that is already authorized and safe; missing authority or review capability leaves the affected gate pending. It is not permission to loop, mutate or spawn a reviewer. Simple tasks need no published risk report or formal plan.
@@ -76,4 +79,4 @@ Development requests preauthorize one local task branch under [task-branch polic
 
 Review this design alongside the actual root/workflow/entry-point diffs, check links and Mermaid paths, and run the reviewed documentation check plus `git diff --check`. Validate changed skills with their validator and applicable reviewed fixtures. No executable change is required; native isolation reruns and application builds do not establish this prose policy's correctness.
 
-Documentation-only task completion is separate from workflow behavior: the isolated TEST publisher currently lacks the legacy early documentation-only return and may build/publish. This design changes no pipeline. Unobserved outcomes stay unverified, known failures must be disclosed, and later release qualification/main promotion retain their evidence gates. No measured time/token savings or expanded M3/client acceptance is claimed.
+Documentation-only task completion is separate from the [CI/CD skip policy](../test-auto-deployment.md#release-contract). Release qualification requires successful CI and the expected publisher skip for the exact commit plus applicable local checks/review. Narrative-only changes may use lightweight CI; instruction/skill/client changes retain full CI while skipping deployment. Omitted code checks and deployment are never reported as passed. Unobserved outcomes stay unverified, known failures must be disclosed, and later release qualification/main promotion retain their evidence gates. No measured time/token savings or expanded M3/client acceptance is claimed.
