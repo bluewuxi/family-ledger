@@ -39,7 +39,7 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
   const runtimeDependencies: RebuildDependencies = { ...preparation, authorize };
   const runtime = createRebuildRuntime(proof, runtimeDependencies);
   let packaged: JsonObject;
-  const backend = createCodeReleaseBackend(aws, { stackId: app.id, account: expectations.accountId, region: inputs.target.appRegion, changeSetName: `release-${required("GITHUB_RUN_ID")}-${required("GITHUB_RUN_ATTEMPT")}`, tags: app.tags }, {
+  const backend = createCodeReleaseBackend(aws, { environment, stackId: app.id, account: expectations.accountId, region: inputs.target.appRegion, changeSetName: `release-${required("GITHUB_RUN_ID")}-${required("GITHUB_RUN_ATTEMPT")}`, tags: app.tags }, {
     requestFile: resolve(directory, "change-request.json"),
     journal: async entry => { await appendFile(resolve(directory, "backend-journal.jsonl"), JSON.stringify(entry) + "\n", { flush: true }); }
   });

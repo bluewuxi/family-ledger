@@ -9,13 +9,14 @@ interface ChangeSet {
   ExecutionStatus: string; NextToken?: string; Changes?: Parameters<typeof import("../deployment-policy").assertCodeOnlyChanges>[0];
 }
 interface Stack { StackId: string; StackName: string; StackStatus: string; ChangeSetId?: string; Tags?: { Key: string; Value: string }[] }
-interface ReleaseScope { stackId: string; account: string; region: string; changeSetName: string; tags: Manifest }
+interface ReleaseScope { environment?: "test" | "prod"; stackId: string; account: string; region: string; changeSetName: string; tags: Manifest }
 interface Options { requestFile: string; journal(entry: Record<string, unknown>): Promise<void>; pause?: (ms: number) => Promise<void>; maxPolls?: number }
 
 /** One attempt only. Unknown responses retain the lock; reconciliation is operator-owned. */
 export function createCodeReleaseBackend(aws: AwsCommand, scope: ReleaseScope, options: Options) {
   const prefix = `arn:aws:cloudformation:${scope.region}:${scope.account}:`;
-  if (!/^\d{12}$/.test(scope.account) || !scope.stackId.startsWith(prefix + "stack/fl-test/") || !/^release-[a-zA-Z0-9-]+$/.test(scope.changeSetName)) throw new Error("Invalid code-release scope.");
+  const environment = scope.environment ?? "test", stackName = `fl-${environment}`;
+  if (!["test", "prod"].includes(environment) || !/^\d{12}$/.test(scope.account) || !scope.stackId.startsWith(prefix + `stack/${stackName}/`) || !/^release-[a-zA-Z0-9-]+$/.test(scope.changeSetName)) throw new Error("Invalid code-release scope.");
   const maxPolls = options.maxPolls ?? 400;
   if (!Number.isInteger(maxPolls) || maxPolls < 1 || maxPolls > 400) throw new Error("Invalid release polling limit.");
   const pause = options.pause ?? ((ms: number) => new Promise<void>(done => setTimeout(done, ms)));
@@ -28,13 +29,13 @@ export function createCodeReleaseBackend(aws: AwsCommand, scope: ReleaseScope, o
   async function stack(): Promise<Stack> {
     const rows = (await aws<{ Stacks: Stack[] }>("cloudformation", "describe-stacks", ["--stack-name", scope.stackId])).Stacks;
     const value = rows?.[0];
-    if (rows?.length !== 1 || value.StackId !== scope.stackId || value.StackName !== "fl-test" || canonical(Object.fromEntries((value.Tags ?? []).map(t => [t.Key, t.Value]))) !== canonical(scope.tags)) throw new Error("Release stack ownership drifted.");
+    if (rows?.length !== 1 || value.StackId !== scope.stackId || value.StackName !== stackName || canonical(Object.fromEntries((value.Tags ?? []).map(t => [t.Key, t.Value]))) !== canonical(scope.tags)) throw new Error("Release stack ownership drifted.");
     return value;
   }
   async function change(): Promise<ChangeSet> {
     if (!receipt?.durable) throw new Error("Release receipt is missing or not durable.");
     const value = await aws<ChangeSet>("cloudformation", "describe-change-set", ["--change-set-name", receipt.id, "--stack-name", scope.stackId]);
-    if (value.ChangeSetId !== receipt.id || value.StackId !== scope.stackId || value.StackName !== "fl-test" || value.NextToken) throw new Error("Release change-set identity or preview is incomplete.");
+    if (value.ChangeSetId !== receipt.id || value.StackId !== scope.stackId || value.StackName !== stackName || value.NextToken) throw new Error("Release change-set identity or preview is incomplete.");
     return value;
   }
   function completed(c: ChangeSet, s: Stack): boolean { return c.Status === "CREATE_COMPLETE" && c.ExecutionStatus === "EXECUTE_COMPLETE" && s.ChangeSetId === receipt?.id && s.StackStatus === "UPDATE_COMPLETE"; }
