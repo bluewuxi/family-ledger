@@ -1,7 +1,9 @@
 # First PROD Automatic Deployment Acceptance
 
-**Date:** 2026-12-09 (Pacific/Auckland).  
-**Tracking:** [Issue #148](https://github.com/bluewuxi/family-ledger/issues/148), [R11](../plans/2026-12-04-aws-project-environment-isolation.md#r11-prod-automatic-code-publication).  
+**Date:** 2026-12-09 (Pacific/Auckland).
+
+**Tracking:** [Issue #148](https://github.com/bluewuxi/family-ledger/issues/148), [R11](../plans/2026-12-04-aws-project-environment-isolation.md#r11-prod-automatic-code-publication).
+
 **Status:** Accepted. The main-only PROD publisher is enabled and its first production publication passed all release gates.
 
 ## TEST-first source delivery
