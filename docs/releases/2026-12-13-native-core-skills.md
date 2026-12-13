@@ -1,8 +1,8 @@
-# Native Skills and Workflow TEST Delivery
+# Native Skills and Workflow Delivery
 
 **Date:** 2026-12-13 (Pacific/Auckland).
 **Tracking:** [Issue #153](https://github.com/bluewuxi/family-ledger/issues/153), [implementation plan](../plans/2026-12-13-native-core-skills.md).
-**Status:** TEST source accepted by hosted CI and automatic publication. No main promotion.
+**Status:** TEST and main source accepted by hosted CI and their automatic publishers.
 
 ## Source and validation
 
@@ -21,6 +21,14 @@ Root lint/typecheck/build, documentation checker fixtures/consistency, coding-en
 
 The mixed code/instruction scope selected full CI and configured automatic TEST handling. The documentation-only receipt follow-up does not change the accepted application/runtime inputs; its final ref and hosted classification are recorded in the task issue.
 
+## Main promotion
+
+After TEST acceptance, the user separately authorized promotion to main. Merge commit `657f60c2daf816faedf4fe9907746900995d7a9b` preserves main history and has exactly the accepted TEST `b48846e78c7ae065cd6f243d4ef1189fc015564b` tree. No additional code or configuration was introduced by the merge.
+
+[CI #95](https://github.com/bluewuxi/family-ledger/actions/runs/49050145216) passed full `build` validation, including root lint/typecheck/build, documentation fixtures and all 23 registered checks. `deploy-fl-prod / validate` and `deploy-fl-prod / deploy` succeeded; TEST publication was skipped. The observed automatic publisher result includes its existing bound-source, release and runtime/static acceptance gates; no separate manual cloud-state inspection is claimed.
+
+The documentation-only final receipt follows the same TEST-first route. Its exact final refs and hosted documentation classifications are recorded in the task issue; it changes no accepted code/configuration inputs.
+
 ## Boundaries
 
-The user explicitly authorized the task issue/summary, commit, TEST integration/push and CI tracking. Main promotion, global configuration changes, migrations, independent infrastructure/data operations and manual deployment remain excluded. No UI behavior changed; product visual acceptance is not applicable. Bounded native OpenCode acceptance and its limits remain in the implementation plan.
+The initial authorization covered the task issue/summary, commit, TEST integration/push and CI tracking; the subsequent request separately authorized main promotion through the already enabled automatic PROD route. No global configuration change, migration, independent infrastructure/data operation or manual deployment was performed. No UI behavior changed; product visual acceptance is not applicable. Bounded native OpenCode acceptance and its limits remain in the implementation plan.
