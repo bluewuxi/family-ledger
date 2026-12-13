@@ -1,6 +1,6 @@
 # Native Core Skills Implementation Plan
 
-**Status:** Implemented and delivered to TEST. Native retests, final review corrections, affected verification and independent follow-up passed within the limits below; [CI and automatic TEST publication](../releases/2026-12-13-native-core-skills.md) passed. No main promotion.
+**Status:** Implemented and delivered through TEST to main. Native retests, final review corrections, affected verification and independent follow-up passed within the limits below; [CI and automatic TEST/PROD publication](../releases/2026-12-13-native-core-skills.md) passed.
 **Created:** 2026-12-13 (Pacific/Auckland).
 **Tracking:** [Issue #153](https://github.com/bluewuxi/family-ledger/issues/153).
 **Goal:** Keep critical project rules compact and resident, load workflow/skills by task phase, and maintain native skill metadata/references through existing offline tooling with plugin-free, root-only OpenCode configuration.
@@ -8,7 +8,7 @@
 
 ## Scope and authorization
 
-The user approved skill/workflow maintenance, root compaction/root-only OpenCode instructions, native acceptance using the existing default model and public fixture payload, and targeted fixes/retests for phase reading and project permission evaluation. Work uses `codex/native-core-skills` from local `test` at `bb0b6e1ee1bd2e951530b454106bd5c214a899fd`. Existing changes belong to this task. The user subsequently authorized task submission, integration into test, its push and CI tracking under the project workflow, including configured automatic TEST handling. Main promotion, global configuration changes, migrations, independent infrastructure/data operations and manual deployment remain outside scope. Restore configured project permission boundaries without broadening them or changing model defaults.
+The user approved skill/workflow maintenance, root compaction/root-only OpenCode instructions, native acceptance using the existing default model and public fixture payload, and targeted fixes/retests for phase reading and project permission evaluation. Work uses `codex/native-core-skills` from local `test` at `bb0b6e1ee1bd2e951530b454106bd5c214a899fd`. Existing changes belong to this task. The user subsequently authorized task submission, integration into test, its push and CI tracking under the project workflow, including configured automatic TEST handling, then separately authorized main promotion through the already enabled PROD route. Global configuration changes, migrations, independent infrastructure/data operations and manual deployment remain outside scope. Restore configured project permission boundaries without broadening them or changing model defaults.
 
 ## Tasks and acceptance
 
@@ -19,7 +19,7 @@ The user approved skill/workflow maintenance, root compaction/root-only OpenCode
 5. Select the metadata/reference check for skill entry Markdown without application builds; keep code/configuration and executable skill-resource checks. Cover all four names, Windows separators and mixed changes in the existing coding-environment fixtures.
 6. Validate the final code state with root lint/typecheck/build and a reviewed batch of affected documentation, coding-environment, tooling and input-evidence fixtures. Retain earlier results only for unchanged inputs; do not make the earlier 21-check batch a recurring skill-edit requirement. Review changed effects/fingerprints before updating the registry. Apply independent L2 follow-up review to the new validation/selection logic together with retained whole-scope coverage.
 
-7. Commit the reviewed task with its issue reference, fast-forward the matching test baseline, push only test and observe the exact hosted CI/automatic TEST outcome. Preserve main and global configuration; report blocked automation without manual fallback. Record actual delivery evidence under docs/releases.
+7. Commit the reviewed task with its issue reference, fast-forward the matching test baseline and observe its hosted CI/automatic TEST outcome. Under the subsequent main authorization, promote the exact accepted tree while preserving main history and observe main CI/automatic PROD publication. Preserve global configuration and report blocked automation without manual fallback. Record actual delivery evidence under docs/releases.
 
 ## Completion evidence
 
