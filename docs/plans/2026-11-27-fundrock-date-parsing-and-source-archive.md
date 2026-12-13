@@ -1,6 +1,6 @@
 # FundRock Date Parsing and Source Archive Implementation Plan
 
-> **For agentic workers:** After implementation is authorized, use `superpowers:executing-plans` for inline execution. Apply the repository compatibility rules, track the checkboxes, and do not commit automatically. Delegation requires applicable authorization.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented and [deployed to TEST](../releases/2026-11-28-fundrock-test-delivery.md) in commit `2389a81cdcebcdb66c640d449c0fa75fb44f37f8`, with separately authorized infrastructure application, verification and registration. Local lint/typecheck/build, core and focused checks, documentation review, independent code review and automatic publication checks passed. The user explicitly approved FundRock as-of NAV valuation with actual-date provenance and a read-only audit; see the original [execution evidence](../releases/2026-11-27-fundrock-nav-and-source-archive.md). The delivery invokes no further historical backfill/recalculation and leaves the thirteen confirmed closure/holiday dates untouched. Scoped authenticated notice acceptance subsequently passed at all five required viewports; see the delivery evidence for coverage limits.
 

@@ -1,6 +1,6 @@
 # Manual Testing Follow-up Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` for sequential execution in the existing checkout. Follow the project compatibility rules instead of generic worktree, commit, or deployment steps. Delegation is not required by this plan.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented locally; active migration applied and verified on TEST. Administrator browser acceptance completed within the read-only scope below. Restricted-viewer acceptance is user-deferred; deployment and migration approval registration remain pending.
 

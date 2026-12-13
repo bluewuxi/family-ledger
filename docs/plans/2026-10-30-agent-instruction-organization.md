@@ -1,6 +1,6 @@
 # Agent Instruction Organization Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` for inline execution or `superpowers:subagent-driven-development` if that execution method is selected. Follow the project's compatibility rules; the skill does not authorize commits, worktrees, or delivery. Track execution with the checkboxes below.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Goal:** Make root agent instructions a concise project entry point while preserving every active requirement in its appropriate maintained source.
 
@@ -165,7 +165,7 @@ The source locations for final clause-level checks are:
 | Global schedule priority, FundRock-only refresh option, timezone and scheduled-time payload/defaults | [Scheduled Jobs](../deployment.md#scheduled-jobs) |
 | Daily-change date/kind eligibility, total-assets denominator and prohibited substitutes, unavailable values, both connected curves/gaps/colors/hover, explicit-change protection | [Dashboard Composition and Trends](../specs/investment-overview.md#dashboard-composition-and-trends), [Dashboard Read API](../api.md#dashboard-read-api) |
 | Focused verification, delivery/Refs/closure, migration procedure, gates and registration | [Local validation](../local-testing.md#validation), [Workflow](../project-workflow.md), unchanged [TEST contract](../test-auto-deployment.md) |
-| Seven Superpowers compatibility areas, activation/upgrade procedure, desktop evidence and open CLI gap | [Compatibility](../project-workflow.md#superpowers-compatibility), [operating guidance](../operations/superpowers.md) |
+| Seven Superpowers compatibility areas, activation/upgrade procedure, desktop evidence and open CLI gap | [Compatibility](../project-workflow.md#client-and-skill-compatibility), [operating guidance](../releases/superpowers-history.md) |
 
 Historical relocations were limited to encountered material: FundRock repair provenance and the 2026-10-08 snapshot implementation boundary moved to `docs/releases/test-release-history.md`; architecture now links the existing dated snapshot cutover, with the staged summary preserved there. The cleanup decision's disabled state is explicitly historical. `docs/roadmap.md` changed only the contract-location reference; no deployment or acceptance status changed. No historical evidence was newly executed or revalidated.
 

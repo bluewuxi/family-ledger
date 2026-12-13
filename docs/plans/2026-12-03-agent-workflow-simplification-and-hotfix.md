@@ -5,7 +5,7 @@
 **Goal:** Remove contradictory and duplicated guidance, reduce avoidable agent execution costs, and define a dedicated hotfix workflow while preserving agent/client/model independence and existing safety boundaries.
 **Architecture:** Keep one maintained owner for each policy. Use thin entry points, risk-based workflow selection, scoped source loading and evidence-based completion; keep client and model selection outside the shared workflow.
 **Format:** English Markdown, existing documentation checks and manual scenario review. No new runtime, framework or configuration format.
-**Spec and governing sources:** The accepted audit direction recorded below, [root instructions](../../AGENTS.md), [Project Workflow](../project-workflow.md), [local testing](../local-testing.md), [coding environment operations](../operations/coding-environment.md), [model-agnostic design](../specs/2026-12-01-model-agnostic-coding-environment-design.md), [Superpowers guidance](../operations/superpowers.md) and [TEST delivery contract](../test-auto-deployment.md).
+**Spec and governing sources:** The accepted audit direction recorded below, [root instructions](../../AGENTS.md), [Project Workflow](../project-workflow.md), [local testing](../local-testing.md), [coding environment operations](../operations/coding-environment.md), [model-agnostic design](../specs/2026-12-01-model-agnostic-coding-environment-design.md), [Superpowers guidance](../releases/superpowers-history.md) and [TEST delivery contract](../test-auto-deployment.md).
 
 > Execution follows the repository's proportional workflow and documentation-only validation rules. These coupled Markdown tasks run inline with one final independent review under the applicable execution skill. Neither this plan nor a Superpowers template expands the original user's scope.
 
@@ -51,7 +51,7 @@ Keeping all copies and correcting only stale sentences would leave the maintenan
 | `docs/project-workflow.md` | Bootstrap, workflow selection, hotfix procedure, review, authorization and completion | The complete execution policy |
 | `docs/local-testing.md` | Reviewed commands/effects, verification procedures and login/viewports | Links to workflow applicability and delivery ownership |
 | `docs/operations/coding-environment.md` | Client integration, portable handoff and observed native coverage | Current limitations, without model routing |
-| `docs/operations/superpowers.md` | Installed versions, upstream compatibility observations and coverage | Links to the shared execution policy |
+| Historical plugin evidence, then `docs/operations/superpowers.md`; now [superpowers history](../releases/superpowers-history.md) | Dated installed versions, upstream compatibility observations and coverage | Links to the shared execution policy; not current operating guidance |
 | `.agents/skills/ledger-workflow/SKILL.md` and existing command Markdown | Thin routing to maintained owners | Applicable paths and scope reminders, without copied procedures |
 | `docs/roadmap.md` | Current implementation progress and outstanding acceptance | Links to dated evidence |
 | `docs/README.md` | Navigation and source responsibility | Concise plan purpose/status, without duplicated feature completion histories |

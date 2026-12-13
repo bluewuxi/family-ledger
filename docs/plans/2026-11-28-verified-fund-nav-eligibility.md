@@ -1,6 +1,6 @@
 # Verified Fund NAV Eligibility Implementation Plan
 
-> **For agentic workers:** Do not execute this withdrawn proposal. The user declined special Adminis carry eligibility on November 28. The remaining proposal is retained as history, not an implementation handoff.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Superseded; withdrawn following the user's scope clarification. No implementation or snapshot recalculation was performed.
 
@@ -14,7 +14,7 @@ The Adminis inputs are manually obtained evidence for specified historical dates
 
 **Tech stack:** Existing strict TypeScript, `decimal.js`, Supabase server clients, shared snapshot calculations, and reviewed fixture scripts.
 
-**Spec/contract owners:** [Market data and snapshot recovery](../specs/market-data-and-snapshot-recovery.md), [market data](../data-model.md#market-data-foundation), [snapshot persistence](../data-model.md#portfolio-valuation-snapshots), [investment overview](../specs/investment-overview.md#snapshot-recovery), [time policy](../time-policy.md), [architecture](../architecture.md#code-organization), and [workflow](../project-workflow.md#superpowers-compatibility). This draft proposes a narrow amendment to the current FundRock-provider-only qualification; it does not change those maintained contracts yet.
+**Spec/contract owners:** [Market data and snapshot recovery](../specs/market-data-and-snapshot-recovery.md), [market data](../data-model.md#market-data-foundation), [snapshot persistence](../data-model.md#portfolio-valuation-snapshots), [investment overview](../specs/investment-overview.md#snapshot-recovery), [time policy](../time-policy.md), [architecture](../architecture.md#code-organization), and [workflow](../project-workflow.md#client-and-skill-compatibility). This draft proposes a narrow amendment to the current FundRock-provider-only qualification; it does not change those maintained contracts yet.
 
 ## Confirmed context and scope
 

@@ -1,6 +1,6 @@
 # Custom Investment Groups Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` for inline execution, or `superpowers:subagent-driven-development` if that execution method is selected. Complete the checkboxes task by task. Project authorization and workflow override generic worktree, commit, and delivery steps.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented and automatically deployed to TEST on 2026-11-06 under issue #134; automated validation and independent review passed. The already-applied schema was registered without SQL replay. See [delivery evidence](../releases/2026-11-06-investment-groups-test-delivery.md). Dual-theme, five-viewport read-only authenticated local acceptance is complete; shared write scenarios were deliberately excluded. See [acceptance evidence](../releases/2026-11-06-investment-groups-local-acceptance.md).
 

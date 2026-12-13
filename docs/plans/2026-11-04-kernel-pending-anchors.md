@@ -2,7 +2,7 @@
 
 **Status:** Implemented and delivered to TEST; migration, idempotent actual-root adoption, registration and automatic delivery verified. Visual acceptance: user-waived for this scope, not passed. Governing contracts: [API](../api.md#kernel-estimate-anchor-api), [data model](../data-model.md#market-data-foundation), [backup](../operations/backup-restore.md).
 
-> Execute inline with superpowers:executing-plans. User authorization covers design, local implementation, migration files and isolated validation only. Omit all commit/delivery steps.
+> Execute inline under the repository-native workflow. User authorization covers design, local implementation, migration files and isolated validation only. Omit all commit/delivery steps.
 
 **Goal:** Save actual roots before NTA publication and block estimates in an unpaired winning root interval.
 

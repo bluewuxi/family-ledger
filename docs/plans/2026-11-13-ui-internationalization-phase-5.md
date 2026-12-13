@@ -1,6 +1,6 @@
 # UI Internationalization Phase 5 Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` for inline execution or `superpowers:subagent-driven-development` if that execution approach is authorized. Apply the repository compatibility rules before either workflow. Track the checkboxes below; do not commit automatically.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Approved. Implementation in progress. The ordinary switch is enabled in the local candidate and passed guest and authenticated functional smoke checks. See [current evidence and remaining checks](../releases/2026-11-13-ui-internationalization-phase-5.md).
 

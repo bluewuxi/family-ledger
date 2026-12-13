@@ -6,7 +6,7 @@ Delivery tracking and final execution evidence: [issue #116](https://github.com/
 
 Deliver the [Superpowers desktop adoption](../plans/2026-10-27-superpowers-adoption.md), operating guide, project compatibility updates, and documentation index/decision references. The user explicitly authorized delivery after the initial local-only adoption.
 
-The [CLI discovery follow-up](../operations/superpowers.md#open-follow-up-cli-skill-discovery) remains open. Terminal sessions and `codex exec` did not discover the skills in the recorded checks; successful desktop skill discovery does not establish CLI acceptance. The operating guide defines impact, observed versions, and closure criteria.
+The [CLI discovery follow-up](superpowers-history.md#open-follow-up-cli-skill-discovery) was open at this delivery. Terminal sessions and `codex exec` did not discover the skills in the recorded checks; successful desktop skill discovery did not establish CLI acceptance. The historical record defines the observed impact, versions, and closure criteria. It is not a current native-skill prerequisite.
 
 The installed plugin is local tooling state. Committing these documents does not install it for other users or deploy it into the application. No application code, dependency, database migration, live data, infrastructure, or CI configuration changes are included.
 

@@ -1,6 +1,6 @@
 # Agent Verification Loop Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` for sequential implementation after implementation is explicitly requested. Use `superpowers:subagent-driven-development` only if delegation is authorized. Follow the project compatibility rules; no automatic commits, branches, worktrees, pushes, or deployments.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented locally; user approved implementation and subsequently authorized the default delivery workflow on 2026-11-03. See [delivery evidence](../releases/2026-11-03-agent-verification-loop.md).
 **Goal:** Make verification discoverable, conservatively selectable, and repeatable while catching deterministic documentation drift.

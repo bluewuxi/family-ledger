@@ -1,6 +1,6 @@
 # Market Data and Snapshot Recovery Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` for a subsequently authorized implementation. Follow the repository workflow and applicable local instructions. This document does not authorize execution, delegation, commits, deployment, or live repair.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented and deployed to TEST — migrations, 39 authorized price writes, snapshot reclassification/repair, registration and automatic delivery verified. Visual acceptance was explicitly waived by the user for this rollout; Kernel NTA estimation-anchor pairing remains pending.
 

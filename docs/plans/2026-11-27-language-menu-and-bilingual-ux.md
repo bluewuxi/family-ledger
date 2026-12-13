@@ -1,6 +1,6 @@
 # Language Menu and Bilingual UX Refinement Implementation Plan
 
-> **For agentic workers:** After implementation is separately authorized, use `superpowers:executing-plans` for inline execution. Use `superpowers:subagent-driven-development` only if delegation is authorized. Apply the repository's Superpowers compatibility rules, track the checkboxes, and do not commit automatically.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented locally. Automated validation, independent review, follow-up fixes and scoped authenticated/isolated acceptance are complete; see the [execution record](../releases/2026-11-27-language-menu-and-bilingual-ux.md) for measured coverage and limits. Commit, push and automatic TEST delivery were subsequently authorized; [issue #141](https://github.com/bluewuxi/family-ledger/issues/141) tracks the identified commit and workflow verification.
 

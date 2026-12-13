@@ -1,6 +1,6 @@
 # UI Internationalization Phase 2 Implementation Plan
 
-> **For agentic workers:** After explicit implementation authorization, use `superpowers:executing-plans` for inline execution or `superpowers:subagent-driven-development` if delegated execution is selected. Follow the checkboxes and project compatibility rules; no automatic commits or worktrees.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented — locally validated; Phase 2 local visual acceptance complete. See [execution evidence](../releases/2026-11-07-ui-internationalization-phase-2.md).
 
@@ -10,7 +10,7 @@
 
 **Tech Stack:** Existing React 19, TypeScript, Vite, i18next 26.7.2, react-i18next 17.1.13, pnpm and reviewed assertion/esbuild fixtures. No new runtime dependency or test framework.
 
-**Spec:** [Approved overall design](../specs/2026-11-07-ui-internationalization-design.md), [phased roadmap](2026-11-07-ui-internationalization-roadmap.md), [maintained foundation](../specs/ui-internationalization.md), [frontend guidelines](../frontend-guidelines.md), [Auth](../auth.md), and [investment-group behavior](../specs/investment-overview.md#custom-investment-groups-local-implementation).
+**Spec:** [Approved overall design](../specs/2026-11-07-ui-internationalization-design.md), [phased roadmap](2026-11-07-ui-internationalization-roadmap.md), [maintained foundation](../specs/ui-internationalization.md), [frontend guidelines](../frontend-guidelines.md), [Auth](../auth.md), and [investment-group behavior](../specs/investment-overview.md#custom-investment-groups).
 
 ## Baseline, prerequisite evidence and authority
 
@@ -18,7 +18,7 @@ Planning baseline: clean `test` checkout at `7bdcd5061177e66b8feda012b8f9fcaf7e7
 
 [Phase 1 evidence](../releases/2026-11-07-ui-internationalization-phase-1.md) records the three i18n checks, affected regressions, lint/typecheck/build, independent review and scoped bilingual/theme/five-viewport foundation acceptance. Its logout/storage behavior used fixtures; its visual evidence covered the synthetic foundation panel, not migrated workflows. Those limits are not Phase 2 acceptance. The existing public gate and formatter signatures are implemented and reusable. Phase 1 delivery authorization does not extend to this phase.
 
-Read [root AGENTS.md](../../AGENTS.md), [web](../../apps/web/AGENTS.md), [shared](../../packages/shared/AGENTS.md) and [scripts](../../scripts/AGENTS.md), plus [workflow](../project-workflow.md#superpowers-compatibility), [architecture](../architecture.md#code-organization), [API response contract](../api.md#response-contract), the investment-group API section, [group design](../specs/2026-11-06-investment-groups-design.md), [time policy](../time-policy.md), [financial values](../data-model.md#financial-values), [frontend guidelines](../frontend-guidelines.md) and [local testing](../local-testing.md#authenticated-browser-acceptance). API instructions were inspected during planning; no API implementation change is currently needed.
+Read [root AGENTS.md](../../AGENTS.md), [web](../../apps/web/AGENTS.md), [shared](../../packages/shared/AGENTS.md) and [scripts](../../scripts/AGENTS.md), plus [workflow](../project-workflow.md#client-and-skill-compatibility), [architecture](../architecture.md#code-organization), [API response contract](../api.md#response-contract), the investment-group API section, [group design](../specs/2026-11-06-investment-groups-design.md), [time policy](../time-policy.md), [financial values](../data-model.md#financial-values), [frontend guidelines](../frontend-guidelines.md) and [local testing](../local-testing.md#authenticated-browser-acceptance). API instructions were inspected during planning; no API implementation change is currently needed.
 
 The subsequent user request authorizes Phase 2 implementation, validation and review. No new dependencies were required. Issues, commits, pushes, deployments, migrations, shared TEST writes and later-phase planning remain excluded.
 
