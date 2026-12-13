@@ -1,6 +1,6 @@
 # Rules Review and Remediation Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` for proportional inline execution after implementation is requested. Follow [Project Workflow](../project-workflow.md); this plan does not authorize commits, pushes, deployment, migrations, or live-data changes. Track the steps below without creating separate plans for each document.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented for documentation scope on 2026-10-31. Tasks 1-6 completed; G1-G4 remain open and outside execution scope.
 
@@ -186,7 +186,7 @@ Preserve the current active-role plus scrypt gate and no-store responses. Before
 | [Investment overview](../specs/investment-overview.md) | Preserve daily movement, profit, full-curve/daily-hover contracts |
 | [Spending](../specs/spending.md) | Resolve identity-lock exception and historical cutover wording |
 | [Education reserve](../specs/education-reserve.md) | Preserve arithmetic/domain separation; clarify source-leg example if needed |
-| [Superpowers operations](../operations/superpowers.md) | Preserve dated coverage and compatibility ownership; no tooling changes |
+| [Superpowers operations](../releases/superpowers-history.md) | Preserve dated coverage and compatibility ownership; no tooling changes |
 | [Backup restore](../operations/backup-restore.md) | Fidelity limits, schema compatibility, restoration proof, operator policy |
 | [Kernel repair](../operations/kernel-nta-repair.md) | Separate initial cutover, forward repair, and compatible rollback |
 

@@ -1,6 +1,6 @@
 # Interface Refinement Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` to implement this plan task by task after implementation is requested. Follow project workflow adaptations; do not create branches or make automatic commits.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Approved; implementation and isolated regression checks completed on 2026-11-05; authenticated visual acceptance remains partial after additional light and dark read-only checks on 2026-11-06. Authorized incident cleanup is complete. Scoped application commit be6cc04 was pushed and automatic TEST deployment passed; see linked release evidence.
 

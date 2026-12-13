@@ -1,6 +1,6 @@
 # ESLint Adoption Implementation Plan
 
-> **For agentic workers:** After implementation is explicitly authorized, use superpowers:executing-plans to execute the checklist. Follow repository workflow overrides; this document does not authorize delegation, commits, pushes, or deployments.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented locally on 2026-11-03. ESLint, cleanup, CI configuration, and local core verification completed. The API-error fixture failure was resolved in the follow-up below; authenticated visual acceptance remains pending. No commit, push, or deployment performed.
 

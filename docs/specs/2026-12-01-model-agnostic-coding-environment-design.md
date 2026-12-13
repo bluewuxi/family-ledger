@@ -2,7 +2,7 @@
 
 **Status:** Approved final delivery scope; Phases 1–3 delivered. Phase 4 passed bounded Codex desktop/OpenCode native API/model acceptance on 2026-12-02; see the evidence record for limits.
 **Created:** 2026-12-01 (Pacific/Auckland).
-**Governing contracts:** [Project rules](../../AGENTS.md), [Project Workflow](../project-workflow.md), [local testing](../local-testing.md), [coding environment operations](../operations/coding-environment.md), [Superpowers guidance](../operations/superpowers.md) and [documentation map](../README.md).
+**Governing contracts:** [Project rules](../../AGENTS.md), [Project Workflow](../project-workflow.md), [local testing](../local-testing.md), [coding environment operations](../operations/coding-environment.md), [documentation map](../README.md).
 **Implementation:** [Final plan and acceptance status](../plans/2026-12-01-model-agnostic-coding-environment.md) and [execution evidence](../releases/2026-12-01-coding-environment.md).
 
 ## Intent and ownership

@@ -1,6 +1,6 @@
 # Ledger Processing Reliability Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` for sequential execution, or `superpowers:subagent-driven-development` if that execution method is selected. Follow the project compatibility rules; this document grants no delivery or live-operation authorization.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented locally; final validation recorded below. The user approved this plan on 2026-11-02 and authorized local implementation and required checks, excluding commits, pushes, deployment, shared migration application, and live data changes.
 

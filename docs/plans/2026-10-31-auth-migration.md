@@ -1,6 +1,6 @@
 # AWS Session Authentication Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` for sequential execution, or `superpowers:subagent-driven-development` only when that execution method is selected. Follow the project workflow instead of automatic commits or worktrees.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** TEST deployed and automatically verified under subsequent explicit authorization. User initialization and live DDB/API/backup checks passed. Real-login visual acceptance passed; see execution evidence below.
 

@@ -22,7 +22,7 @@
 
 For narrow explanations or source-specific read-only questions, use resident root rules and read the affected source; no full-workflow startup is needed. Design/planning, diagnosis, code/operation reviews, edits and delivery require the [core workflow](docs/project-workflow.md) and applicable [phase procedures](docs/project-workflow.md#reading-by-task-phase) before their effects. Reuse current readings. Read root-to-target `AGENTS.md` and affected contracts before their work; include them in handoffs. Native discovery or unread links are not evidence of reading.
 
-[ledger-workflow](.agents/skills/ledger-workflow/SKILL.md) is the portable repository entry. Load brainstorming, planning or debugging skills only for their selected capability; skills, plans and agent rulings add no authorization. Project entry must work without user-profile files. Client setup/history belongs in [coding environment operations](docs/operations/coding-environment.md) and [skill operations](docs/operations/superpowers.md).
+[ledger-workflow](.agents/skills/ledger-workflow/SKILL.md) is the portable repository entry. Load brainstorming, planning or debugging skills only for their selected capability; skills, plans and agent rulings add no authorization. Project entry must work without user-profile files. Client setup/history belongs in [coding environment operations](docs/operations/coding-environment.md) and its repository-native skill guidance.
 
 Read only relevant contract sections, combining triggers by affected behavior and dependencies. Preserve maintained contracts unless an explicit request authorizes their change; update affected specifications/docs when decisions change. Use the [documentation map](docs/README.md#maintained-sources) to locate an owner and [roadmap](docs/roadmap.md) only for affected status/priorities.
 
@@ -36,7 +36,7 @@ Read only relevant contract sections, combining triggers by affected behavior an
 | Price/FX/freshness/snapshots | Time policy, [market data](docs/data-model.md#market-data-foundation) / [snapshots](docs/data-model.md#portfolio-valuation-snapshots), affected investment contracts, [jobs](docs/operations/project-workflow-procedures.md#jobs-and-market-data) / [scheduling](docs/deployment.md#scheduled-jobs) |
 | Spending/education | [Spending](docs/specs/spending.md) / [education reserve](docs/specs/education-reserve.md), relevant API/data-model sections |
 | Delivery/migration/infrastructure | Delivery scope, applicable [TEST](docs/test-auto-deployment.md) / [PROD](docs/prod-auto-deployment.md) / [deployment](docs/deployment.md) contracts; [Windows procedure](docs/operations/project-workflow-procedures.md#applying-database-migrations-on-windows) before applying migrations |
-| Skill/client installation or troubleshooting | [Skill operations](docs/operations/superpowers.md), [compatibility](docs/operations/project-workflow-procedures.md#superpowers-compatibility), affected client guidance |
+| Skill/client installation or troubleshooting | [Client and skill operations](docs/operations/coding-environment.md), [compatibility](docs/operations/project-workflow-procedures.md#client-and-skill-compatibility), affected client guidance |
 
 ## Validation
 

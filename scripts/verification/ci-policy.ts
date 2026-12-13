@@ -5,6 +5,7 @@ export function nonDeploymentPath(path: string): boolean {
   try { if (normalizePath(path) !== path || privatePath(path)) return false; }
   catch { return false; }
   // Markdown instructions and client configuration are not application release inputs.
+  // The removed Codex override remains listed so its deletion does not trigger publication.
   return /\.md$/i.test(path) || ['.codex/config.toml', '.opencode/opencode.jsonc', 'opencode.json', 'opencode.jsonc'].includes(path);
 }
 export function classifyDeploymentChanges(paths: string[], complete: boolean): 'required' | 'skip' {

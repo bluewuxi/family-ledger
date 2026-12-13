@@ -40,7 +40,7 @@ Approved scope separates actual roots from delayed NTA pairing and blocks an unp
 
 ## Market data and snapshot recovery (implemented and validated locally)
 
-The [plan](plans/2026-11-04-market-data-and-snapshot-recovery.md) and [contract](specs/market-data-and-snapshot-recovery.md) cover source batches, cache/lease coordination, historical gaps/corrections, failure recovery, weekday pending snapshots, weekend ledger reconstruction, and explicit actual-date fallback. New migrations, TEST delivery, historical repair and authenticated visual acceptance are pending separate authorization/evidence.
+The [plan](plans/2026-11-04-market-data-and-snapshot-recovery.md) and [contract](specs/market-data-and-snapshot-recovery.md) cover source batches, cache/lease coordination, historical gaps/corrections, failure recovery, weekday pending snapshots, weekend ledger reconstruction, and explicit actual-date fallback. The additive TEST migrations, authorized historical repair and automatic delivery are verified in the [rollout record](releases/2026-11-04-market-data-recovery-test.md). Visual acceptance for that rollout was user-waived; further live repairs require separate authorization.
 
 ## Ledger processing reliability (deployed to TEST)
 
@@ -48,7 +48,7 @@ The [approved plan](plans/2026-11-02-ledger-processing-reliability.md) adds revi
 
 ## Account visibility (deployed to TEST)
 
-Approved [design](specs/2026-10-31-account-visibility-design.md) and [plan](plans/2026-11-01-account-visibility.md) deliver viewer account scope, visible-only aggregates/history, authorization management, typed-grant backup compatibility, and revision-based UI invalidation. Current administrators remain all-account; super-administrator behavior is future-only. Under #121, four TEST migrations, isolated CORS application, manifest registrations, automatic API/web/jobs delivery (`37090cf`), real-login responsive/revocation acceptance, dedicated-viewer cleanup, and a live version-10 backup/file restore preflight passed; see [evidence](releases/2026-11-01-account-visibility-validation.md). Production policy review, migration and delivery remain pending.
+Approved [design](specs/2026-10-31-account-visibility-design.md) and [plan](plans/2026-11-01-account-visibility.md) deliver viewer account scope, visible-only aggregates/history, authorization management, typed-grant backup compatibility, and revision-based UI invalidation. Current administrators remain all-account; super-administrator behavior is future-only. Under #121, four TEST migrations, isolated CORS application, manifest registrations, automatic API/web/jobs delivery (`37090cf`), real-login responsive/revocation acceptance, dedicated-viewer cleanup, and a live version-10 backup/file restore preflight passed; see [evidence](releases/2026-11-01-account-visibility-validation.md). The later isolated PROD rollout is recorded above; this historical TEST acceptance does not establish new feature-specific PROD browser checks.
 
 ## TEST delivery automation
 
@@ -175,16 +175,16 @@ Deployed to TEST under #110 from `a38f899`; focused verification, typecheck/buil
 
 The [review/remediation plan](plans/2026-10-30-rules-review-and-remediation.md#implementation-gap-register-retained-in-this-plan-outside-tasks-1-6) retains these items outside completed documentation work:
 
-- G1 (P1, implemented locally; migration/deployment pending): lossless serialization of all financial numeric backup fields before JavaScript decoding; versioned writer/reader compatibility and exact database round-trip verification required.
-- G2 (P2, implemented locally; deployment pending): the investment cached fast path now requires explicit investment purpose. Omitted-purpose snapshots keep all-account scope, and trends remain investment-only. Synthetic service regression covers trend/pagination/comparison flags, explicit scopes, latest ordering and cache bypass.
-- G3 (local synthetic verification complete; external operator evidence pending): current version-8 recovery verified through all real migrations and all 21 nonempty backup tables, actual gzip/dry-run/transactional load, exact re-export equality, Auth dependency rejection and late-failure rollback. Real S3/Auth/SSM recovery is not established by this fixture.
+- G1 (code delivered; online migration application not separately evidenced): lossless serialization of financial numeric backup fields before JavaScript decoding, with versioned writer/reader compatibility. The version-8 writer and its source migration were committed with [issue #119](releases/2026-10-31-backup-and-snapshot-integrity.md); the current writer emits [format 16](operations/backup-restore.md), retaining the numeric-serialization behavior. The original version-8 delivery checkpoint is historical. Later complete migration manifests and TEST/PROD code publication include that source, but this record does not establish a separate online application or registration receipt for that migration.
+- G2 (code delivered): the investment cached fast path requires explicit investment purpose. Omitted-purpose snapshots keep all-account scope, and trends remain investment-only. The code-only correction was included in the same #119 source scope and later [TEST/PROD publication](releases/2026-12-09-prod-automatic-deployment.md); no schema migration was required. Callers should still pass `purpose=investment` explicitly.
+- G3 (local synthetic verification complete; external operator evidence pending): the October 31 rehearsal verified then-current recovery through all real migrations and all 21 nonempty backup tables, actual gzip/dry-run/transactional load, exact re-export equality, Auth dependency rejection and late-failure rollback. Real S3/Auth/SSM recovery is not established by that fixture, and it does not cover later backup formats.
 - G4 (deferred by user pending major Auth redesign): define extra-password attempt budget/cooldown/scope/recovery and durable enforcement before claiming abuse protection. Existing role/scrypt checks remain; no global lockout has been implemented.
 
-The documentation remediation did not fix these items. Subsequent G1 local implementation adds version-8 numeric strings and isolated verification; no online migration or deployment has been performed. G2 is implemented locally with deployment pending; G3 has local synthetic recovery evidence, external operator checks remain pending, and G4 is deferred pending the Auth redesign.
+The original documentation remediation did not fix these items. G1/G2 source recorded under #119 is included in later [TEST/PROD code publication](releases/2026-12-09-prod-automatic-deployment.md); the original #119 source-only receipt did not establish online SQL application. G1 still lacks a separate migration-application receipt in that record. G3 remains synthetic recovery evidence, and G4 remains deferred.
 
 ## AWS authentication TEST delivery
 
-TEST authentication migrated to Lambda/DynamoDB opaque sessions on 2026-10-31. Infrastructure, SQL, user initialization, live synthetic authentication, backup and automatic release verification passed. Real-user first-change/login and five-viewport visual acceptance passed; see [cutover evidence](releases/2026-10-31-auth-test-cutover.md). Account visibility followed under #121; production is unchanged.
+TEST authentication migrated to Lambda/DynamoDB opaque sessions on 2026-10-31. Infrastructure, SQL, user initialization, live synthetic authentication, backup and automatic release verification passed. Real-user first-change/login and five-viewport visual acceptance passed; see [cutover evidence](releases/2026-10-31-auth-test-cutover.md). Account visibility followed under #121. The later isolated PROD rollout is recorded in [current deployment](deployment.md#current-isolated-deployments); this dated TEST acceptance does not establish new feature-specific PROD browser checks.
 
 ## Market data recovery TEST rollout (2026-11-04)
 

@@ -13,18 +13,17 @@ This runbook owns repository workflow integration and local task handoffs. [Proj
 
 Keep provider/model configuration in client-managed user settings and native credential storage outside the repository. The repository does not supply provider fragments, inspect credentials, validate model-specific environment variables, or prescribe model IDs/regions/API families. No copy of personal configuration or model setup instructions belongs in project files. This rule does not change the application's separately owned AWS/Supabase configuration and secret contracts.
 
+## Current repository-native skills
+
+Use [ledger-workflow](../../.agents/skills/ledger-workflow/SKILL.md) for project entry. [Brainstorming](../../.agents/skills/brainstorming/SKILL.md), [writing plans](../../.agents/skills/writing-plans/SKILL.md) and [systematic debugging](../../.agents/skills/systematic-debugging/SKILL.md) are conditional methods under [workflow selection](../project-workflow.md#workflow-selection). They require no upstream plugin and add no authorization or review gates.
+
+OpenCode has only AGENTS.md resident, ordered project permissions and an empty plugin list. The project does not assume any globally installed Superpowers plugin and no longer carries a Codex plugin-disable override. Global client configuration and installation state are outside this cleanup.
+
 ## Status and provenance
 
-Phase 4 passed its bounded Codex desktop/OpenCode native API acceptance on 2026-12-02: installation, configuration/catalog discovery, model-backed instruction/tool use, permission replies, bidirectional handoffs and manual-compaction continuation. See [native acceptance evidence and limits](../releases/2026-12-02-opencode-native-acceptance.md). The table below records that historical setup, not current upstream activation. The project now uses [repository-native skills](superpowers.md#current-repository-native-skills), with an empty OpenCode plugin list and the retained Codex disable override. The [2026-12-13 OpenCode retest](../plans/2026-12-13-native-core-skills.md#native-acceptance-observations) accepted bounded root-only guidance, conditional native skills, phase reading and real-project permission evaluation. Fresh acceptance of the native skills in other clients remains unverified. Terminal UI prompts, OpenAI-specific requests and the existing Codex CLI discovery gap remain outside the earlier acceptance. A future plugin declaration can install/activate it; offline subset checks alone do not prove native loading or discovery.
+The [December 13 native retest](../plans/2026-12-13-native-core-skills.md#native-acceptance-observations) accepted bounded OpenCode fresh-session routing, conditional native skills, phase reading and real-project permission evaluation. Other clients remain unverified for the changed native setup. Offline fixtures do not prove native discovery or loading.
 
-| Project integration | Reference | Acceptance |
-| --- | --- | --- |
-| Codex desktop workflow | Existing repository entry; project override disables curated Superpowers 7.0.1 | [Desktop M2 acceptance](superpowers.md#codex-desktop-project-isolation-acceptance): fresh catalog and bounded read-only/L0/L3 behavior; M3 observation pending |
-| Codex CLI | Existing installation | CLI discovery gap in Superpowers guidance remains open |
-| OpenCode project configuration | V2, floor 2.2.3; installed CLI 2.4.3 | Native configuration, shared skill and three commands discovered on Windows |
-| OpenCode Superpowers workflow (historical) | Upstream 7.0.2 commit 22f0b463e7a5e579904dd6211a520321035526f7 | Previously active; 15 skills discovered; model loaded verification-before-completion and continued after native manual compaction; project plugin entry since removed |
-
-Read-only source inspection on 2026-12-01 used the [OpenCode V2 schema](https://opencode.ai/config.json), SHA-256 8540a0c96d5f345bb1a067b700e3733809eee74e4c45deee36c547546de5a61a, and pinned [workflow plugin instructions](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/.opencode/INSTALL.md), package metadata and entry/plugin source. The snapshot is not an installed runtime version. That accepted subset included instructions, ordered permissions and the immutable workflow plugin entry; the current repository configuration removes the plugin entry while preserving instructions and permissions. Future plugin activation requires separate runtime compatibility checks; CI does not fetch schemas/packages. This repository migration neither inspects nor changes global client configuration or plugins.
+The [December 2 native API evidence](../releases/2026-12-02-opencode-native-acceptance.md) preserves the earlier OpenCode installation/configuration, model/tool use, permissions, handoffs and compaction checks. The recorded OpenCode V2 floor was 2.2.3 and tested CLI was 2.4.3; these are dated observations. Terminal UI and OpenAI-specific requests were outside that acceptance. [Historical plugin evidence](../releases/superpowers-history.md) preserves desktop isolation and the old upstream CLI discovery gap; that gap is not a native-skill prerequisite. No new runtime acceptance or global inspection is claimed.
 
 ## Shared discovery and compatibility
 
@@ -45,12 +44,12 @@ Apply [task-branch policy](../project-workflow.md#task-branches) before source e
 | Documents/approval | Workflow documentation maintenance and selection |
 | Workflow selection and hotfixes | [Workflow selection](../project-workflow.md#workflow-selection) and [hotfix procedure](../project-workflow.md#hotfix-workflow) |
 | Verification | Workflow validation and local testing |
-| Agents/rulings | Workflow review and Superpowers compatibility |
+| Agents/rulings | Workflow review and client/skill compatibility |
 | Completion | Workflow completion reporting |
 
 ## Project configuration and permissions
 
-[Codex project configuration](../../.codex/config.toml) contains only the project-scoped Superpowers disable override. Its [desktop acceptance](superpowers.md#codex-desktop-project-isolation-acceptance) does not establish Codex CLI or OpenCode behavior. [OpenCode project configuration](../../.opencode/opencode.jsonc) lists only `AGENTS.md` as a resident instruction, retains all ordered permissions and has an empty plugin list. Root rules require phase-based workflow/contract reading; this is not a waiver of workflow enforcement. Offline fixtures reject missing/extra resident instructions. The [2026-12-13 native retest](../plans/2026-12-13-native-core-skills.md#native-acceptance-observations) records bounded fresh-session routing and real-project permission results; it does not guarantee all future model behavior. Neither project file contains provider/model/credential choices. Thin commands route to maintained sections without new authority; personal connection changes need no repository edit.
+No Codex project plugin configuration is required. [OpenCode project configuration](../../.opencode/opencode.jsonc) lists only `AGENTS.md` as a resident instruction, retains all ordered permissions and has an empty plugin list. Root rules require phase-based workflow/contract reading; this is not a waiver of workflow enforcement. Offline fixtures reject missing/extra resident instructions. The [2026-12-13 native retest](../plans/2026-12-13-native-core-skills.md#native-acceptance-observations) records bounded fresh-session routing and real-project permission results; it does not guarantee all future model behavior. Project configuration contains no provider/model/credential choices. Thin commands route to maintained sections without new authority; personal connection changes need no repository edit.
 
 Repository-owned client configuration follows [TEST-first delivery](project-workflow-procedures.md#delivery-scope-and-workflow) just like other tracked changes. Native desktop acceptance establishes only the tested checkout/context; it is neither TEST pipeline evidence nor permission for a main-first commit. Preserve unrelated work and recheck applicable context/input changes during an authorized handoff.
 

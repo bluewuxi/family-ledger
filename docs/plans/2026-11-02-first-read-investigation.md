@@ -5,7 +5,7 @@
 ## Scope and baseline
 
 - Started on clean `test` at `d3f28ce4645690a4812118819ba5e75a88c04808` in the existing checkout.
-- Follow-up to the [manual testing observation](2026-11-01-manual-testing-follow-up.md#authorized-test-migration-and-resumed-acceptance). The earlier missing auth-table configuration and instrument activity migration were separate resolved issues.
+- Follow-up to the [manual testing observation](2026-11-01-manual-testing-follow-up.md#authorized-test-migration-and-resumed-acceptance-2026-11-01). The earlier missing auth-table configuration and instrument activity migration were separate resolved issues.
 - Authorization covered investigation, necessary corrections and local verification only. No shared ledger records, preferences, users, grants, passwords or schema were changed. No bypass or synthetic browser session was used. The user performed normal administrator login and confirmed settings readiness, including after local services had stopped between work periods.
 - Maintained boundaries: [Auth](../auth.md), [API](../api.md), [workflow](../project-workflow.md), and [browser acceptance](../local-testing.md#authenticated-browser-acceptance).
 

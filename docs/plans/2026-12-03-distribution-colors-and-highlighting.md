@@ -1,6 +1,6 @@
 # Chart Colors, Contrast, and Highlighting Implementation Plan
 
-> **For agentic workers:** After implementation is explicitly requested, use `superpowers:executing-plans` for the coupled tasks below. Follow the repository workflow and preserve authorization boundaries; this plan does not authorize execution or delivery.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Implemented locally. Final root lint/typecheck/build and all 33 selected reviewed local checks passed after the acceptance corrections. Initial independent code review passed; acceptance styling follow-ups were author-reviewed and natively verified. The existing unreviewed verify:preferences check is blocked. Authenticated read-only responsive acceptance passed for the inspected scope; actual touch and color-vision simulation remain pending; no commit, push or deployment was requested.
 **Created:** 2026-12-03 (Pacific/Auckland).

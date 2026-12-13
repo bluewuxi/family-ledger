@@ -1,6 +1,6 @@
 # UI Internationalization Phase 1 Implementation Plan
 
-> **For agentic workers:** After explicit implementation authorization, use `superpowers:executing-plans` for inline execution, or `superpowers:subagent-driven-development` if the user chooses delegated execution. Track the checkboxes below. Project compatibility rules override automatic commits and worktrees.
+> **For agentic workers:** Use the repository-native [workflow](../project-workflow.md#workflow-selection) when implementation is authorized. Preserve task scope and applicable validation/review gates; delegation and delivery require their own authorization.
 
 **Status:** Approved and locally implemented. Phase 1 validation/review and scoped foundation acceptance are recorded in [local evidence](../releases/2026-11-07-ui-internationalization-phase-1.md). Phase 1 commit/push and automatic TEST delivery were subsequently authorized under [#136](https://github.com/bluewuxi/family-ledger/issues/136); later phases remain unauthorized.
 
@@ -16,7 +16,7 @@
 
 Planning inspected `test` at `bc51878b116318656a545207190076226e937505`, with a clean index and working tree. Re-record branch, HEAD, index, working tree and untracked files before execution; preserve unrelated changes. Use this checkout, with no implicit branch/worktree creation, issue, commit, push, deployment, migration or shared-data writes.
 
-Every executor reads [root instructions](../../AGENTS.md), [web instructions](../../apps/web/AGENTS.md), [script instructions](../../scripts/AGENTS.md), [project workflow](../project-workflow.md#superpowers-compatibility), the design and roadmap. Also read [architecture](../architecture.md#code-organization), [auth](../auth.md#password-and-session-lifecycle), [preferences API](../api.md#user-preferences-api), [financial values](../data-model.md#financial-values), [time policy](../time-policy.md), [investment overview](../specs/investment-overview.md), and [local testing](../local-testing.md#verification-entry-point). Shared/API implementation changes are not planned; if genuinely required, stop to reconcile scope and read those directories' AGENTS.md before expanding the plan.
+Every executor reads [root instructions](../../AGENTS.md), [web instructions](../../apps/web/AGENTS.md), [script instructions](../../scripts/AGENTS.md), [project workflow](../project-workflow.md#client-and-skill-compatibility), the design and roadmap. Also read [architecture](../architecture.md#code-organization), [auth](../auth.md#password-and-session-lifecycle), [preferences API](../api.md#user-preferences-api), [financial values](../data-model.md#financial-values), [time policy](../time-policy.md), [investment overview](../specs/investment-overview.md), and [local testing](../local-testing.md#verification-entry-point). Shared/API implementation changes are not planned; if genuinely required, stop to reconcile scope and read those directories' AGENTS.md before expanding the plan.
 
 Observed integration points:
 

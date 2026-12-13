@@ -6,7 +6,7 @@
 
 ## Ownership and maintenance
 
-[Project Workflow](../project-workflow.md) owns execution, risk, review and authorization. [Root rules](../../AGENTS.md) own universal constraints, [Local Testing](../local-testing.md#verification-entry-point) owns check effects, and [development skill operations](../operations/superpowers.md) owns client/isolation evidence. The existing `ledger-workflow` skill routes to these owners. Repository-native brainstorming, planning and debugging provide conditional methods; they add no approval or delivery gate and form no automatic skill chain or agent dispatch.
+[Project Workflow](../project-workflow.md) owns execution, risk, review and authorization. [Root rules](../../AGENTS.md) own universal constraints, [Local Testing](../local-testing.md#verification-entry-point) owns check effects, and [coding environment operations](../operations/coding-environment.md) owns current client and skill guidance. The existing `ledger-workflow` skill routes to these owners. Repository-native brainstorming, planning and debugging provide conditional methods; they add no approval or delivery gate and form no automatic skill chain or agent dispatch.
 
 Maintain this flowchart in the same change as any routing, review-trigger or completion-boundary amendment. Reconcile it against the owners during semantic review; do not duplicate the diagram in entry points. Historical plans/receipts retain their dated evidence. This design neither expands authorization nor overrides a protected contract.
 

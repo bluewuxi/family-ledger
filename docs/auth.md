@@ -1,6 +1,6 @@
 # Auth
 
-## Account scope (local implementation; migration/deployment pending)
+## Account scope
 
 Account visibility follows the [approved design](specs/2026-10-31-account-visibility-design.md). Administrators always have all-account scope. Viewers use all or selected typed account grants, including an empty selection. Role permission and account membership are separate checks. The HTTP router creates an isolated request context; role authorization loads the current SQL policy and repository reads apply that mandatory scope before calculation, counts, and pagination. Missing policy fails closed; dependency errors are sanitized 503. Trusted batch work outside HTTP context retains full-ledger access. No cross-request permission cache is used.
 
@@ -12,7 +12,7 @@ The API Lambda authenticates opaque random session tokens using an environment-s
 
 ## Roles
 
-Only `viewer` and `admin` exist. Ledger data is shared; user references are audit identities, not ownership. Viewer is read-only except the endpoint exceptions below. Admin manages ledger data and access. Account scope is implemented locally as described above; do not add teams or permission matrices.
+Only `viewer` and `admin` exist. Ledger data is shared; user references are audit identities, not ownership. Viewer is read-only except the endpoint exceptions below. Admin manages ledger data and access. Account scope is implemented as described above; do not add teams or permission matrices.
 
 ## Enforcement
 

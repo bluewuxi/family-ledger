@@ -1,6 +1,6 @@
 # Project Workflow
 
-Use [reading by task phase](#reading-by-task-phase) to load this document's applicable sections before their work. [AGENTS.md](../AGENTS.md) holds universal constraints and behavior-reading routes; the [documentation map](README.md#maintained-sources) locates contract owners. The [adopted decisions](decisions/rules-cleanup-decisions.md) retain authorization policy and [skill operations](operations/superpowers.md) retain client/history evidence. These references are not an instruction to load every linked document.
+Use [reading by task phase](#reading-by-task-phase) to load this document's applicable sections before their work. [AGENTS.md](../AGENTS.md) holds universal constraints and behavior-reading routes; the [documentation map](README.md#maintained-sources) locates contract owners. The [adopted decisions](decisions/rules-cleanup-decisions.md) retain authorization policy and [client and skill operations](operations/coding-environment.md) retain current client guidance. These references are not an instruction to load every linked document.
 
 ## Reading by task phase
 
@@ -18,7 +18,7 @@ Narrow explanations/source-specific read-only questions use resident root rules 
 | Running verification or browser acceptance | Validation and the [verification entry point](local-testing.md#verification-entry-point); actual command effects and affected checks; [authenticated acceptance](local-testing.md#authenticated-browser-acceptance) for UI scope |
 | Commit/push/integration/publication | [Delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow), review and completion; applicable TEST/PROD contracts and current release evidence |
 | Migration/repair/live infrastructure or recovery | Delivery scope plus the owning operator contract and immediate live preconditions; [Windows migrations](operations/project-workflow-procedures.md#applying-database-migrations-on-windows) when applicable |
-| Client/skill setup or portable handoff | [Compatibility](operations/project-workflow-procedures.md#superpowers-compatibility) and relevant [coding environment](operations/coding-environment.md) / [skill operations](operations/superpowers.md) sections |
+| Client/skill setup or portable handoff | [Compatibility](operations/project-workflow-procedures.md#client-and-skill-compatibility) and relevant [coding environment](operations/coding-environment.md) / [native skill guidance](operations/coding-environment.md#current-repository-native-skills) sections |
 
 Root instructions remain resident. Method skills load for the selected capability; their names/links do not create a mandatory skill chain. Reuse explicitly read current material rather than reloading it for every follow-up. Loading a procedure grants no operation authority; effect-specific authorization and all applicable L2/L3 review, data, login and release safeguards remain unchanged.
 
@@ -171,9 +171,11 @@ Use the [documentation map](README.md#maintained-sources) for contract owners. W
 
 ## Detailed phase procedures
 
-## Superpowers compatibility
+<a id="superpowers-compatibility"></a>
 
-Read the [maintained procedure](operations/project-workflow-procedures.md#superpowers-compatibility) before its applicable effects.
+## Client and skill compatibility
+
+Read the [maintained procedure](operations/project-workflow-procedures.md#client-and-skill-compatibility) before its applicable effects.
 
 ## Jobs and market data
 

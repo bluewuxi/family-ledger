@@ -2,15 +2,17 @@
 
 Read only procedures required by the [task phase](../project-workflow.md#reading-by-task-phase). The [core workflow](../project-workflow.md) owns bootstrap, risk, review and validation. These procedures retain their existing authorization and safety gates.
 
-## Superpowers compatibility
+<a id="superpowers-compatibility"></a>
 
-Superpowers and native client tools apply this shared workflow; they do not own additional authorization. Installed versions and observed coverage belong to [Superpowers guidance](superpowers.md) and [client integration guidance](coding-environment.md), rather than becoming universal prerequisites.
+## Client and skill compatibility
 
-Apply local workflow selection instead of unconditional upstream design ceremonies. The selected project route owns capability and review selection; a skill's internal references do not automatically upgrade the route, dispatch agents or add review gates. Apply the [independent-review triggers](../project-workflow.md#review), including specific protected-contract requirements; this is not a blanket waiver of independent review. Follow the selected checkout/branch policy, omit automatic design/per-task commits without commit authorization, and use the project delivery workflow instead of generic branch/worktree/merge menus. Formal document locations follow this workflow, not upstream `docs/superpowers/` defaults. Use appropriate documentation/styling evidence and existing verification scripts instead of artificial tests or a new test framework; prefer a failing focused check for business logic and do not delete user code merely because it predates TDD.
+Repository-native skills and client tools apply this shared workflow; they do not own additional authorization. [Client integration guidance](coding-environment.md) owns current setup and acceptance limits. The project requires no globally installed workflow plugin.
+
+Apply local workflow selection instead of unconditional upstream design ceremonies. The selected project route owns capability and review selection; a skill's internal references do not automatically upgrade the route, dispatch agents or add review gates. Apply the [independent-review triggers](../project-workflow.md#review), including specific protected-contract requirements; this is not a blanket waiver of independent review. Follow the selected checkout/branch policy, omit automatic design/per-task commits without commit authorization, and use the project delivery workflow instead of generic branch/worktree/merge menus. Formal document locations follow this workflow, rather than upstream template defaults. Use appropriate documentation/styling evidence and existing verification scripts instead of artificial tests or a new test framework; prefer a failing focused check for business logic and do not delete user code merely because it predates TDD.
 
 Implementer/reviewer are responsibilities, not model assignments or mandatory process counts. Shared policy prescribes observable capabilities and evidence. Client adapters own native tool invocation; clients own providers, model/default selection and reasoning settings. Upstream cost/routing advice must not prescribe model tiers, inspect private catalogs/connections or change global configuration. A model/client change needs no project-rule edit and grants no authority. Use actual available capabilities; labels alone establish neither review independence nor correctness.
 
-For a future separately authorized activation or version verification, follow the [activation and upgrade verification procedure](superpowers.md#activation-and-upgrade-verification). These daily compatibility rules remain the adaptation source.
+Installing or activating optional client plugins requires its own applicable scope and client compatibility evidence; historical plugin acceptance is not a current prerequisite.
 
 ## Jobs and market data
 

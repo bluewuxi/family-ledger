@@ -7,7 +7,7 @@ Scope: Adopt Superpowers for this project's development workflow, with a verifie
 
 ## Authority and current baseline
 
-Follow [AGENTS.md](../../AGENTS.md), [Project Workflow](../project-workflow.md#superpowers-compatibility), and the [adopted decisions](../decisions/rules-cleanup-decisions.md). Those maintained sources define the rules; this plan does not duplicate or replace them.
+Follow [AGENTS.md](../../AGENTS.md), [Project Workflow](../project-workflow.md#client-and-skill-compatibility), and the [adopted decisions](../decisions/rules-cleanup-decisions.md). Those maintained sources define the rules; this plan does not duplicate or replace them.
 
 The user approved this plan on 2026-10-27 and explicitly authorized installation, activation, and the isolated pilot, initially with no commit or push. Local desktop adoption and independent review are complete within the coverage recorded below. Subsequent documentation delivery authorization is recorded at the end of this plan; other operations retain their existing authorization boundaries.
 
@@ -120,7 +120,7 @@ Treat plugin updates as new versions requiring a compatibility comparison and af
 - Manifest SHA256: `1a8ddab7b9b6d8c5077a3a4b3a3b4efb8e4fc50e3b60430f5ea7e662b7974577`. A local snapshot records hashes of all 106 package files. This is the installed distribution, not a claim about an upstream Git commit.
 - The manifest declares skills only; no MCP servers, lifecycle hooks, or external app dependencies were declared for this package.
 - Installation scope is global; the project adaptations remain repository-scoped. No global model configuration or cached skill files were edited.
-- Recovery control inspection confirmed the supported `plugin remove` command and the selected plugin ID. Actual uninstall/deactivation was not rehearsed. Recovery must verify metadata and a fresh desktop catalog after a requested change; see [operating guidance](../operations/superpowers.md).
+- Recovery control inspection confirmed the supported `plugin remove` command and the selected plugin ID. Actual uninstall/deactivation was not rehearsed. Recovery must verify metadata and a fresh desktop catalog after a requested change; see [operating guidance](../releases/superpowers-history.md).
 
 ### Compatibility comparison
 
@@ -163,7 +163,7 @@ The reviewer explicitly declined the following broader claims. The coordinator r
 
 | Unverified area | Disposition |
 | --- | --- |
-| CLI automatic discovery/use | Open follow-up with impact and closure criteria in [operating guidance](../operations/superpowers.md#open-follow-up-cli-skill-discovery); excluded from desktop acceptance until demonstrated |
+| CLI automatic discovery/use | Open follow-up with impact and closure criteria in [operating guidance](../releases/superpowers-history.md#open-follow-up-cli-skill-discovery); excluded from desktop acceptance until demonstrated |
 | Actual disable/uninstall | Control discovery only; execute and verify a fresh catalog when removal/deactivation is requested |
 | Optional visual helpers and broad multi-task SDD | Not exercised; verify the relevant workflow when introduced |
 | Future versions, pinning, and automatic updates | No pin/update control established; compare the new installed identity before extending verification |
