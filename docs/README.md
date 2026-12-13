@@ -122,6 +122,7 @@ When documents disagree, reconcile the affected maintained sources against imple
 
 ## Additional historical records
 
+- [Documentation cleanup TEST delivery](releases/2026-12-13-documentation-cleanup-test.md) records the native-skill documentation consolidation, current-status reconciliation and exact publication evidence.
 - [ESLint adoption](plans/2026-11-03-eslint-adoption.md) and [documentation CI/CD classification](plans/2026-12-09-documentation-ci-cd-skip.md) preserve tooling decisions and their dated validation.
 - [Backup and snapshot integrity](releases/2026-10-31-backup-and-snapshot-integrity.md) records numeric serialization, scope isolation and synthetic restore evidence.
 - [Current-day trend correction](releases/2026-11-04-trend-current-day-hotfix-test.md) and [account-detail layout correction](releases/2026-11-05-account-detail-layout-hotfix-test.md) preserve delivered hotfix scope and original acceptance limits.
