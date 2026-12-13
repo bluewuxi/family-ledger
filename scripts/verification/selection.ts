@@ -1,6 +1,7 @@
+import type { SpendingFeature } from './features';
 import type { VerificationCheck } from './registry';
 export interface SelectionInput { checks: VerificationCheck[]; paths?: string[]; profile?: string; ids?: string[] }
-export interface VerificationPlan { version:1; checks: VerificationCheck[]; reasons: Record<string,string[]>; blockedChecks: string[]; unmappedPaths: string[]; baselineCommands: string[] }
+export interface VerificationPlan { version:1; checks: VerificationCheck[]; reasons: Record<string,string[]>; blockedChecks: string[]; unmappedPaths: string[]; baselineCommands: string[]; featureMatches?: FeatureMatch[] }
 export function selectChecks(input:SelectionInput):VerificationPlan {
   const plan:VerificationPlan={version:1,checks:[],reasons:{},blockedChecks:[],unmappedPaths:[],baselineCommands:[]};
   const add=(check:VerificationCheck,reason:string)=>{if(!plan.reasons[check.id]) {plan.checks.push(check);plan.reasons[check.id]=[];} plan.reasons[check.id].push(reason);};
@@ -38,4 +39,50 @@ export function selectChecks(input:SelectionInput):VerificationPlan {
   }
   plan.blockedChecks=plan.checks.filter(c=>c.effect!=='local-fixture').map(c=>c.id);
   return plan;
+}
+
+export interface FeatureMatch {
+  path: string;
+  feature: string;
+  id: string;
+  spec: string;
+  contracts: string[];
+  checks: string[];
+  manual?: string;
+}
+
+// The ordinary plan remains intact, including fallback checks and their reasons.
+export function enrichPlan(
+  baseline: VerificationPlan, paths: string[], registry: VerificationCheck[], feature: SpendingFeature,
+): VerificationPlan & { featureMatches: FeatureMatch[] } {
+  const checks = [...baseline.checks];
+  const reasons = structuredClone(baseline.reasons);
+  const resolved = new Set<string>();
+  const featureMatches: FeatureMatch[] = [];
+  const rules = [...feature.requirements].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const normalized = new Set(paths.map(path => path.replaceAll('\\', '/')));
+  for (const path of [...normalized].sort()) {
+    for (const rule of rules) {
+      if (!rule.sources.includes(path)) continue;
+      resolved.add(path);
+      featureMatches.push({
+        path, feature: feature.id, id: rule.id, spec: feature.spec + '#' + rule.id.toLowerCase(),
+        contracts: [...feature.contracts], checks: [...rule.checks],
+        ...(rule.manual ? { manual: rule.manual } : {}),
+      });
+      for (const id of rule.checks) {
+        if (!reasons[id]) {
+          // Validation resolved every ID against this registry before selection.
+          checks.push(registry.find(check => check.id === id)!);
+          reasons[id] = [];
+        }
+        reasons[id].push(rule.id + ': ' + path);
+      }
+    }
+  }
+  return {
+    ...baseline, checks, reasons, featureMatches,
+    blockedChecks: checks.filter(c => c.effect !== 'local-fixture').map(c => c.id),
+    unmappedPaths: baseline.unmappedPaths.filter(path => !resolved.has(path)),
+  };
 }

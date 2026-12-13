@@ -32,15 +32,41 @@ function filePath(root: string, file: string, allowed: RegExp): string {
   return path;
 }
 
-export function readCatalog(root: string): unknown {
+export interface SpendingFeature {
+  id: 'spending-import';
+  spec: typeof spec;
+  contracts: string[];
+  requirements: Requirement[];
+}
+type FeatureResult = { feature: SpendingFeature; diagnostics: [] } | { feature?: never; diagnostics: Diagnostic[] };
+
+const pilotIds = 'ACCESS AMOUNT CANCEL CHOICE COMMIT DATE DUP PARSE PREVIEW RECOVERY UNDO VERSION'
+  .split(' ').map(area => 'SPEND-' + area + '-001');
+
+export function checkFeatures(root: string, policy: DocsPolicy, checks: Entry[], input?: unknown): Diagnostic[] {
+  return validateFeature(root, policy, checks, input).diagnostics;
+}
+
+export function loadPlanningFeature(root: string, checks: Entry[]): FeatureResult {
+  const file = 'scripts/verification/docs-policy.json';
+  try {
+    const path = filePath(root, file, /^scripts\/verification\/docs-policy\.json$/);
+    const policy = JSON.parse(readFileSync(path, 'utf8')) as DocsPolicy;
+    if (Array.isArray(policy?.maintained) && policy.maintained.every(item => typeof item === 'string'))
+      return validateFeature(root, policy, checks);
+  } catch { /* Withhold raw parser and filesystem errors. */ }
+  return { diagnostics: [{ rule: 'feature', file, message: 'Invalid or unavailable documentation policy.' }] };
+}
+
+function readCatalog(root: string): unknown {
   return JSON.parse(readFileSync(filePath(root, catalog, /^scripts\/verification\/features\.json$/), 'utf8'));
 }
 
 // Stop at the first invalid relationship. Only print validated identifiers and
 // paths, never arbitrary input, JSON parser messages or file contents.
-export function checkFeatures(root: string, policy: DocsPolicy, checks: Entry[], input?: unknown): Diagnostic[] {
+function validateFeature(root: string, policy: DocsPolicy, checks: Entry[], input?: unknown): FeatureResult {
   let file = catalog, target = 'catalog', field = 'JSON';
-  const fail = (message: string): Diagnostic[] => [{ file, rule: 'feature', target, message: field + ' ' + message }];
+  const fail = (message: string): FeatureResult => ({ diagnostics: [{ file, rule: 'feature', target, message: field + ' ' + message }] });
   try {
     const data = input === undefined ? readCatalog(root) : input;
     field = 'version/features';
@@ -72,6 +98,12 @@ export function checkFeatures(root: string, policy: DocsPolicy, checks: Entry[],
       rules.set(item.id, item as Requirement);
     }
 
+    // Only explicitly supplied miniature catalogs may use a smaller inventory.
+    if (input === undefined && (rules.size !== pilotIds.length || pilotIds.some(id => !rules.has(id)))) {
+      target = 'spending-import';
+      field = 'requirements';
+      return fail('pilot inventory changed.');
+    }
     const documents = new Map<string, string>();
     const markers = new Map<Entry, Set<string>>();
     // Keep scanning a pilot entry even when its last mapping disappears.
@@ -150,7 +182,7 @@ export function checkFeatures(root: string, policy: DocsPolicy, checks: Entry[],
       }
       for (target of expected) if (!seen.has(target)) return fail('missing marker.');
     }
-    return [];
+    return { feature: { id: feature.id, spec, contracts: feature.contracts, requirements: [...rules.values()] }, diagnostics: [] };
   } catch {
     return fail('invalid, unsafe or missing input.');
   }

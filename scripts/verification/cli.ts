@@ -1,6 +1,6 @@
 import { changedPaths } from './cli-git';
-import { loadRegistry, validateRegistry } from './registry';
-import { selectChecks } from './selection';
+import { loadRegistry, validateRegistry, type Diagnostic, type Registry } from './registry';
+import { enrichPlan, selectChecks } from './selection';
 import { runChecks } from './runner';
 async function main():Promise<void>{
   const args=process.argv.slice(2);if(args[0]==='--')args.shift();
@@ -9,10 +9,52 @@ async function main():Promise<void>{
   if(!['list','plan','run'].includes(mode??''))throw new Error('Use list, plan, or run.');
   if(task&&mode!=='run')throw new Error('Task evidence is only supported for run.');
   if(mode==='list'&&(profile||base||changed||ids.length)||mode==='run'&&(base||changed)||mode!=='list'&&!profile&&!ids.length&&!base&&!changed)throw new Error('Invalid selection for mode.');
-  const root=process.cwd(),data=loadRegistry(root),errors=mode==='run'?[]:validateRegistry(root,data);
-  if(mode==='list'){console.log(JSON.stringify({version:1,checks:data.checks,diagnostics:errors},null,2));process.exitCode=errors.length?2:0;return;}
-  const plan=selectChecks({checks:data.checks,profile,ids,paths:changed||base?changedPaths(root,base):undefined});
-  if(mode==='plan'){console.log(JSON.stringify({...plan,diagnostics:errors},null,2));process.exitCode=errors.length||plan.unmappedPaths.length?2:0;return;}
+  const root = process.cwd();
+  const pathPlan = mode === 'plan' && (changed || !!base);
+  let data: Registry;
+  try {
+    data = loadRegistry(root);
+  } catch (error) {
+    if (!pathPlan) throw error;
+    throw new Error('Verification registry unavailable or invalid.', { cause: error });
+  }
+  let errors: Diagnostic[] = [];
+  if (mode !== 'run') {
+    try {
+      errors = validateRegistry(root, data);
+    } catch (error) {
+      if (!pathPlan) throw error;
+      // A failed audit read must not hide recommendations from a usable registry.
+      errors = [{ rule: 'audit', file: 'registry', message: 'Unable to validate registry or read audited inputs.' }];
+    }
+  }
+  if (mode === 'list') {
+    console.log(JSON.stringify({ version: 1, checks: data.checks, diagnostics: errors }, null, 2));
+    process.exitCode = errors.length ? 2 : 0;
+    return;
+  }
+  const paths = pathPlan ? changedPaths(root, base) : undefined;
+  let plan;
+  try {
+    plan = selectChecks({ checks: data.checks, profile, ids, paths });
+  } catch (error) {
+    if (!pathPlan || !errors.length) throw error;
+    throw new Error('Cannot select checks from invalid registry.', { cause: error });
+  }
+  if (mode === 'plan') {
+    let output = plan;
+    if (paths) {
+      const result = errors.length ? undefined : (await import('./features')).loadPlanningFeature(root, data.checks);
+      if (result?.feature) output = enrichPlan(plan, paths, data.checks, result.feature);
+      else {
+        errors.push(...(result?.diagnostics ?? []));
+        output = { ...plan, featureMatches: [] };
+      }
+    }
+    console.log(JSON.stringify({ ...output, diagnostics: errors }, null, 2));
+    process.exitCode = errors.length || output.unmappedPaths.length ? 2 : 0;
+    return;
+  }
   const controller=new AbortController();const abort=()=>controller.abort();process.once('SIGINT',abort);process.once('SIGTERM',abort);
   try {
     const result=await runChecks(root,plan,undefined,controller.signal,task?{task}:undefined);

@@ -3,7 +3,8 @@ import { mkdtempSync, mkdirSync, renameSync, symlinkSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { checkDocumentation, headingAnchors, type DocsPolicy } from './verification/docs';
-import { checkFeatures, readCatalog } from "./verification/features";
+import { checkFeatures, loadPlanningFeature } from "./verification/features";
+import { loadRegistry } from './verification/registry';
 const root=mkdtempSync(join(tmpdir(),'ledger docs fixtures '));
 try {
   mkdirSync(join(root,'docs/plans'),{recursive:true});
@@ -128,11 +129,8 @@ function pilotFixtures(root: string) {
 function pilotInventory() {
   const expected = 'ACCESS AMOUNT CANCEL CHOICE COMMIT DATE DUP PARSE PREVIEW RECOVERY UNDO VERSION'
     .split(' ').map(area => 'SPEND-' + area + '-001');
-  const matches = (ids: string[]) => ids.length === expected.length && expected.every(id => ids.includes(id));
-  assert.ok(!matches(expected.slice(1)), 'A jointly removed declaration and mapping must fail inventory');
-  try {
-    const data = readCatalog(process.cwd()) as { features: { requirements: { id: string }[] }[] };
-    if (matches(data.features[0].requirements.map(rule => rule.id))) return;
-  } catch { /* Do not print parser errors or catalog input. */ }
-  assert.fail('Spending pilot ID inventory changed or unreadable');
+  const root = process.cwd();
+  const result = loadPlanningFeature(root, loadRegistry(root).checks);
+  assert.ok(result.feature, 'Real spending pilot must validate');
+  assert.deepEqual(result.feature.requirements.map(rule => rule.id).sort(), expected);
 }

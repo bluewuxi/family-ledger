@@ -1866,7 +1866,9 @@
         "general"
       ],
       "contracts": [
-        "docs/local-testing.md"
+        "docs/local-testing.md",
+        "docs/specs/spending.md",
+        "docs/frontend-guidelines.md"
       ],
       "effect": "local-fixture",
       "auditFiles": [
@@ -1881,7 +1883,12 @@
         "scripts/verification/cli.ts",
         "scripts/coding-environment/handoff.ts",
         "scripts/coding-environment/cli.ts",
-        "scripts/coding-environment/records.ts"
+        "scripts/coding-environment/records.ts",
+        "scripts/verification/features.ts",
+        "scripts/verification/features.json",
+        "scripts/verification/docs-policy.json",
+        "scripts/verification/docs.ts",
+        "scripts/coding-environment/paths.ts"
       ],
       "requirements": [],
       "timeoutMs": 180000,
@@ -2980,7 +2987,9 @@
         "general"
       ],
       "contracts": [
-        "docs/local-testing.md"
+        "docs/local-testing.md",
+        "docs/specs/spending.md",
+        "docs/frontend-guidelines.md"
       ],
       "effect": "local-fixture",
       "auditFiles": [
@@ -2995,7 +3004,12 @@
         "scripts/verification/cli.ts",
         "scripts/coding-environment/handoff.ts",
         "scripts/coding-environment/cli.ts",
-        "scripts/coding-environment/records.ts"
+        "scripts/coding-environment/records.ts",
+        "scripts/verification/features.ts",
+        "scripts/verification/features.json",
+        "scripts/verification/docs-policy.json",
+        "scripts/verification/docs.ts",
+        "scripts/coding-environment/paths.ts"
       ],
       "requirements": [],
       "timeoutMs": 180000,
@@ -3443,13 +3457,13 @@
     "scripts/deployment-schedules.ts": "1b00650d50353dd9d40b08804947ea376293d52128a977367169424e296046a8",
     "scripts/local-api.ts": "a08b21702e138b3a480dec69d8e8a6467bdd11e0d02940cd6e8c15e30e9545b3",
     "scripts/verification/cli-git.ts": "a784e880ced598d1f7eb285ad13a30b4e22e581d95ca6d23bcc7fb6d68651572",
-    "scripts/verification/cli.ts": "aba1cfe5b0732c28ad8e9bcf2f07445793690e776855432f733bad1fcfdf158e",
+    "scripts/verification/cli.ts": "14f474ea88ba325c21189a864ac1acd31ddce14b06c91cbe8d33ff17550d490e",
     "scripts/verification/docs-cli.ts": "d22dbdb70d1dae0c03d58aefde3ff6ce542cbff4886b4747b6075e9b34caa782",
     "scripts/verification/docs-policy.json": "a589da55ce470a32823744639daccacd8be55fd4616d768c6091b77afce86365",
     "scripts/verification/docs.ts": "ba90fd1a18ab43556bf4b0e02cfccd92c71bf8596b3abbf031182cd8a739b20d",
     "scripts/verification/registry.ts": "e7ea5b6a80b1e7ffd26fd40f87b128f35754e1e1e9b0ced83302589620bea876",
     "scripts/verification/runner.ts": "57764862366fc93fd806974cf445bff440c746ac98d9a44f92911e594b8baa7d",
-    "scripts/verification/selection.ts": "5c675824aefc7e6a90e04a42be1d54b04ca7aa1cc3e1b29488046c69bf35d03c",
+    "scripts/verification/selection.ts": "a13bd8e1e85d21dc04eded5b3036d0196fe2e6c0d10a0cbbbe1b34484a82136e",
     "scripts/verify-account-access-context.ts": "7ac0a887ac63268e87edc2b4b9e000562c6e5a154a0a0cef0ff2d5f28cfd3b2d",
     "scripts/verify-account-access.ts": "f8b1622b69bb62a8c161d7f5489f86bcc7b612f0cd74e191c890eab3cfd41a1b",
     "scripts/verify-api-health.ts": "200640f3008ac0ee8e429a300cf49becba3c3958daf93b04ed5cde73e7a1e552",
@@ -3462,7 +3476,7 @@
     "scripts/verify-dashboard-calculation.ts": "f6db2f713c14a71f5526b27427b73a1ec51c8a537400c99df4a60da548c611a5",
     "scripts/verify-deployment.ts": "28ff7e5db8100a487608285b0360904f76b1c81a73e2768b40977023274c3ec9",
     "scripts/verify-dividend-cash-leg.ts": "26b4f44aa7189f59502c4129ecf2b8b20afceba5999fd440504e6cac7752a17a",
-    "scripts/verify-docs-consistency.ts": "87f0422b7bd673da394b34081e9e6e8fce6d5b37b4a1c3a1cc6a4a5ed63854c8",
+    "scripts/verify-docs-consistency.ts": "94727134096545c956eb7467da1fa44bdd27879b2db070b7d5295ddc5b49f177",
     "scripts/verify-holdings-calculation.ts": "e41b891f3658198809efc2548cbd3d16f8f9a7e80d04216d498294bbc0302cf4",
     "scripts/verify-portfolio-snapshot-calculation.ts": "ac675da2ff073a8008b130a35e1874f808d74800a6234bff261cb71c16a2109d",
     "scripts/verify-portfolio-trend.ts": "420b599a0d53ab6dfb8b1df41d75138665b507b0a230bd436d1a691400fb3310",
@@ -3470,7 +3484,7 @@
     "scripts/verify-transaction-idempotency.ts": "b4a5decd588ffe979069f07a45ab81c56de857a79c22b913f83122f8b3b041ad",
     "scripts/verify-transaction-timeline.ts": "d882de8cd570f1c320616832a3337ca4f9f44026535e99660109ba33645df41f",
     "scripts/verify-user-access.ts": "4059805ef3b54e1b3dfe2b0744121141173dcb100a3c444d23cd2157866fb045",
-    "scripts/verify-verification-tooling.ts": "26c6065f97c06c25b6b47f6979eb54b8161d40c14ed39518a56bd9818d7643f1",
+    "scripts/verify-verification-tooling.ts": "0866f02f80a18b48e641ecfe9b3adade7f257abdb94e38a61e588f8ada050050",
     "tsconfig.deployment.json": "1d70e094ccfde264898bb0f91a51c90dc8c1c5ad29d7c2d53b47bd63ad0eb0c7",
     "tsconfig.verification.json": "a338e236ee3de649e02378c8652f328f7737c1895a8a0fa37f02813603dac182",
     "package.json": "4a294ec2c59edf74cec8d954fd222c5ea28ea6357259db0f460fde8d3f480bdf",
@@ -3678,7 +3692,7 @@
     "scripts/deploy-fl-prod-ci.ts": "0252d7986437849fca6e5875b37b1119e38ce4aaeff13974f58e5e3202455043",
     "scripts/deploy-fl-ci.ts": "ef36503e8195fb8973fe0e40fd574668fa9a724f134e1307a3932aea08257649",
     ".github/workflows/deploy-fl-prod.yml": "471717e8225e4cb16ca473c0846b249a316eecfb704f6650a2f5e1897f57a620",
-    "scripts/verification/features.ts": "690f356c3da613a58bd0d1b4411f6d21bc38de3d0c64aaf73c0098786fdb3cdf",
+    "scripts/verification/features.ts": "b56c2e7107f4f5b4c4d61a58f64ba1ef981dff01c1d0193f5773fd787f3f530b",
     "scripts/verification/features.json": "a8a71e369af74d34cb77828659ca9050b300b0f0c0542e751b003d5e65048704"
   },
   "auditScopes": [
@@ -3697,7 +3711,9 @@
         "tsconfig.json",
         "tsconfig.verification.json",
         "eslint.config.mjs",
-        "docs/specs/2026-12-01-model-agnostic-coding-environment-design.md"
+        "docs/specs/2026-12-01-model-agnostic-coding-environment-design.md",
+        "supabase/migrations/20260926090000_redesign_spending_imports.sql",
+        "supabase/migrations/20261001090000_spending_account_suffixes_and_cancellation.sql"
       ],
       "trees": [
         "scripts",
