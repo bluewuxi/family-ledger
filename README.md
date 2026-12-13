@@ -81,7 +81,7 @@ corepack pnpm smoke:stage1:test
 
 ## Delivery request examples
 
-These examples illustrate intent; they are not required command phrases. See [delivery scope and workflow](docs/project-workflow.md#delivery-scope-and-workflow) for the authoritative procedure and authorization boundaries.
+These examples illustrate intent; they are not required command phrases. See [delivery scope and workflow](docs/operations/project-workflow-procedures.md#delivery-scope-and-workflow) for the authoritative procedure and authorization boundaries.
 
 Develop on a local `codex/<topic>` task branch from a confirmed `test` baseline; development requests permit creating that branch, not committing, pushing or integrating it. Release integration is TEST-first: integrate the authorized scope into `test`, pass applicable CI/TEST gates, then promote to `main` only when separately authorized. Direct maintenance-branch edits need an explicit bounded exception. A documentation-only deployment skip must be established by the actual workflow; main promotion does not itself deploy PROD.
 
@@ -95,7 +95,7 @@ Develop on a local `codex/<topic>` task branch from a confirmed `test` baseline;
 | "Deploy the current committed version to TEST." | Deploy the identified committed version through the existing mechanism; exclude uncommitted local changes. |
 | "Release this." | Clarify the target environment before deployment. |
 
-Database migrations, data repairs, independent infrastructure/configuration changes, and manual deployments require explicit authorization as described in the workflow. For documentation-only deployment skips and separate authenticated visual acceptance, see [completion reporting](docs/project-workflow.md#completion-reporting).
+Database migrations, data repairs, independent infrastructure/configuration changes, and manual deployments require explicit authorization as described in the workflow. For documentation-only deployment skips and separate authenticated visual acceptance, see [completion reporting](docs/operations/project-workflow-procedures.md#completion-reporting).
 
 ## Supabase Migrations
 

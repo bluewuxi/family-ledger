@@ -36,7 +36,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 | Project entry point | [AGENTS.md](../AGENTS.md): product boundaries, code map, universal constraints, authorization, required checks, and mandatory task-reading routes |
 | Local operating guidance | [API](../apps/api/AGENTS.md), [web](../apps/web/AGENTS.md), [jobs](../apps/jobs/AGENTS.md), [shared](../packages/shared/AGENTS.md), [scripts](../scripts/AGENTS.md), [database](../supabase/AGENTS.md), and [AWS infrastructure](../infra/aws/AGENTS.md): directory actions and contract links supplement root rules; explicitly include applicable files in handoffs without assuming host auto-loading |
 | Coding clients and handoff | [Coding environment operations](operations/coding-environment.md): client integration, portable handoffs and dated native acceptance limits; clients own model/provider selection |
-| Execution | [Project workflow](project-workflow.md): bootstrap/source reuse, workflow selection, hotfixes, review, authorization and completion reporting; [workflow design](specs/2026-12-09-project-workflow-design.md): synchronized selection flowchart and conditional capabilities |
+| Execution | [Core workflow](project-workflow.md): bootstrap, selection, ordinary design/review and validation; [phase procedures](operations/project-workflow-procedures.md): release, migration, setup, runtime and completion gates; [workflow design](specs/2026-12-09-project-workflow-design.md): synchronized routing |
 | Architecture and identity | [Architecture](architecture.md), [auth](auth.md) |
 | Interface and persistence | [API](api.md): endpoint/DTO contracts; [data model](data-model.md): persistence semantics; versioned SQL in `supabase/migrations` defines schema changes |
 | Shared frontend conventions | [Frontend guidelines](frontend-guidelines.md): mobile layout and navigation; [internationalization foundation](specs/ui-internationalization.md): bundled bilingual coverage, language menu, glossary, lifecycle and formatting |
@@ -48,7 +48,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 | Current progress | [Roadmap](roadmap.md): implemented/pending work and outstanding acceptance |
 | Deployment | [TEST automatic deployment](test-auto-deployment.md) and [PROD automatic deployment](prod-auto-deployment.md): release gates, activation and recovery; [deployment](deployment.md): current operational entry point; [historical TEST releases](releases/test-release-history.md): dated delivery evidence and one-time procedures |
 | Backup and repair | [Backup and restore](operations/backup-restore.md), [Kernel NTA repair](operations/kernel-nta-repair.md); data changes and migration application require separate authorization |
-| Development skills | [Superpowers](operations/superpowers.md): installed version, desktop coverage, daily prompts, helper caveats, and recovery controls |
+| Development skills | [Native skills and Superpowers history](operations/superpowers.md): repository-native methods, discovery limits, dated desktop coverage and optional upstream verification |
 
 ## Plans and decisions
 
@@ -112,7 +112,7 @@ New TEST and PROD run at their final domains. [R6/TEST R10 acceptance](releases/
 - Formal plans belong in version control and reach GitHub through authorized commit/push work. Temporary drafts, private mappings, backups, and diagnostic output remain in ignored local locations.
 - Plan status should be explicit: Draft, Approved, Implemented, or Superseded. Link the maintained specification and, when available, delivery evidence. Design approval does not imply implementation or delivery authorization.
 
-When documents disagree, reconcile the affected maintained sources against implementation and release evidence. Do not silently change business contracts or infer live environment state from local code. Codex desktop uses the project-owned workflow with the upstream Superpowers plugin disabled for this repository; [usage and verified coverage](operations/superpowers.md) and [project compatibility rules](project-workflow.md#superpowers-compatibility) define its boundaries.
+When documents disagree, reconcile the affected maintained sources against implementation and release evidence. Do not silently change business contracts or infer live environment state from local code. Codex desktop uses the project-owned workflow with the upstream Superpowers plugin disabled for this repository; [usage and verified coverage](operations/superpowers.md) and [project compatibility rules](operations/project-workflow-procedures.md#superpowers-compatibility) define its boundaries.
 
 ## Rules review remediation
 

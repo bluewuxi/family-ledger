@@ -30,9 +30,18 @@ async function main() { try {
   rmSync(join(root, '.opencode/skills'), { recursive: true });
   const path = '.opencode/opencode.jsonc', original = readFileSync(join(root, path), 'utf8');
   for (const mutate of [
-    (s: string) => s.replace(/#[a-f0-9]{40}/, '#main'),
-    (s: string) => s.replace('"permissions": [', '"permissions": [{"action":"shell","resource":"pnpm *","effect":"allow"},'),
-    (s: string) => s.replace('"instructions":', '"apiKey":"literal-credential", "instructions":'),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), plugins: ['superpowers@git+https://github.com/obra/superpowers.git#22f0b463e7a5e579904dd6211a520321035526f7'] }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), plugins: ['unexpected-plugin'] }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), plugins: {} }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), plugins: null }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), plugins: undefined }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), instructions: [] }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), instructions: ['docs/project-workflow.md'] }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), instructions: ['AGENTS.md', 'docs/project-workflow.md'] }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), instructions: ['AGENTS.md', 'unreviewed.md'] }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: JSON.parse(s).permissions.filter((rule: { resource: string }) => rule.resource !== 'docs/operations/project-workflow-procedures.md') }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: [{ action: 'shell', resource: 'pnpm *', effect: 'allow' }, ...JSON.parse(s).permissions] }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), apiKey: 'literal-credential' }),
   ]) {
     put(path, mutate(original)); assert(validateProjectConfiguration(root).length > 0); put(path, original);
   }
@@ -40,6 +49,11 @@ async function main() { try {
     put(path, JSON.stringify({ ...JSON.parse(original), ...extra })); assert(validateProjectConfiguration(root).length > 0, 'Personal model choices do not belong in project policy'); put(path, original);
   }
   put('AGENTS.md', '# Fixture rules'); put('docs/project-workflow.md', '# Fixture workflow');
+  const procedures = 'docs/operations/project-workflow-procedures.md';
+  for (const client of ['codex', 'opencode'] as const) {
+    assert.equal((await inspectReadiness(root, { client }, { async discoverTool() { return { found: true, version: '2.2.3' }; } })).exitCode, 2, 'Missing workflow procedures block local readiness');
+  }
+  put(procedures, '# Fixture procedures');
   const versions: Record<string, string | undefined> = { opencode: '2.2.3' };
   const dependencies: DoctorDependencies = { async discoverTool(name) { return { found: !!versions[name], version: versions[name] }; } };
   assert.equal((await inspectReadiness(root, { client: 'codex' }, dependencies)).exitCode, 0, 'Codex needs no provider or other client');
@@ -72,6 +86,7 @@ async function main() { try {
   const initial = captureWorkspace(root, scope);
   assert.match(initial.head, /^[a-f0-9]{40,64}$/); assert(initial.files.some(f => f.path === 'scripts/new.ts' && f.contentHash));
   assert(initial.instructionHashes['scripts/AGENTS.md']);
+  assert(initial.instructionHashes[procedures], 'Procedures outside the explicit task scope retain instruction fingerprints');
   const indexBefore = readFileSync(join(root, '.git/index'));
   startTask(root, 'fixture', scope); assert.throws(() => startTask(root, 'fixture', scope));
   const brief: TaskBrief = { goal: 'Synthetic tooling fixture', phase: 'implementation', ...scope, decisions: ['Preserve existing work'], nextActions: ['Review'], unresolved: [], authorization: { sourceReferences: ['Original user request'], allowed: ['Local edits'], excluded: ['Commit', 'Live calls'] }, checks: [{ id: 'local-check', status: 'passed', workspaceFingerprint: initial.fingerprint }], runtime: { client: 'unknown', provider: 'unknown', model: 'unknown' }, completion: { implementation: 'pending', deployment: 'not requested', runtimeAcceptance: 'postponed', visualAcceptance: 'not applicable' } };
@@ -87,9 +102,15 @@ async function main() { try {
   assert.deepEqual(inspectTask(root, 'fixture').staleChecks, ['local-check']);
   git(['reset', '--quiet', 'HEAD', '--', 'scripts/work file.ts']); put('scripts/work file.ts', 'staged'); git(['add', 'scripts/work file.ts']); put('scripts/work file.ts', 'worktree');
   assert.equal(captureWorkspace(root, scope).fingerprint, initial.fingerprint);
-  for (const [path, value] of [['unrelated.ts', 'outside changed'], ['scripts/AGENTS.md', '# New rule'], ['docs/contract.md', '# New contract'], ['scripts/new.ts', 'new changed'], ['AGENTS.md', '# Root changed']]) {
+  for (const [path, value] of [['unrelated.ts', 'outside changed'], ['scripts/AGENTS.md', '# New rule'], ['docs/contract.md', '# New contract'], ['scripts/new.ts', 'new changed'], ['AGENTS.md', '# Root changed'], [procedures, '# Changed procedures']]) {
     const old = readFileSync(join(root, path), 'utf8'); put(path, value); assert.equal(inspectTask(root, 'fixture').status, 'review-required', path); put(path, old);
   }
+  put(procedures, '# Changed procedures');
+  const procedureDrift = inspectTask(root, 'fixture');
+  assert(procedureDrift.reasons.includes('Instruction sources changed from baseline'));
+  assert(procedureDrift.changes.some(change => change.path === procedures && change.kind === 'instruction'));
+  assert.deepEqual(procedureDrift.staleChecks, ['local-check']);
+  put(procedures, '# Fixture procedures');
   startTask(root, 'pre-save', scope); put('docs/contract.md', '# Before first save'); saveTask(root, 'pre-save', brief); assert.equal(inspectTask(root, 'pre-save').status, 'review-required'); put('docs/contract.md', '# Contract');
   assert.throws(() => saveTask(root, 'fixture', { ...brief, ownedPaths: ['other'] }));
   for (const path of ['../escape', 'scripts/../escape', 'C:\\escape', '\\\\server\\share', '/absolute']) assert.throws(() => startTask(root, 'invalid-path', { ...scope, ownedPaths: [path] }));
@@ -119,14 +140,25 @@ async function main() { try {
   git(['checkout', '-b', 'fixture-branch']); assert.equal(inspectTask(root, 'fixture').status, 'review-required');
   const record = '.local/coding-environment/tasks/fixture/baseline.json', saved = readFileSync(join(root, record), 'utf8');
   put(record, JSON.stringify({ version: 99 })); assert.throws(() => inspectTask(root, 'fixture')); put(record, saved);
-  // A rule-routing Markdown change must not fall through to docs-only selection.
+  // Skill entries use metadata/reference checks; executable/configuration changes retain baseline checks.
   const registry = loadRegistry(process.cwd());
-  for (const path of ['.agents/skills/ledger-workflow/SKILL.md', '.opencode/commands/ledger-start.md', '.opencode/opencode.jsonc', 'scripts/coding-environment/workspace.ts', 'scripts/verify-coding-environment.ts']) {
+  for (const name of ['ledger-workflow', 'brainstorming', 'writing-plans', 'systematic-debugging']) {
+    const path = `.agents/skills/${name}/SKILL.md`;
+    for (const input of [path, path.replaceAll('/', '\\')]) {
+      const plan = selectChecks({ checks: registry.checks, paths: [input] });
+      assert.deepEqual(plan.checks.map(c => c.id), ['verify:docs'], input);
+      assert.deepEqual(plan.baselineCommands, [], input);
+      assert.deepEqual(plan.unmappedPaths, [], input);
+    }
+  }
+  for (const path of ['.opencode/commands/ledger-start.md', '.opencode/opencode.jsonc', 'scripts/coding-environment/workspace.ts', 'scripts/verify-coding-environment.ts']) {
     const plan = selectChecks({ checks: registry.checks, paths: [path] });
     assert(plan.checks.some(c => c.id === 'verify:coding-environment'), path);
     assert(plan.checks.some(c => c.id === 'verify:docs'), path);
     assert(plan.baselineCommands.includes('corepack pnpm build'), path);
   }
+  assert(selectChecks({ checks: registry.checks, paths: ['.agents/skills/brainstorming/SKILL.md', 'scripts/coding-environment/config.ts'] }).baselineCommands.includes('corepack pnpm build'), 'Mixed code and skill changes retain baseline checks');
+  assert(selectChecks({ checks: registry.checks, paths: ['.agents/skills/example/scripts/run.ts'] }).baselineCommands.includes('corepack pnpm build'), 'Executable skill resources must not use the prose-only route');
   assert.equal(validateRegistry(process.cwd()).length, 0);
   const stale = structuredClone(registry); stale.auditFiles['scripts/coding-environment/workspace.ts'] = 'outdated';
   assert(validateRegistry(process.cwd(), stale).some(d => d.rule === 'audit'));
@@ -157,7 +189,7 @@ async function main() { try {
   if (existsSync(join(root, 'opencode.json'))) rmSync(join(root, 'opencode.json'));
   await regression('Missing required inputs fail before creating task state', () => {
     assert.throws(() => startTask(root, 'missing-contract', { ...scope, contracts: ['docs/typo.md'] })); assert(!existsSync(join(root, '.local/coding-environment/tasks/missing-contract')));
-    for (const path of ['AGENTS.md', 'docs/project-workflow.md']) {
+    for (const path of ['AGENTS.md', 'docs/project-workflow.md', procedures]) {
       const saved = readFileSync(join(root, path), 'utf8'); rmSync(join(root, path));
       try { assert.throws(() => startTask(root, 'missing-guidance', scope)); } finally { put(path, saved); }
     }

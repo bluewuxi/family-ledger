@@ -1,6 +1,26 @@
 # Project Workflow
 
-Read this document for planning, implementation, review, delegation, validation, migration, or delivery work. [AGENTS.md](../AGENTS.md) holds universal project constraints and mandatory reading routes; the [documentation map](README.md#maintained-sources) identifies the maintained product and cross-layer contracts. The [adopted cleanup decisions](decisions/rules-cleanup-decisions.md) record approved authorization and completion policies. Codex desktop follows project-owned capability selection with the upstream Superpowers plugin disabled for this repository; see [usage and verified coverage](operations/superpowers.md).
+Use [reading by task phase](#reading-by-task-phase) to load this document's applicable sections before their work. [AGENTS.md](../AGENTS.md) holds universal constraints and behavior-reading routes; the [documentation map](README.md#maintained-sources) locates contract owners. The [adopted decisions](decisions/rules-cleanup-decisions.md) retain authorization policy and [skill operations](operations/superpowers.md) retain client/history evidence. These references are not an instruction to load every linked document.
+
+## Reading by task phase
+
+Read this core workflow for task entry, risk selection and ordinary design/review. Load the linked detailed procedures only for the phase/effects in the table below; the procedures are stored separately so reading the core does not load release, migration or client-setup detail. Reuse current readings; never claim an unread contract was inspected.
+
+Narrow explanations/source-specific read-only questions use resident root rules plus the affected source. For design/planning, diagnosis, code/operation review, edits or delivery, read [shared bootstrap](#shared-task-bootstrap) and [workflow selection](#workflow-selection), including risk/capability rules, at task entry/recovery. Then load applicable sections below, root-to-target instructions and affected contracts before their effects. Advancing phases retains later gates; a section link selects its scope, not every outgoing link.
+
+| Phase or effect | Additional required sections |
+| --- | --- |
+| Explanation/status within established context | Reuse valid context; refresh changed, missing or newly applicable sources only |
+| Narrow explanation/source-specific read-only question | Resident root plus affected source; no full-workflow bootstrap or operational procedure |
+| Read-only review/diagnosis | [Review](#review) for scope/evidence; [command effects](#contract-ownership-and-command-effects) before diagnostics; affected contracts |
+| Design or formal plan | [Documentation maintenance](#documentation-maintenance); relevant protected contracts; capability selection determines whether a formal artifact is needed |
+| Repository edits, including instructions/docs | [Workspace/task branches](#workspace-and-implementation), [validation](#validation), [review](#review), [completion](operations/project-workflow-procedures.md#completion-reporting); documentation maintenance for affected docs; [hotfix](#hotfix-workflow) only when admitted |
+| Running verification or browser acceptance | Validation and the [verification entry point](local-testing.md#verification-entry-point); actual command effects and affected checks; [authenticated acceptance](local-testing.md#authenticated-browser-acceptance) for UI scope |
+| Commit/push/integration/publication | [Delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow), review and completion; applicable TEST/PROD contracts and current release evidence |
+| Migration/repair/live infrastructure or recovery | Delivery scope plus the owning operator contract and immediate live preconditions; [Windows migrations](operations/project-workflow-procedures.md#applying-database-migrations-on-windows) when applicable |
+| Client/skill setup or portable handoff | [Compatibility](operations/project-workflow-procedures.md#superpowers-compatibility) and relevant [coding environment](operations/coding-environment.md) / [skill operations](operations/superpowers.md) sections |
+
+Root instructions remain resident. Method skills load for the selected capability; their names/links do not create a mandatory skill chain. Reuse explicitly read current material rather than reloading it for every follow-up. Loading a procedure grants no operation authority; effect-specific authorization and all applicable L2/L3 review, data, login and release safeguards remain unchanged.
 
 ## Workspace and implementation
 
@@ -34,7 +54,7 @@ Keep maintained specifications focused on durable behavior and repeatable accept
 
 ## Shared task bootstrap
 
-These execution requirements apply to every coding client and selected model. Before acting, read root instructions, this workflow, applicable root-to-target component instructions, and all behavior/dependency contracts from the task-reading routes. Inspect branch, starting HEAD, staged, unstaged and untracked work. Native discovery is supplementary; explicitly include these sources in handoffs. The portable [ledger-workflow skill](../.agents/skills/ledger-workflow/SKILL.md) routes to these owners. Client setup and local handoffs follow [coding environment operations](operations/coding-environment.md).
+These execution requirements apply to every coding client and selected model. Before acting, read root instructions, this bootstrap, workflow selection and applicable sections from [reading by task phase](#reading-by-task-phase), plus root-to-target instructions and affected behavior/dependency contracts. Inspect branch, starting HEAD, staged, unstaged and untracked work. Native discovery is supplementary; explicitly include these sources and section scopes in handoffs. The portable [ledger-workflow skill](../.agents/skills/ledger-workflow/SKILL.md) routes to these owners. Client setup and local handoffs use coding-environment guidance only for those tasks.
 
 Reuse sources explicitly read in the same active task/context while their contents and applicability remain current. Read relevant sections of large contracts rather than complete secondary histories. Reload changed or newly applicable sources. After compaction or handoff, re-establish original scope/authorization and explicitly load required sources; notes, discovery and hashes alone do not prove understanding or grant authority.
 
@@ -42,7 +62,7 @@ Bootstrap applies at task entry, not every conversational turn. Explanations, su
 
 For a continuation, identify the prior result, its source revision or input set, exact target/environment, covered effects and relevant changes since it was established. Reuse evidence only while those inputs, dependencies and applicable contracts remain valid. A matching document or fixed age alone does not establish currency. Changed inputs, observed drift, unknown outcomes or an interrupted operation invalidate the affected evidence; refresh that scope and its dependents. Immediately before a destructive effect, refresh volatile target status, locks, ownership, dependencies and writer/job containment under the owning operator procedure. Reusing historical evidence does not replace these live preconditions.
 
-Select the path below, then follow [validation](#validation), [review](#review), [delivery scope](#delivery-scope-and-workflow) and [completion reporting](#completion-reporting). These owners apply across agents, clients and models. Client integration and portable handoff mechanics belong to [coding environment operations](operations/coding-environment.md).
+Select the path below and load its validation, review, delivery and completion sections before their applicable effects under the phase table. These owners apply across agents, clients and models; unused later phases need not be read in advance. Client integration and portable handoff mechanics remain in [coding environment operations](operations/coding-environment.md).
 
 ## Workflow selection
 
@@ -58,6 +78,14 @@ Choose by affected behavior and risk, not urgency, line/file count, client or mo
 | Migration, repair or operational incident | Owning operator procedure | Explicit effect-specific authorization; no implied live mutation |
 
 Complex cross-layer work, data repair and risky migrations warrant a short plan before execution. A small correction restoring specified behavior needs no retrospective plan. Use `docs/specs/YYYY-MM-DD-<topic>-design.md` for proposals and `docs/plans/YYYY-MM-DD-<topic>.md` for plans; mark approval/status and link affected maintained contracts. Approval does not silently replace those contracts. Follow [documentation maintenance](#documentation-maintenance).
+
+### Benefit and maintenance cost
+
+Choose the simplest approach that meets the maintained contracts at this project's small household scale. For material architecture, security, abstraction, automation or process choices, weigh the concrete user/correctness/risk-reduction benefit against implementation, verification, recurring maintenance, operational friction and recovery costs. Prefer existing mechanisms and reusable boundaries. Additional precision, hypothetical future use or more safeguards alone do not establish a worthwhile benefit. Explain material trade-offs briefly in the existing design, plan or result; routine work needs no separate cost report, scoring system or approval step.
+
+For IAM design, prefer reusable project/environment-scoped policies using bounded resource-name/path patterns and supported ownership conditions when they meet the required isolation and action boundaries. Assess the actual capabilities included by a pattern; constrain account, region, actions and role delegation where applicable. Per-resource generated-ID grants are justified when supported namespace/condition scopes cannot express the needed boundary, resources have shared/uncertain ownership, privilege escalation is at issue, or a maintained contract explicitly requires exact resources. Extra enumeration needs a concrete reason rather than being the automatic definition of safer design.
+
+This principle does not change existing exact-resource contracts or authorize a live policy change. Propose a scoped change to the owning contract when its maintenance cost is disproportionate; preserve the current gate until that change is explicitly approved. Naming patterns do not establish operation ownership: current target/dependency checks, locks, recovery safeguards, TEST/PROD isolation, secret protection and separation of ordinary publication from provisioning retain their owning requirements. A proportionate permission design and verification of an exact execution target are separate decisions.
 
 ### Risk and capability selection
 
@@ -76,6 +104,8 @@ For clear low-risk work, select the route internally without emitting a classifi
 
 Load only capabilities needed for the selected route: design exploration for material unanswered decisions; formal planning for meaningful dependencies/handoffs; deeper diagnosis for uncertain causes; focused failing-then-passing checks for regression-prone business logic; independent review under [Review](#review). Read applicable maintained contracts in every route. Reuse current evidence and approved decisions; do not add artificial tests for prose/styling or repeat valid checks without changed inputs or another concrete reason. Required final code checks and authenticated UI acceptance remain unchanged.
 
+The repository-native [brainstorming](../.agents/skills/brainstorming/SKILL.md), [writing-plans](../.agents/skills/writing-plans/SKILL.md) and [systematic-debugging](../.agents/skills/systematic-debugging/SKILL.md) skills provide these conditional methods through [ledger-workflow](../.agents/skills/ledger-workflow/SKILL.md). They are not a mandatory sequence and add no independent approval, delegation, commit or delivery requirement. Explicit design-only, plan-only and diagnosis-only requests end at their requested scope.
+
 Continue through necessary authorized tasks until the goal is complete, a real blocker or authorization boundary is reached, or a material user decision is needed. Task/review completion alone is not a stopping condition. Adjust ordering and combine equivalent steps within scope; defer nonblocking improvements without dropping correctness or safety requirements. Small work needs no separate roadmap; use milestones inside its plan when phases need tracking.
 
 ## Hotfix workflow
@@ -84,7 +114,7 @@ Continue through necessary authorized tasks until the goal is complete, a real b
 
 A lightweight hotfix restores a known maintained contract, has a bounded cause and patch, and can be verified without changing product policy or mutating shared data. Diagnosis may start before the cause is known; select this implementation path only after establishing those conditions.
 
-New behavior, ambiguous outcomes, financial/date/auth semantic changes, risky migrations, broad refactors or complex cross-layer effects leave this path. Reuse the diagnosis in a short plan before further implementation. Urgency does not weaken protected-contract review. Pure data repair follows its operator procedure and the [UI applicability rule](#completion-reporting).
+New behavior, ambiguous outcomes, financial/date/auth semantic changes, risky migrations, broad refactors or complex cross-layer effects leave this path. Reuse the diagnosis in a short plan before further implementation. Urgency does not weaken protected-contract review. Pure data repair follows its operator procedure and the [UI applicability rule](operations/project-workflow-procedures.md#completion-reporting).
 
 ### Procedure
 
@@ -93,7 +123,7 @@ New behavior, ambiguous outcomes, financial/date/auth semantic changes, risky mi
 3. **Confirm the path.** Record why admission holds. Escalate before changing protected contracts or expanding scope; reuse still-applicable authorization and approved decisions.
 4. **Correct.** Apply the smallest patch using existing abstractions. Prefer a failing focused business-logic check before changing behavior, then demonstrate the corrected result. Prose/styling uses appropriate evidence rather than artificial unit tests. State blocked reproduction honestly.
 5. **Verify and review.** Use affected focused checks during iteration and root lint/typecheck/build for code completion. Follow [review](#review), including uncommitted/new files and any required independent review. UI scope retains real-login/five-viewport acceptance, reported separately if pending or user-deferred.
-6. **Deliver within scope.** Implementation stops at changes/checks/review/summary. Separately authorized delivery follows the issue/`Refs` and automatic TEST workflow below. Failed automation grants no manual-publication permission. Revert, rollback, repair and lock operations require their applicable authorization.
+6. **Deliver within scope.** Implementation stops at changes/checks/review/summary. Separately authorized delivery follows the [issue/`Refs` and automatic TEST workflow](operations/project-workflow-procedures.md#delivery-scope-and-workflow). Failed automation grants no manual-publication permission. Revert, rollback, repair and lock operations require their applicable authorization.
 7. **Close proportionally.** Report cause, correction, checks, review, residual risk and outstanding acceptance. Update specifications only for authorized contract changes, roadmap only for changed progress/acceptance, and dated delivery evidence only when delivery occurs. Record recovery prerequisites without executing unapproved recovery.
 
 ### Minimal record
@@ -123,26 +153,6 @@ After independent review, ordinary wording fixes and accurate status/checklist r
 
 Delegate only with actual host support and user/applicable-skill authorization. Prefer inline work for bounded or coupled tasks; use delegation when independent work benefits. Include original scope, branch/HEAD, existing changes, applicable instructions/contracts and authorization/validation limits in every handoff. Keep overlapping writes sequential. Rulings cannot alter protected financial/date/auth contracts, login/viewports or delivery authority.
 
-## Superpowers compatibility
-
-Superpowers and native client tools apply this shared workflow; they do not own additional authorization. Installed versions and observed coverage belong to [Superpowers guidance](operations/superpowers.md) and [client integration guidance](operations/coding-environment.md), rather than becoming universal prerequisites.
-
-Apply local workflow selection instead of unconditional upstream design ceremonies. The selected project route owns capability and review selection; a skill's internal references do not automatically upgrade the route, dispatch agents or add review gates. Apply the necessary independent-review triggers above, including specific protected-contract requirements; this is not a blanket waiver of independent review. Follow the selected checkout/branch policy, omit automatic design/per-task commits without commit authorization, and use the project delivery workflow instead of generic branch/worktree/merge menus. Formal document locations follow this workflow, not upstream `docs/superpowers/` defaults. Use appropriate documentation/styling evidence and existing verification scripts instead of artificial tests or a new test framework; prefer a failing focused check for business logic and do not delete user code merely because it predates TDD.
-
-Implementer/reviewer are responsibilities, not model assignments or mandatory process counts. Shared policy prescribes observable capabilities and evidence. Client adapters own native tool invocation; clients own providers, model/default selection and reasoning settings. Upstream cost/routing advice must not prescribe model tiers, inspect private catalogs/connections or change global configuration. A model/client change needs no project-rule edit and grants no authority. Use actual available capabilities; labels alone establish neither review independence nor correctness.
-
-For a future separately authorized activation or version verification, follow the [activation and upgrade verification procedure](operations/superpowers.md#activation-and-upgrade-verification). These daily compatibility rules remain the adaptation source.
-
-## Jobs and market data
-
-For jobs and market data, inspect existing `apps/jobs/src` patterns and relevant `scripts/verify-*` scripts first. Reuse provider interfaces, job/provider run logging, idempotent inserts, SSM secrets, Scheduler metadata, and redacted structured logs. Do not introduce scraping or another provider approach without a clear data-source decision.
-
-## Frontend verification and runtime configuration
-
-Follow [frontend guidelines](frontend-guidelines.md) for mobile layout and shared navigation, and [authenticated browser acceptance](local-testing.md#authenticated-browser-acceptance) for startup guidance, user agreement/login/readiness, and all five viewport requirements.
-
-The deployed web app uses runtime configuration. `scripts/deploy-aws.ts` writes `apps/web/dist/config.json` during `deploy:web:<env>` from `infra/aws/parameters.<env>.json` and `.env.<env>`. Inspect that runtime file for deployed API URL problems. Do not hardcode `VITE_API_BASE_URL`, create temporary Vite env files, or change Vite `envDir` as a deployment fix; Vite env values are only the local-development fallback.
-
 ## Validation
 
 Use the [verification entry point](local-testing.md#verification-entry-point) for reviewed checks, conservative recommendations and actual effect classification. Batch related registered local fixtures in one runner invocation with repeated `--check` options; database/live/operator checks keep their owning procedures. Stale audits and blocked checks remain blockers, not reasons to bypass the runner.
@@ -155,67 +165,33 @@ Finish substantive content and available status records before one final applica
 
 For useful performance observations, record comparable entry-document character counts, duplicated procedure locations, observed redundant source loads and verification invocations. Record wall time with selected checks/environment when measured. Character counts are not billed tokens; incomparable runs prove no speedup or application latency improvement. Routine work needs no telemetry or benchmark. The [tooling/CI plan](plans/2026-12-03-agent-tooling-and-ci-performance.md) records bounded input evidence, batching, conservative CI selection and its measured acceptance. These do not skip explicitly requested local checks or replace full-scope review, independent gates, required final code checks, current effect audits or delivery authorization.
 
-## Applying database migrations on Windows
-
-Migrations live in `supabase/migrations`. Do not assume `psql` is unavailable because `Get-Command psql` fails. Search common installation locations first:
-
-```powershell
-Get-ChildItem "C:\Program Files\PostgreSQL" -Recurse -Filter psql.exe -ErrorAction SilentlyContinue
-Get-ChildItem "C:\Program Files" -Recurse -Filter psql.exe -ErrorAction SilentlyContinue
-```
-
-Use the full executable path or temporarily add its bin directory to PATH. Read Supabase connection values from environment files and resolve the password from AWS SSM. Never print passwords, service keys, or secret-bearing connection strings. Fall back to a temporary Node `pg` client only if `psql` cannot be found or run. Keep SQL idempotent where practical and verify the target schema afterward. TEST migration verification and registration must also follow [the deployment contract](test-auto-deployment.md).
-
-## Delivery scope and workflow
-
-Implementation requests, including "finish" or "complete the task," stop after changes, applicable validation, and a summary. They do not authorize issue creation, commit, push, or deployment. Existing explicit authorization persists within its scope; do not ask repeatedly.
-
-Before requesting operation authorization, prepare the concrete reviewable scope under its owning runbook: exact change/deletion and retention targets, required IAM delta, temporary-policy revocation, locks, failure/recovery boundaries and acceptance checks. Reuse explicit authorization already covering those effects. Newly discovered permissions, data changes, force deletion or recovery outside that scope remain separate decisions; preparing a package does not grant blanket failure-repair authority. Continue authorized preparation and unaffected work before presenting the unresolved boundary.
-
-Task-branch commits are development history, not release acceptance. All changes intended for release integration enter `test` first by authorized integration of the selected task scope, then pass applicable local checks, hosted CI and configured TEST qualification before separately authorized `test` to `main` promotion. Documentation/tooling changes have no automatic main-first exemption. An actual policy-confirmed deployment skip can satisfy the applicable TEST publication gate; merely calling a change documentation-only cannot. A selected checkout, task-branch push or successful main CI run does not waive this order. Reconcile conflicting scope or obtain an explicit bounded exception before that operation. PROD publisher activation remains separately authorized; after activation, an authorized main promotion/push uses the main-only automatic route and its release gates.
-
-| Request | Authorized scope |
-| --- | --- |
-| Commit | Validate/review, reuse the task issue or create one if absent, and commit locally on its task branch with `Refs`; no push or integration. A direct-maintenance-branch request must satisfy its explicit-exception and promotion rules. |
-| Push the task branch | Necessary validation, issue/commit preparation and push of the named/current task branch; no integration into `test`, PR creation or deployment is implied. Track only applicable configured checks, subject to the documentation endpoint. Clarify a genuinely ambiguous target. |
-| Push to test / deliver to TEST | Includes necessary task commit preparation and ownership-aware integration of that task scope into `test`, then its authorized push and configured CI/automatic TEST delivery. The documentation endpoint still applies unless tracking/qualification was requested. Main promotion and PROD publication remain separate. |
-| Default delivery workflow | Execute the TEST sequence below. Main promotion and PROD publication require their separate explicit scope. |
-| Deploy current version to TEST | Deploy the identified committed version through the existing mechanism; do not include uncommitted edits. Clarify which version if unclear. |
-| Release/ship without a clear environment | Clarify the target before deployment. PROD uses its main-only automatic publisher only after separate activation; before that, it remains operator-run. |
-
-Authorization to push `test` includes its configured automatic TEST deployment. It does not include applying migrations, data repairs, independent infrastructure/configuration changes, enabling automation, or manual deployment/bootstrap/recovery. Obtain separate explicit authorization for those operations, respecting existing verification, registration, and lock requirements. If automation is disabled, blocked, or fails, diagnose and report; do not bypass gates or silently replace it with manual deployment. Read-only diagnosis and ordinary local fixes remain within the authorized task; do not push a new corrective commit without push authorization covering it.
-
-### Documentation-only delivery endpoint
-
-For a complete reviewed change set containing only documentation/instruction Markdown, with no executable, build-input, workflow/client-configuration, skill-behavior, migration or live infrastructure/runtime change, a generic commit/push task ends after applicable local validation/review, the authorized Git operation and exact remote ref confirmation for the authorized branch when pushed. Instruction/review-policy changes still retain their L2/L3 review triggers. Mixed or uncertain scope uses the normal monitored route for that authorized branch; it does not expand integration authority. Explicit requests to monitor CI/deployment, qualify a release or promote to main retain those checks; if the user later narrows that scope, stop at the revised boundary.
-
-A request for the complete default delivery workflow or issue closure includes the applicable qualification evidence and does not take this generic Git-only endpoint. Commit-only requests always stop locally, including executable changes; they do not trigger push or hosted tracking.
-
-Do not poll, diagnose, cancel, rerun or repair background CI/CD solely to complete this bounded documentation task. Report CI/deployment as not tracked and unverified. This endpoint does not disable workflows, implement a deployment skip, claim live acceptance, close an issue automatically or satisfy main-promotion gates. Already observed failures must be disclosed; never relabel them as passed. A later qualification/closure request must obtain the required evidence rather than treating remote-ref confirmation as release acceptance.
-
-Default TEST delivery sequence (execute only under the applicable delivery/branch authorization):
-
-1. Run validation and review `git status --short` and `git diff` to confirm intended changes.
-2. Reuse the existing task issue, or create one with `gh issue create` if absent, summarizing the task and validation/deployment plan.
-3. Commit on the task branch with `Refs #<issue-number>`. Do not use automatic closing keywords such as `Fixes`; issue closure follows verification.
-4. Under TEST integration authorization, reconcile the exact task/test refs and scope, preserve unrelated work and branch-specific CI/CD, integrate into `test`, then push with `git push origin test`. Stop after the requested Git operation if integration/push is not authorized; do not infer authority from a task-branch commit or push.
-5. For documentation-only delivery, stop at the endpoint above unless further tracking/qualification was requested. Otherwise wait for GitHub CI and automatic TEST deployment; do not run a duplicate local deployment. Inspect workflow results, summaries, and deployment checks before reporting verified release success.
-6. Close the issue only after deployment verification succeeds, or after the documented documentation-only skip evidence below. Report authenticated visual acceptance separately.
-
-Before later main promotion, inspect the exact accepted test/main refs and integration range, preserve branch-specific CI/CD targets and independently owned work, and exclude unaccepted changes. Do not merge an entire divergent main checkout into test merely to move a local patch, or assume main/test workflow files must become identical. Moving uncommitted work from another checkout needs an ownership-aware handoff to the existing test checkout and fresh validation of changed candidate inputs. No merge, cherry-pick, branch switch, push or force-reset follows from this guidance alone.
-
-GitHub CLI authentication is expected to be available. [TEST automatic deployment](test-auto-deployment.md) is the detailed deployment contract: database migrations and non-code infrastructure/configuration changes require independent verification and operator registration; missing approvals and unknown changes fail closed. PROD automatic publication follows the separately activated [main-only route](prod-auto-deployment.md); implementation does not activate it. Bootstrap and incident recovery use the documented independent procedure and shared deployment lock.
-
-A documentation/instruction/client-only deployment skip is accepted only when the actual workflow policy/run establishes it; see [publisher behavior](test-auto-deployment.md#isolated-test-publication). For an authorized issue-closure or release-qualification task using that skip, require applicable local checks/review, successful CI `build` and the expected publisher skip for the exact pushed commit. Narrative-only changes may use the narrower lightweight CI classification; instruction/skill/client-configuration changes still require full CI. Record commit/run evidence and distinguish "CI/CD skipped: documentation only" from "deployment skipped: documentation, instructions or client configuration only" without claiming omitted checks or deployment passed. An unexplained skip, disabled automation or failed/blocked run is not this exception. The bounded documentation endpoint above does not require fetching these results and grants no automatic issue closure or main promotion.
-
-## Completion reporting
-
-- Implementation: report applicable checks passed, failed, or blocked. Documentation-only work uses semantic/consistency/link/diff checks and skill validation when applicable; code changes require typecheck/build and affected focused checks. Mixed changes require both. Read-only analysis does not require build checks.
-- Deployment: report not requested, not tracked/unverified under the documentation-only endpoint, passed for an identified commit, legitimately skipped for documentation only, failed, or blocked. Observed release outcomes require workflow evidence; push completion alone is not deployment acceptance.
-- Visual acceptance: report not applicable, pending, user-deferred, user-waived, passed, failed, or blocked. Meaningful frontend changes retain all five viewport requirements and the user-login procedure unless the user explicitly waives that scope. Record a waiver as user-waived, never passed; it does not waive future UI changes. Deferred acceptance does not prevent separately reporting completed implementation/deployment or closing a deployment-verified issue; state the outstanding visual acceptance explicitly and do not claim the UI is fully accepted.
-
-Pure data repairs with no changes to UI code, layout, copy, interactions, or display behavior require no visual acceptance; report it as not applicable, never passed. Corrected data appearing through the existing UI does not itself create a visual acceptance requirement. Verify data correctness and preserve all applicable backup, revision, audit, migration and repair authorization requirements. Mixed data/UI changes retain visual acceptance for the UI scope.
-
 ## Contract ownership and command effects
 
 Use the [documentation map](README.md#maintained-sources) for contract owners. When sources materially disagree, report evidence and explicitly reconcile the owning contract; neither implementation nor historical release evidence silently overrides intended behavior. Continue unaffected work. Classify verification commands by their actual effects using [local testing](local-testing.md#command-effects); names such as verify, smoke, or dry-run do not imply isolated or read-only execution. Preserve existing authorization within scope, but do not infer live-write permission from generic validation.
+
+## Detailed phase procedures
+
+## Superpowers compatibility
+
+Read the [maintained procedure](operations/project-workflow-procedures.md#superpowers-compatibility) before its applicable effects.
+
+## Jobs and market data
+
+Read the [maintained procedure](operations/project-workflow-procedures.md#jobs-and-market-data) before its applicable effects.
+
+## Frontend verification and runtime configuration
+
+Read the [maintained procedure](operations/project-workflow-procedures.md#frontend-verification-and-runtime-configuration) before its applicable effects.
+
+## Applying database migrations on Windows
+
+Read the [maintained procedure](operations/project-workflow-procedures.md#applying-database-migrations-on-windows) before its applicable effects.
+
+## Delivery scope and workflow
+
+<a id="documentation-only-delivery-endpoint"></a>
+Read the [maintained procedure](operations/project-workflow-procedures.md#delivery-scope-and-workflow) before its applicable effects.
+
+## Completion reporting
+
+Read the [maintained procedure](operations/project-workflow-procedures.md#completion-reporting) before its applicable effects.

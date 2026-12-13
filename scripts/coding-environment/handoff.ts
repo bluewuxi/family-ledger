@@ -43,7 +43,7 @@ function validateBrief(root: string, id: string, scope: TaskScope, value: unknow
 }
 export function startTask(root: string, id: string, input: TaskScope): void {
   const scope = normalizeScope(root, input), state = captureWorkspace(root, scope), directory = taskPath(root, id);
-  for (const path of ['AGENTS.md', 'docs/project-workflow.md', ...scope.contracts]) {
+  for (const path of ['AGENTS.md', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md', ...scope.contracts]) {
     const file = safeFile(root, path);
     if (!existsSync(file) || !lstatSync(file).isFile() || !state.files.find(f => f.path === path)?.contentHash) throw new Error('Required baseline guidance/contract is missing or unreadable');
   }

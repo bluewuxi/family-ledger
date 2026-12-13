@@ -1,6 +1,14 @@
-# Superpowers Development Workflow
+# Development Skills and Superpowers History
 
-Superpowers 7.0.1 remains installed, but [.codex/config.toml](../../.codex/config.toml) disables `superpowers@openai-curated-remote` for this repository. Codex desktop uses the existing repository entry and [project capability/review selection](../project-workflow.md#superpowers-compatibility). Global configuration and the installed package are unchanged. The original [adoption evidence](../plans/2026-10-27-superpowers-adoption.md) is historical; current desktop isolation acceptance is recorded below.
+## Current repository-native skills
+
+Use [ledger-workflow](../../.agents/skills/ledger-workflow/SKILL.md) for project entry. The repository maintains [brainstorming](../../.agents/skills/brainstorming/SKILL.md), [writing-plans](../../.agents/skills/writing-plans/SKILL.md) and [systematic-debugging](../../.agents/skills/systematic-debugging/SKILL.md) as conditional methods under [workflow selection](../project-workflow.md#workflow-selection). They require no upstream plugin and add no approval, delegation, commit or delivery gate.
+
+The [OpenCode project configuration](../../.opencode/opencode.jsonc) has an empty plugin list and only `AGENTS.md` as a resident instruction; the root requires [phase-selected workflow reading](../project-workflow.md#reading-by-task-phase). [.codex/config.toml](../../.codex/config.toml) retains the curated Superpowers disable override. The [2026-12-13 OpenCode retest](../plans/2026-12-13-native-core-skills.md#native-acceptance-observations) records bounded fresh-session skill/routing and project-permission acceptance. Other clients and global installation state remain unverified for the changed setup. No global inspection/change is implied.
+
+## Historical evidence and optional future verification
+
+The sections below preserve dated upstream installation, isolation, helper and client observations, not current installation/activation claims or prerequisites for native skills. References to installed/active versions describe those observations. Reuse helper or activation procedures only for a separately authorized upstream verification. The original [adoption evidence](../plans/2026-10-27-superpowers-adoption.md) and desktop isolation acceptance do not accept the new native skills.
 
 ## Installation and coverage
 
@@ -29,7 +37,7 @@ The implementation agent inspected the actual desktop command/file-change record
 
 Acceptance is bounded to these desktop cases. The project override may also be read by other Codex clients, but they were not launched or accepted here. Existing OpenCode configuration/evidence is unchanged. Other projects were not exercised. Old chats can retain their previously injected catalog; use a fresh desktop context for later checks. Real-task efficiency observation remains M3, with no claimed token saving.
 
-This local main-checkout acceptance is not a delivery exemption. The override, project rules and evidence must enter `test` first and satisfy the [applicable delivery gates](../project-workflow.md#delivery-scope-and-workflow) before separately authorized main promotion. No main commit, TEST CI/publication or PROD release is established by the desktop checks.
+This local main-checkout acceptance is not a delivery exemption. The override, project rules and evidence must enter `test` first and satisfy the [applicable delivery gates](project-workflow-procedures.md#delivery-scope-and-workflow) before separately authorized main promotion. No main commit, TEST CI/publication or PROD release is established by the desktop checks.
 
 ## Open follow-up: CLI skill discovery
 
@@ -56,7 +64,7 @@ M4 places evidence currency, focused rechecks and review reuse in [Project Workf
 
 State the goal, phase, and authorization. Existing project instructions supply the remaining constraints.
 
-The maintained [workflow design](../specs/2026-12-09-project-workflow-design.md) shows conditional capabilities, not a mandatory skill sequence. Routine follow-up explanations reuse current context; simple routing needs no published classification report. For documentation-only pushes, use the [bounded task endpoint](../project-workflow.md#documentation-only-delivery-endpoint) unless monitoring/qualification was explicitly requested. This changes neither plugin settings nor the actual publisher's behavior.
+The maintained [workflow design](../specs/2026-12-09-project-workflow-design.md) shows conditional capabilities, not a mandatory skill sequence. Routine follow-up explanations reuse current context; simple routing needs no published classification report. For documentation-only pushes, use the [bounded task endpoint](project-workflow-procedures.md#documentation-only-delivery-endpoint) unless monitoring/qualification was explicitly requested. This changes neither plugin settings nor the actual publisher's behavior.
 
 | Example prompt | Selected project capability |
 | --- | --- |
@@ -67,10 +75,10 @@ The maintained [workflow design](../specs/2026-12-09-project-workflow-design.md)
 | "Refreshing after login signs me out. Diagnose and fix it." | Diagnosis before patching; protected-contract regression checks |
 | "Diagnose this display defect against the maintained contract; do not implement yet." | Diagnosis only; [workflow selection](../project-workflow.md#workflow-selection) controls escalation |
 | "Fix the bounded defect using the hotfix workflow, validate and review; do not commit." | [Hotfix workflow](../project-workflow.md#hotfix-workflow); implementation only |
-| "Push the verified fix on test and monitor configured CI/automatic TEST delivery." | Separately authorized delivery under [delivery scope](../project-workflow.md#delivery-scope-and-workflow); no manual fallback |
+| "Push the verified fix on test and monitor configured CI/automatic TEST delivery." | Separately authorized delivery under [delivery scope](project-workflow-procedures.md#delivery-scope-and-workflow); no manual fallback |
 | "Check completion and list remaining TEST release prerequisites." | Current evidence and necessary review; no implied publication |
 
-These examples select methods through the existing repository workflow, not disabled upstream skill invocations, and do not grant scope. Do not manually reload original cached skill chains merely because an old prompt table named them. [Workflow selection](../project-workflow.md#workflow-selection) and [compatibility rules](../project-workflow.md#superpowers-compatibility) select necessary capabilities and adapt upstream design, worktree, commit, TDD and review templates. Reuse current-context readings and batch reviewed checks through their maintained owners. Prefer inline work for bounded/coupled edits and one appropriate review scope under the project's actual independent-review triggers. Use the selected checkout with a local task branch under [task-branch policy](../project-workflow.md#task-branches); no automatic worktree or maintained-branch switch follows from a skill. Roles describe responsibilities and observable capabilities, never model tiers or a fixed agent count. Keep client settings and installed packages unchanged unless separately requested; upstream cost advice is not authority to inspect private settings or select models.
+These examples select methods through the existing repository workflow, not disabled upstream skill invocations, and do not grant scope. Do not manually reload original cached skill chains merely because an old prompt table named them. [Workflow selection](../project-workflow.md#workflow-selection) and [compatibility rules](project-workflow-procedures.md#superpowers-compatibility) select necessary capabilities and adapt upstream design, worktree, commit, TDD and review templates. Reuse current-context readings and batch reviewed checks through their maintained owners. Prefer inline work for bounded/coupled edits and one appropriate review scope under the project's actual independent-review triggers. Use the selected checkout with a local task branch under [task-branch policy](../project-workflow.md#task-branches); no automatic worktree or maintained-branch switch follows from a skill. Roles describe responsibilities and observable capabilities, never model tiers or a fixed agent count. Keep client settings and installed packages unchanged unless separately requested; upstream cost advice is not authority to inspect private settings or select models.
 
 ## Windows helpers and review
 
@@ -92,7 +100,7 @@ Record a new package version and compare affected skills/helpers before claiming
 
 ## Activation and upgrade verification
 
-Before a future separately authorized activation, or verification of an updated version, record the selected distribution/version or commit and compare its installed skills with the [project compatibility rules](../project-workflow.md#superpowers-compatibility). Check brainstorming, planning, execution/review, worktree, TDD, and finishing behavior; upstream `main` is not proof of the installed version.
+Before a future separately authorized activation, or verification of an updated version, record the selected distribution/version or commit and compare its installed skills with the [project compatibility rules](project-workflow-procedures.md#superpowers-compatibility). Check brainstorming, planning, execution/review, worktree, TDD, and finishing behavior; upstream `main` is not proof of the installed version.
 
 Verify helper scripts in disposable local scratch space without real credentials, live data, commits, or deployment. On Windows, resolve a compatible Git Bash explicitly rather than assuming PATH's `bash` is Git Bash; verify paths containing spaces and availability of Git, Node, Corepack, and any helper-specific dependencies. Confirm execution scratch is ignored without ignoring formal specs/plans. Current upstream SDD creates a self-ignoring `.superpowers/sdd/` directory; verify this behavior for the selected version instead of adding a blanket ignore by assumption.
 

@@ -19,7 +19,7 @@ export function captureCheckInputs(root: string, checkId: string): CheckInputSna
   // Input currency never substitutes for global effect-audit currency.
   if (validateRegistry(root, data).length) throw new Error('Current reviewed registry is required for input capture');
   const check = data.checks.find(c => c.id === checkId), definition = data.version === 2 ? data.checkInputs?.[checkId] : undefined;
-  const files = new Set(['AGENTS.md', 'docs/project-workflow.md', 'package.json', 'scripts/verification/registry-data.json', ...Object.keys(data.auditFiles), ...data.checks.flatMap(c => c.contracts)]);
+  const files = new Set(['AGENTS.md', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md', 'package.json', 'scripts/verification/registry-data.json', ...Object.keys(data.auditFiles), ...data.checks.flatMap(c => c.contracts)]);
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, windowsHide: true, shell: false, timeout: 15000, maxBuffer: 32 * 1024 * 1024, env: probeEnvironment(process.env), stdio: ['ignore', 'pipe', 'pipe'] }).toString().split('\0').filter(Boolean);
   for (const path of tracked) if (/(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig[^/]*\.json|eslint\.config\.mjs|\.npmrc)$/.test(path)) files.add(path);
   const trees = [...new Set(definition?.trees ?? [])].sort();

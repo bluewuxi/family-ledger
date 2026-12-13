@@ -1,6 +1,6 @@
 # Frontend Guidelines
 
-This document owns shared UI language, responsive layout, and navigation conventions. Page-specific behavior belongs in the relevant [product specification](README.md#maintained-sources). Browser verification follows [authenticated browser acceptance](local-testing.md#authenticated-browser-acceptance); completion reporting follows [Project Workflow](project-workflow.md#completion-reporting).
+This document owns shared UI language, responsive layout, and navigation conventions. Page-specific behavior belongs in the relevant [product specification](README.md#maintained-sources). Browser verification follows [authenticated browser acceptance](local-testing.md#authenticated-browser-acceptance); completion reporting follows [Project Workflow](operations/project-workflow-procedures.md#completion-reporting).
 
 ## Language and terminology
 

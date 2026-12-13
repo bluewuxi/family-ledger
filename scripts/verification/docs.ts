@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { parse } from 'yaml';
 import { filesBelow, readScripts, safePath, type Diagnostic } from './registry';
 export interface DocsPolicy { maintained:string[]; legacyPlans:string[]; exceptions:{file:string;rule:string;target:string;reason:string;removalCondition:string}[] }
 export function stripFences(text:string):string {
@@ -20,6 +21,18 @@ export function checkDocumentation(root:string,policy:DocsPolicy):Diagnostic[]{
   for(const file of policy.maintained){
     if(!safePath(root,file)||!existsSync(join(root,file))){add('scope',file,1,file,'Maintained document does not exist.');continue;}
     const original=readFileSync(join(root,file),'utf8'),text=stripFences(original),refs=new Map<string,string>();
+    const skillName=file.match(/^\.agents\/skills\/([^/]+)\/SKILL\.md$/)?.[1];
+    if(skillName){
+      const frontmatter=original.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+      if(!frontmatter)add('skill-metadata',file,1,'frontmatter','Skill needs YAML frontmatter with name and description.');
+      else try {
+        const metadata:unknown=parse(frontmatter[1]);
+        if(!metadata||typeof metadata!=='object'||Array.isArray(metadata))throw new Error('Expected metadata mapping');
+        const {name,description}=metadata as Record<string,unknown>;
+        if(typeof name!=='string'||name!==skillName||name.length>64||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name))add('skill-metadata',file,1,'name','Skill name must match its directory and use lowercase letters, digits and single hyphens (maximum 64 characters).');
+        if(typeof description!=='string'||!description.trim()||description.length>1024||/[<>]/.test(description))add('skill-metadata',file,1,'description','Skill description must be nonempty text without angle brackets (maximum 1024 characters).');
+      }catch{add('skill-metadata',file,1,'frontmatter','Invalid skill YAML metadata.');}
+    }
     for(const m of text.matchAll(/^\s{0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?/gm))refs.set(m[1].trim().toLowerCase(),m[2]);
     const links:{target:string;index:number}[]=[];
     for(const m of text.matchAll(/!?\[[^\]\n]*\]\(<?([^\s)>]+)>?(?:\s+["'][^\n]*["'])?\)/g))links.push({target:m[1],index:m.index!});

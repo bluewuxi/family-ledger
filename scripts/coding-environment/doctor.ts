@@ -12,7 +12,7 @@ export async function inspectReadiness(root: string, input: { client: CodingClie
   if (!['codex', 'opencode'].includes(input.client) || Object.keys(input).some(key => key !== 'client')) throw new Error('Invalid client selection');
   const items: ReadinessItem[] = [];
   const add = (id: string, ok: boolean, message: string) => items.push({ id, status: ok ? 'ready' : 'blocked', message });
-  for (const path of ['AGENTS.md', 'docs/project-workflow.md', '.agents/skills/ledger-workflow/SKILL.md']) add(path, existsSync(join(root, path)), 'Required repository guidance');
+  for (const path of ['AGENTS.md', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md', '.agents/skills/ledger-workflow/SKILL.md']) add(path, existsSync(join(root, path)), 'Required repository guidance');
   if (input.client === 'opencode') {
     add('configuration', validateProjectConfiguration(root).length === 0, 'Offline project workflow/permissions subset');
     let ok = false;
