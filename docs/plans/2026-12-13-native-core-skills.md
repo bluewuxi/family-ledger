@@ -1,6 +1,6 @@
 # Native Core Skills Implementation Plan
 
-**Status:** Approved final scope implemented; native retests, final review corrections, affected verification and independent follow-up passed within the limits below. TEST delivery authorized; commit/integration/push and hosted CI tracking pending.
+**Status:** Implemented and delivered to TEST. Native retests, final review corrections, affected verification and independent follow-up passed within the limits below; [CI and automatic TEST publication](../releases/2026-12-13-native-core-skills.md) passed. No main promotion.
 **Created:** 2026-12-13 (Pacific/Auckland).
 **Tracking:** [Issue #153](https://github.com/bluewuxi/family-ledger/issues/153).
 **Goal:** Keep critical project rules compact and resident, load workflow/skills by task phase, and maintain native skill metadata/references through existing offline tooling with plugin-free, root-only OpenCode configuration.
