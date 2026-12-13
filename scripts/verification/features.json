@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "spending-import",
+      "spec": "docs/specs/spending.md",
+      "contracts": [
+        "docs/api.md#spending-api",
+        "docs/auth.md#enforcement",
+        "docs/data-model.md#spending-imports",
+        "docs/time-policy.md#instants-and-calendar-dates",
+        "docs/frontend-guidelines.md#workspace-composition-and-workflows"
+      ],
+      "requirements": [
+        {
+          "id": "SPEND-DATE-001",
+          "sources": [
+            "apps/api/src/services/spendingCsvParser.ts",
+            "apps/api/src/services/spendingValidation.ts"
+          ],
+          "checks": [
+            "verify:spending"
+          ]
+        },
+        {
+          "id": "SPEND-PARSE-001",
+          "sources": [
+            "apps/api/src/services/spendingCsvParser.ts"
+          ],
+          "checks": [
+            "verify:spending"
+          ]
+        },
+        {
+          "id": "SPEND-AMOUNT-001",
+          "sources": [
+            "apps/api/src/services/spendingCsvParser.ts",
+            "apps/api/src/services/spendingValidation.ts"
+          ],
+          "checks": [
+            "verify:spending"
+          ]
+        },
+        {
+          "id": "SPEND-PREVIEW-001",
+          "sources": [
+            "apps/api/src/services/spendingImportService.ts",
+            "supabase/migrations/20261001090000_spending_account_suffixes_and_cancellation.sql",
+            "packages/shared/src/spending.ts"
+          ],
+          "checks": [
+            "verify:spending",
+            "verify:spending-db"
+          ]
+        },
+        {
+          "id": "SPEND-VERSION-001",
+          "sources": [
+            "apps/api/src/services/spendingImportService.ts"
+          ],
+          "checks": [
+            "verify:spending"
+          ]
+        },
+        {
+          "id": "SPEND-DUP-001",
+          "sources": [
+            "supabase/migrations/20261001090000_spending_account_suffixes_and_cancellation.sql",
+            "supabase/migrations/20260926090000_redesign_spending_imports.sql"
+          ],
+          "checks": [
+            "verify:spending-db"
+          ]
+        },
+        {
+          "id": "SPEND-COMMIT-001",
+          "sources": [
+            "apps/api/src/services/spendingImportService.ts",
+            "supabase/migrations/20261001090000_spending_account_suffixes_and_cancellation.sql",
+            "packages/shared/src/spending.ts"
+          ],
+          "checks": [
+            "verify:spending",
+            "verify:spending-db"
+          ]
+        },
+        {
+          "id": "SPEND-CANCEL-001",
+          "sources": [
+            "apps/api/src/services/spendingImportService.ts",
+            "supabase/migrations/20261001090000_spending_account_suffixes_and_cancellation.sql"
+          ],
+          "checks": [
+            "verify:spending",
+            "verify:spending-db"
+          ]
+        },
+        {
+          "id": "SPEND-UNDO-001",
+          "sources": [
+            "supabase/migrations/20260926090000_redesign_spending_imports.sql"
+          ],
+          "checks": [
+            "verify:spending-db"
+          ]
+        },
+        {
+          "id": "SPEND-RECOVERY-001",
+          "sources": [
+            "apps/web/src/lib/statementCommit.ts",
+            "apps/web/src/components/spending/SpendingImportWorkspace.tsx",
+            "packages/shared/src/spending.ts"
+          ],
+          "checks": [
+            "file:apps/web/verify-interface-workflows.ts"
+          ]
+        },
+        {
+          "id": "SPEND-CHOICE-001",
+          "sources": [
+            "apps/web/src/components/spending/SpendingImportWorkspace.tsx",
+            "apps/web/src/pages/SpendingImportPage.tsx",
+            "apps/web/src/lib/spendingClient.ts",
+            "packages/shared/src/spending.ts"
+          ],
+          "checks": [],
+          "manual": "docs/local-testing.md#isolated-import-and-drawer-acceptance"
+        },
+        {
+          "id": "SPEND-ACCESS-001",
+          "sources": [
+            "apps/api/src/routes/spendingRoutes.ts"
+          ],
+          "checks": [
+            "verify:spending"
+          ]
+        }
+      ]
+    }
+  ]
+}

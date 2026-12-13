@@ -2,15 +2,15 @@
 
 ## Account visibility
 
-Reads are bounded by authorized spending accounts before counts, filters, summaries, and pagination. Counterparty names/suffixes and their filters are retained only from authorized source records. Free text remains unredacted. Original CSV/PDF download and signed-URL issuance are administrator-only, including for all-account viewers. Previously issued URLs retain their existing expiry. See [account visibility design](2026-10-31-account-visibility-design.md); local implementation awaits migration/deployment.
+Reads are bounded by authorized spending accounts before counts, filters, summaries, and pagination. Counterparty names/suffixes and their filters are retained only from authorized source records. Free text remains unredacted. Apply the [original-file restrictions](#spend-access-001) even with all-account scope. Previously issued URLs retain their existing expiry. See [account scope](../auth.md#account-scope), [API guarantees](../api.md#account-visibility-and-management) and [delivery and acceptance status](../roadmap.md#account-visibility-deployed-to-test).
 
-Status: maintained product contract. The CSV redesign (#91) and suffix/cancellation enhancements (#96) were delivered to TEST. General family cashflow responsive acceptance passed under #103; bank-specific import/preview/undo acceptance remains separate. See the [historical implementation plan](../plans/spending-import-plan.md) and [release evidence](../releases/test-release-history.md#family-cashflow-and-transaction-ui-release-2026-10-06).
+Track bank-specific import, preview and undo acceptance [separately](../roadmap.md#spending-queries-and-statements) from general responsive checks. See the [historical implementation plan](../plans/spending-import-plan.md) and [release evidence](../releases/test-release-history.md#family-cashflow-and-transaction-ui-release-2026-10-06).
 
 ## Scope and model
 
 Support exactly CCB debit, CCB credit, and BNZ account CSV exports. PDFs are optional source attachments and are never parsed. Investment account flows remain separate. No balances, reconciliation, budgets, FX conversion or investment integration.
 
-The three existing table names are retained with new shapes:
+The three spending tables have distinct responsibilities.
 
 - `spending_accounts`: name, source format, currency, optional account/card suffix and active state. Format/currency/identity are locked when transaction rows or committed, undone, or document batches exist. Draft/preview batches alone allow corrections and invalidate their previews, tokens, and decisions; cancelled history alone does not activate the completed-history guard.
 - `account_statements`: an import/document batch, not a monthly statement. Stores source/version/hash, encoding, parser version, preview token, decisions, counts, observed transaction range and audit user/timestamps. States: draft, preview, committed, undone, document, cancelled.
@@ -20,9 +20,11 @@ The three existing table names are retained with new shapes:
 
 ## Character encodings and dates
 
-Read bytes without altering the source file. Support UTF-8 with/without BOM, GB18030 (including common GBK/GB2312 exports), and UTF-16 LE/BE with/without BOM. BOM takes priority. Otherwise evaluate strict decoders and match known bank headers. Identical ASCII results prefer UTF-8. Different plausible interpretations require explicit encoding selection and a new preview. Invalid sequences, replacement characters, NULs and invalid CSV structure are rejected rather than repaired.
+<a id="spend-parse-001"></a>
+**SPEND-PARSE-001** Read bytes without altering the source file. Support UTF-8 with/without BOM, GB18030 (including common GBK/GB2312 exports), and UTF-16 LE/BE with/without BOM. BOM takes priority. Otherwise evaluate strict decoders and match known bank headers. Identical ASCII results prefer UTF-8. Different plausible interpretations require explicit encoding selection and a new preview. Invalid sequences, replacement characters, NULs and invalid CSV structure are rejected rather than repaired.
 
-CCB dates are `YYYYMMDD`; BNZ dates are `DD/MM/YY`, explicitly interpreted as 2000–2099. `01/02/26` is 1 February 2026. Invalid calendar dates are rejected. Store transaction dates as `YYYY-MM-DD` without timezone conversion. Posting/processed dates and CCB transaction times remain source metadata. Reporting uses transaction date, not posting date or a statement month.
+<a id="spend-date-001"></a>
+**SPEND-DATE-001** CCB dates are `YYYYMMDD`; BNZ dates are `DD/MM/YY`, explicitly interpreted as 2000–2099. `01/02/26` processed on `02/02/26` is stored as `2026-02-01`. Years `00` and `99` mean 2000 and 2099. Reject invalid dates such as `31/02/26`. Store transaction dates as `YYYY-MM-DD` without timezone conversion. Posting/processed dates and CCB transaction times remain source metadata. Reporting uses transaction date, not posting date or a statement month.
 
 Fixed parsers handle preambles, blank lines, quoted commas/newlines/quotes, trimmed headers and CCB card apostrophe prefixes. Observed trailing CCB debit fields are preserved with a warning. BNZ lacks a currency column, so the preview calls out its configured account currency. Validate source currency and optional identity suffix for debit/BNZ accounts; CCB credit bills may contain multiple cards and do not enforce a single configured suffix.
 
@@ -30,7 +32,8 @@ Limits: 2 MiB CSV, 5,000 transaction records, 32,000 characters per CSV record a
 
 ## Classification and exact totals
 
-Normalised amounts are incoming/credit positive and outgoing/charge negative. CCB debit uses income minus expense; CCB credit booked amounts are negated; BNZ Amount stays unchanged. A credit-card credit is a liability reduction and is not automatically income.
+<a id="spend-amount-001"></a>
+**SPEND-AMOUNT-001** Normalised amounts are incoming/credit positive and outgoing/charge negative. CCB debit uses income minus expense; CCB credit booked amounts are negated; BNZ Amount stays unchanged. For example, debit income 10.25 yields `10.25`, debit expense 15 yields `-15`, a credit purchase booked at 23.10 yields `-23.1` and BNZ -12.30 yields `-12.3`. A credit-card credit is a liability reduction and is not automatically income.
 
 One classification controls reporting:
 
@@ -46,21 +49,27 @@ Money is PostgreSQL `numeric(20,6)` and decimal strings in API/backup JSON. SQL 
 
 ## Import safety
 
-Choose account → upload → preview → review all records/errors/duplicates → confirm. Preview never inserts transactions. Malformed rows block the whole import; correct and upload again. Valid rows may be explicitly skipped.
+<a id="spend-preview-001"></a>
+**SPEND-PREVIEW-001** Choose account → upload → preview → review all records/errors/duplicates → confirm. Preview never inserts transactions. Even one malformed record among valid rows blocks the whole import before copy or commit. Correct and upload again. Valid rows may be explicitly skipped.
 
-An account-scoped source hash prevents repeat committed files. Conservative fingerprints identify exact normalized source-record candidates while retaining bank metadata distinctions. This is candidate detection, not guaranteed matching of differently described bank exports. Possible overlapping rows default to skipped in the UI; explicitly keeping them records duplicate approval. Identical legitimate rows within a file remain separate.
+<a id="spend-dup-001"></a>
+**SPEND-DUP-001** An account-scoped source hash prevents repeat committed files. Conservative fingerprints identify exact normalized source-record candidates while retaining bank metadata distinctions. This is candidate detection, not guaranteed matching of differently described bank exports. Retaining an overlap requires explicit approval, which cannot override the file hash guard. See [workspace choices](#spend-choice-001). Identical legitimate rows within a file remain separate.
 
-A preview token binds decisions to server-parsed content and an exact S3 version. Commit locks the account, rechecks duplicate counts, and atomically inserts the selected rows and updates the batch. Concurrent changes require a new preview. Retrying the same committed token and decisions returns the prior result. Changed decisions on a committed token are rejected. Source metadata remains immutable after edits.
+<a id="spend-commit-001"></a>
+**SPEND-COMMIT-001** A preview token binds decisions to server-parsed content and an exact S3 version. Require one decision per preview row. Incomplete choices insert nothing. Commit locks the account, rechecks duplicate counts, and atomically inserts the selected rows and updates the batch. Concurrent changes require a new preview. Retrying the same committed token and decisions returns the prior result. Changed decisions on a committed token are rejected. Source metadata remains immutable after edits.
 
-Undo removes only the selected batch's surviving transactions and preserves the batch/source files. It checks edited rows under the same lock; edited rows need explicit confirmation. Manual transactions and other batches are unaffected.
+<a id="spend-undo-001"></a>
+**SPEND-UNDO-001** Undo removes only the selected batch's surviving transactions and preserves the batch/source files. It checks edited rows under the same lock; edited rows need explicit confirmation. Manual transactions and other batches are unaffected.
 
 ## Files, permissions and retention
 
-All reads require active viewer/admin and account scope; original-file reads require admin. All writes require admin through Lambda. RLS and revoked direct writes provide defensive protection. Source files are private S3 objects with exact-version reads.
+<a id="spend-access-001"></a>
+**SPEND-ACCESS-001** All reads require active viewer/admin and account scope. Only administrators can download originals or obtain signed URLs. Even all-account viewers receive 403 without a URL for both CSV and PDF attachment GETs. All writes require admin through Lambda. RLS and revoked direct writes provide defensive protection. Source files are private S3 objects with exact-version reads.
 
 Signed uploads/read URLs last five minutes. Uploads bind length, content type and SHA-256 metadata; server verifies actual bytes. CSV and PDF uploads use `statements/pending/`, with seven-day current/noncurrent expiry and one-day abandoned multipart cleanup. Import previews expire after 24 hours. Expired batch metadata remains as audit history; its staged CSV will become unavailable after lifecycle expiry.
 
-Confirmation copies the validated exact source version to a retained prefix. CSV copy precedes database commit; PDF copy precedes attachment linking. A storage failure does not create transactions or replace the old PDF. Confirmed copies, including unlinked replacements and copies left by a failed database commit, are deliberately retained; manual storage housekeeping must check database references before deletion. The API has no object-delete permission. DB backup contains metadata, not source bytes; retain S3 versions separately.
+<a id="spend-version-001"></a>
+**SPEND-VERSION-001** Confirmation copies the validated exact source version to a retained prefix. CSV copy precedes database commit; PDF copy precedes attachment linking. A failed CSV copy prevents the commit call. A storage failure creates no transactions and leaves the old PDF intact. Confirmed copies, including unlinked replacements and copies left by a failed database commit, are deliberately retained; manual storage housekeeping must check database references before deletion. The API has no object-delete permission. DB backup contains metadata, not source bytes; retain S3 versions separately.
 
 ## Verification and release
 
@@ -70,7 +79,9 @@ Confirmation copies the validated exact source version to a retained prefix. CSV
 
 Backup version 4 introduced this schema and text serialization for spending amounts; later formats retain it. See [backup and restore](../operations/backup-restore.md) for the current format. Older backups remain readable, but restoring any pre-v4 spending records is rejected; empty legacy spending tables need no conversion. Investment restore behavior stays intact.
 
-Before release run typecheck/build, spending/database/time-policy/backup checks, then authenticated UI checks at the required phone/tablet/desktop sizes. Applying this migration is a breaking API/schema cutover: stop old spending writes, verify emptiness, apply migration, deploy compatible API/jobs/web and storage lifecycle together, and verify before allowing personal imports.
+Run typecheck, build and the [spending, database, time-policy and backup checks](../local-testing.md#spending-imports-local) before release, followed by [authenticated acceptance at all five viewports](../local-testing.md#authenticated-browser-acceptance).
+
+The [original redesign cutover](../plans/spending-import-plan.md) required stopping old writes, verifying emptiness, applying the migration, deploying compatible API, jobs, web and storage lifecycle together, and verifying before personal imports. Ordinary verification never requires emptying a ledger or repeating that cutover. Follow the [database lifecycle](../deployment.md#launch-and-database-lifecycle) for any future operation.
 Account format/currency/identity can be corrected when only draft/preview batches exist. Corrections expire those batches and clear previews; start a new import afterwards. Transactions and completed/document history continue to lock these fields.
 
 ## Account suffixes, cancellation and pagination (2026-10-01)
@@ -79,7 +90,8 @@ Each imported transaction has nullable own/counterparty account suffixes, exactl
 
 The structured metadata account columns are redacted to suffixes before persistence/API output; raw CSV/PDF sources remain private original files. Fingerprints retain the legacy algorithm using transient raw values before redaction. Literal description search and independent exact own/counterparty suffix filters affect rows, totals and charts together. Refund wording is 退款/返现; the stored refund classification value and calculations remain unchanged.
 
-Pending or expired draft/preview batches can be cancelled by admins. Cancellation is idempotent and serializes with commit on account then batch locks; late preview/commit/attachment writes cannot revive a cancelled batch. Existing files remain readable; pending objects keep their existing lifecycle. History shows imported/total, skipped, rejected and surviving counts. Unparsed totals are unknown; undo preserves historical imported counts. Pagination displays current/total pages and exact record counts, including 0/0 for empty results.
+<a id="spend-cancel-001"></a>
+**SPEND-CANCEL-001** Pending or expired draft/preview batches can be cancelled by admins. Cancellation is idempotent and serializes with commit on account then batch locks; late preview/commit/attachment writes cannot revive a cancelled batch. A race leaves either a committed batch with the selected rows or a cancelled batch with none. Existing files remain readable; pending objects keep their existing lifecycle. History shows imported/total, skipped, rejected and surviving counts. Unparsed totals are unknown; undo preserves historical imported counts. Pagination displays current/total pages and exact record counts, including 0/0 for empty results.
 
 The additive migration 20261001090000_spending_account_suffixes_and_cancellation.sql backfills known suffixes, sanitizes stored metadata/previews and invalidates pending approvals without changing fingerprints or edited flags. Version-4 backup restore also normalizes legacy suffix metadata and invalidates old pending approvals.
 
@@ -87,11 +99,17 @@ CCB debit counterparty_name is stored separately from 对方户名 and displayed
 
 ## Statement import workspace
 
-The import, preview, result and statement history workspace is routed at /daily-expense/import, with authorized batch restoration at /daily-expense/import/:statementId. Preserve the applied family-cashflow query on return. Upload, preview and result stages retain encoding selection, source record numbers, classification, duplicate decisions, pagination, original-file restrictions, attachments, cancellation and undo. Preview never writes ledger transactions. Viewers can inspect authorized history but cannot import or mutate it.
+The import, preview, result and statement history workspace is routed at /daily-expense/import, with authorized batch restoration at /daily-expense/import/:statementId. Preserve the applied family-cashflow query on return. Upload, preview and result stages retain encoding selection, source record numbers, classification, duplicate decisions, pagination, original-file restrictions, attachments, cancellation and undo. See [import safety](#import-safety). Viewers can inspect authorized history but cannot import or mutate it.
 
 Show 文件交易日期范围 from parsed preview transactions and 本次导入交易日期范围 from saved date_from/date_to in history. These describe transaction spans, not official bank statement periods. Skipped transactions do not contribute to the committed span; all-skipped imports have no saved span.
 
-Meaningful unsaved choices and pending operations guard route departure. An uncertain commit retains the exact token and decision set, attempts an authorized status read, and permits only an explicit retry of the same confirmation. A committed status is displayed as a result; recovery never automatically replays the write. Expired previews require re-previewing; malformed records still block the whole import, while duplicate candidates default to skipped with explicit retention approval.
+Meaningful unsaved choices and pending operations guard route departure. Expired previews require re-previewing.
+
+<a id="spend-recovery-001"></a>
+**SPEND-RECOVERY-001** After a lost response, read the authorized batch status. Display a committed result without another write. A failed or inconclusive read preserves the original error. Never replay automatically.
+
+<a id="spend-choice-001"></a>
+**SPEND-CHOICE-001** Duplicate candidates start skipped. Keeping one requires explicit [duplicate approval](#spend-dup-001). While the outcome is uncertain, freeze choices. Only an explicit retry may resubmit the same batch, token and decisions.
 
 ## Chart presentation
 

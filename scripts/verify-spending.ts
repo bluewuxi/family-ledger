@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { SSMClient } from "@aws-sdk/client-ssm";
 import iconv from "iconv-lite";
 import {
   bankDate,
@@ -68,12 +69,15 @@ async function main() {
         );
       }
   }
+  // Covers: SPEND-DATE-001
+  assert.equal(bankDate("29/02/00", "bnz"), "2000-02-29");
   assert.equal(bankDate("01/02/26", "bnz"), "2026-02-01");
   assert.equal(bankDate("31/12/99", "bnz"), "2099-12-31");
   assert.equal(bankDate("20240229", "ccb_debit"), "2024-02-29");
   for (const raw of ["29/02/25", "13/25/26", "20260924"])
     assert.throws(() => bankDate(raw, "bnz"));
   assert.throws(() => bankDate("20260229", "ccb_credit"));
+  // Covers: SPEND-AMOUNT-001
   const debit = parseBankCsv(
     Buffer.from(fixtures.ccb_debit),
     account("ccb_debit"),
@@ -184,6 +188,7 @@ async function main() {
   assert.equal(normalizeQuery({ accountNumberLast4: "0001", counterpartyAccountLast4: "1234", q: "商店%" }).q, "商店%");
   assert.throws(() => normalizeQuery({ accountNumberLast4: "12345" }));
   const bnz = parseBankCsv(Buffer.from(fixtures.bnz), account("bnz"));
+  assert.equal(bnz.rows[0].amount, "-12.3");
   assert.equal(bnz.rows[0].classification, "spending");
   assert.equal(bnz.rows[0].account_number_last4, "1234");
   assert.equal(bnz.rows[0].source_metadata["This Party Account"], "1234");
@@ -248,6 +253,7 @@ async function main() {
       identity_suffix: "9999",
     }),
   );
+  // Covers: SPEND-PARSE-001
   assert.throws(() =>
     decodeBankCsv(Buffer.from([0xef, 0xbb, 0xbf, 0xff]), "ccb_debit"),
   );
@@ -334,6 +340,32 @@ async function main() {
   const id = actor.id,
     key = `statements/pending/${id}/${id}.csv`,
     pdfKey = key.replace(".csv", ".pdf");
+  // Covers: SPEND-ACCESS-001
+  // Both download services must read a statement before signing. Block the
+  // configuration and data transports even if the route guard regresses.
+  const send = SSMClient.prototype.send, fetch = globalThis.fetch;
+  const unexpected = async (): Promise<never> => { throw new Error("Unexpected client call"); };
+  try {
+    SSMClient.prototype.send = unexpected;
+    globalThis.fetch = unexpected;
+    for (const child of ["csv", "attachment"]) {
+      const response = await spendingRoute({
+        rawPath: "/spending/statements/" + id + "/" + child,
+        requestContext: { http: { method: "GET" } },
+      } as APIGatewayProxyEventV2, async (_event, role) => {
+        assert.equal(role, "viewer");
+        return { ...actor, role: "viewer", accountScope: { mode: "all" } };
+      });
+      assert.equal(response.statusCode, 403);
+      assert.deepEqual(JSON.parse(response.body!), {
+        success: false, error: { code: "FORBIDDEN", message: "原始文件仅管理员可下载。" },
+      });
+      assert.equal(response.headers?.location, undefined);
+    }
+  } finally {
+    SSMClient.prototype.send = send;
+    globalThis.fetch = fetch;
+  }
   let batch = {
     id,
     account_id: id,
@@ -342,7 +374,7 @@ async function main() {
     preview: null,
     preview_token: null,
   } as AccountStatement;
-  let commitCount = 0;
+  let commitCount = 0, copyCount = 0;
   const csvBytes = Buffer.from(fixtures.bnz),
     csvHash = createHash("sha256").update(csvBytes).digest("hex");
   const priorBucket = process.env.STATEMENT_BUCKET_NAME;
@@ -361,12 +393,14 @@ async function main() {
         filename: Buffer.from("sample.csv").toString("base64"),
       },
     }),
+    // Covers: SPEND-VERSION-001
     read: async (_b: string, _k: string, v: string) => {
       assert.equal(v, "exact-upload-version");
       return csvBytes;
     },
     copy: async (_b: string, _k: string, _s: string, v: string) => {
       assert.equal(v, "exact-upload-version");
+      copyCount++;
       return "permanent-version";
     },
     rpc: async <T>(name: string, args: Record<string, unknown>): Promise<T> => {
@@ -419,6 +453,15 @@ async function main() {
       tag: null,
       allow_duplicate: false,
     }));
+    // Covers: SPEND-PREVIEW-001
+    const mixed = { ...batch, preview: { ...batch.preview!, errors: bad.errors } };
+    await assert.rejects(
+      commitCsv(id, { token: id, choices: cs }, actor, { ...deps, getBatch: async () => mixed }),
+      { statusCode: 400, details: { kind: "workflow", reason: "STATEMENT_CSV_ERRORS" } },
+    );
+    assert.equal(copyCount, 0);
+    assert.equal(commitCount, 0);
+    // Covers: SPEND-COMMIT-001
     await assert.rejects(() =>
       commitCsv(
         id,
@@ -480,6 +523,7 @@ async function main() {
     await finishStatementUpload(id, { key: pdfKey }, actor, pdfDeps);
     assert.equal(attached?.source_file_version, "pdf-permanent-version");
     assert.equal(attached?.source_file_key, pdfKey.replace("/pending/", "/"));
+    // Covers: SPEND-CANCEL-001
     batch = { ...batch, status: "cancelled", preview_token: null };
     const noRead = { ...deps, head: async () => { throw new Error("Must not read cancelled upload"); } };
     await assert.rejects(() => previewCsv(id, { key }, actor, noRead), /导入已结束/);
