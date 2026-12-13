@@ -2,7 +2,7 @@
 
 Status: Prepared on 2026-10-31; no execution authorized by this document. The user requested evaluation and sequencing, prefers CloudFormation-managed AWS resources, and will supply the initial administrator password at execution time. Existing uncommitted implementation is not a deployable approved release.
 
-Read with [cutover](auth-cutover.md), [recovery](auth-recovery.md), [TEST delivery](../test-auto-deployment.md), and [workflow](../project-workflow.md#delivery-scope-and-workflow). Production is excluded.
+Read with [cutover](auth-cutover.md), [recovery](auth-recovery.md), [TEST delivery](../test-auto-deployment.md), and [workflow](project-workflow-procedures.md#delivery-scope-and-workflow). Production is excluded.
 
 ## Strategy assessment
 

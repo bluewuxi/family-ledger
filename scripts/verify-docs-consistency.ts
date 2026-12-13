@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkDocumentation, headingAnchors, type DocsPolicy } from './verification/docs';
@@ -24,5 +24,18 @@ try {
   writeFileSync(join(root,'README.md'),'[shortcut]\n[shortcut]: missing.md\n`pnpm run verify:removed`');
   assert.deepEqual(checkDocumentation(root,policy).map(d=>d.rule).sort(),['command','link']);
   assert(checkDocumentation(root,{...policy,exceptions:[{file:'README.md',rule:'link',target:'never.md',reason:'fixture',removalCondition:'now'}]}).some(d=>d.rule==='unused-exception'));
+  const repositoryPolicy=JSON.parse(readFileSync('scripts/verification/docs-policy.json','utf8')) as DocsPolicy;
+  for(const name of ['ledger-workflow','brainstorming','writing-plans','systematic-debugging'])assert(repositoryPolicy.maintained.includes(`.agents/skills/${name}/SKILL.md`),'Repository skill must be covered by documentation checks');
+  const skill='.agents/skills/example/SKILL.md',skillPolicy:DocsPolicy={maintained:[skill],legacyPlans:['docs/plans/future.md'],exceptions:[]};
+  mkdirSync(join(root,'.agents/skills/example'),{recursive:true});
+  const validSkill='---\nname: example\ndescription: >-\n  Explain a concrete task.\nmetadata:\n  short-description: Example\n---\n# Example\n[contract](../../../README.md)';
+  writeFileSync(join(root,skill),validSkill);assert.deepEqual(checkDocumentation(root,skillPolicy),[],'Valid YAML metadata and relative skill links pass');
+  writeFileSync(join(root,skill),validSkill.replaceAll('\n','\r\n'));assert.deepEqual(checkDocumentation(root,skillPolicy),[],'Windows line endings are supported');
+  for(const content of ['# Missing metadata','---\nname: [\n---','---\n- example\n---','---\nnull\n---','---\nname: example\nname: example\ndescription: Task\n---','---\nname: other\ndescription: Task\n---','---\nname: example\n---','---\nname: example\ndescription: 42\n---','---\nname: example\ndescription: " "\n---',`---\nname: example\ndescription: ${'x'.repeat(1025)}\n---`]){
+    writeFileSync(join(root,skill),content);assert(checkDocumentation(root,skillPolicy).some(d=>d.rule==='skill-metadata'),'Invalid discovery metadata must fail');
+  }
+  writeFileSync(join(root,skill),`${validSkill}\n[broken](missing.md)\n[anchor](../../../README.md#absent)`);
+  assert.deepEqual(checkDocumentation(root,skillPolicy).map(d=>d.rule).sort(),['anchor','link'],'Skill body links and anchors are checked');
+  rmSync(join(root,skill));assert(checkDocumentation(root,skillPolicy).some(d=>d.rule==='scope'),'Missing maintained skill must fail');
   console.log('Documentation checker fixtures passed.');
 }finally{rmSync(root,{recursive:true,force:true});}

@@ -2,7 +2,7 @@
 
 For the concrete TEST sequence and CloudFormation-first/user-initialization strategy, use [TEST authentication migration](auth-test-migration.md).
 
-Use with the [approved design](../specs/2026-10-31-auth-migration-design.md), [TEST release contract](../test-auto-deployment.md), [migration procedure](../project-workflow.md#applying-database-migrations-on-windows), and [recovery procedure](auth-recovery.md). These instructions are preparation only; each live migration, provisioning, independent infrastructure/configuration operation and release needs its applicable authorization. Production remains operator-run.
+Use with the [approved design](../specs/2026-10-31-auth-migration-design.md), [TEST release contract](../test-auto-deployment.md), [migration procedure](project-workflow-procedures.md#applying-database-migrations-on-windows), and [recovery procedure](auth-recovery.md). These instructions are preparation only; each live migration, provisioning, independent infrastructure/configuration operation and release needs its applicable authorization. Production remains operator-run.
 
 ## Preparation
 

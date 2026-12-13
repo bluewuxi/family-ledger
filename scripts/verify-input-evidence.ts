@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, linkSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, linkSync, symlinkSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { captureCheckInputs } from './verification/inputs';
@@ -18,13 +18,14 @@ const data: Registry = { version: 2, checks: [check], auditFiles: {}, auditScope
 const registry = () => put('scripts/verification/registry-data.json', JSON.stringify(data));
 async function main() { try {
   put('.gitignore', '.local/\n'); put('AGENTS.md', '# Rules'); put('scripts/AGENTS.md', '# Scripts'); put('docs/project-workflow.md', '# Workflow'); put('docs/contract.md', '# Contract');
+  put('docs/operations/project-workflow-procedures.md', '# Procedures');
   put('package.json', JSON.stringify({ scripts: { 'verify:one': check.command } })); put('scripts/verify-one.ts', 'export {};');
   data.auditFiles['scripts/verify-one.ts'] = fingerprint(root, 'scripts/verify-one.ts'); registry();
   git(['init', '-b', 'test']); git(['config', 'user.email', 'fixture@example.invalid']); git(['config', 'user.name', 'Fixture']); git(['add', '.']); git(['commit', '-m', 'fixture']);
   const initial = captureCheckInputs(root, check.id); assert.equal(initial.mode, 'scoped'); assert.deepEqual(captureCheckInputs(root, check.id), initial);
   put('docs/plans/unrelated.md', '# Narrative'); assert.deepEqual(captureCheckInputs(root, check.id), initial);
-  for (const path of ['scripts/new.ts', 'scripts/nested/AGENTS.md', 'docs/contract.md', 'package.json']) {
-    const old = path === 'package.json' || path === 'docs/contract.md' ? readFileSync(join(root, path), 'utf8') : undefined;
+  for (const path of ['scripts/new.ts', 'scripts/nested/AGENTS.md', 'docs/contract.md', 'package.json', 'docs/operations/project-workflow-procedures.md']) {
+    const old = existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
     put(path, old ? `${old}\n` : 'new'); assert.notDeepEqual(captureCheckInputs(root, check.id), initial, path);
     if (old !== undefined) put(path, old); else rmSync(join(root, path));
   }
@@ -42,6 +43,9 @@ async function main() { try {
   const result = report.results[0];
   const brief: TaskBrief = { version: 2, goal: 'Fixture', phase: 'implementation', ...scope, decisions: [], nextActions: [], unresolved: [], authorization: { sourceReferences: ['user'], allowed: ['local'], excluded: ['delivery'] }, checks: [{ id: check.id, command: check.command, status: result.status, workspaceFingerprint: result.workspaceFingerprint!, inputEvidenceRef: result.inputEvidenceRef }], runtime: { client: 'unknown', provider: 'unknown', model: 'unknown' }, completion: { implementation: 'pending', deployment: 'not requested', runtimeAcceptance: 'pending', visualAcceptance: 'not applicable' } };
   saveTask(root, 'task', brief); assert.equal(inspectTask(root, 'task').checkCurrency?.[0].currency, 'current');
+  put('docs/operations/project-workflow-procedures.md', '# Changed procedures');
+  assert.equal(inspectTask(root, 'task').checkCurrency?.[0].currency, 'stale', 'Relocated policy changes invalidate scoped evidence');
+  put('docs/operations/project-workflow-procedures.md', '# Procedures');
   put('docs/plans/unrelated.md', '# Changed narrative'); const inspection = inspectTask(root, 'task'); assert.equal(inspection.status, 'review-required'); assert.equal(inspection.checkCurrency?.[0].currency, 'current'); assert.deepEqual(inspection.staleChecks, []);
   for (const mutate of [ { status: 'failed' }, { command: 'forged' }, { workspaceFingerprint: '0'.repeat(64) }, { inputEvidenceRef: '../escape' }, { inputEvidenceRef: 'checks/missing.json' } ]) assert.throws(() => saveTask(root, 'task', { ...brief, checks: [{ ...brief.checks[0], ...mutate }] } as TaskBrief));
   const evidencePath = join(root, '.local/coding-environment/tasks/task', result.inputEvidenceRef!); const evidence = readFileSync(evidencePath, 'utf8');

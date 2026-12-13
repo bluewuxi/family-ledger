@@ -38,7 +38,7 @@ export function captureWorkspace(root: string, input: TaskScope): WorkspaceState
   for (const path of changed.keys()) candidates.add(path);
   for (const path of scope.contracts) candidates.add(path);
   for (const path of scope.ownedPaths) if (!existsSync(safeFile(root, path)) || lstatSync(safeFile(root, path)).isFile()) candidates.add(path);
-  const instructions = new Set(['AGENTS.md', 'docs/project-workflow.md']);
+  const instructions = new Set(['AGENTS.md', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md']);
   for (const path of [...scope.ownedPaths, ...scope.contracts, ...[...candidates].filter(relevant)]) {
     let directory = existsSync(safeFile(root, path)) && lstatSync(safeFile(root, path)).isDirectory() ? path : dirname(path).replaceAll('\\', '/');
     while (directory !== '.') { const rule = `${directory}/AGENTS.md`; if (existsSync(safeFile(root, rule)) || index.has(rule)) instructions.add(rule); directory = dirname(directory).replaceAll('\\', '/'); }

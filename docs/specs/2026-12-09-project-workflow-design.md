@@ -6,18 +6,23 @@
 
 ## Ownership and maintenance
 
-[Project Workflow](../project-workflow.md) owns execution, risk, review and authorization. [Root rules](../../AGENTS.md) own universal constraints, [Local Testing](../local-testing.md#verification-entry-point) owns check effects, and [Superpowers operations](../operations/superpowers.md) owns client/isolation evidence. The existing `ledger-workflow` skill routes to these owners. The project disables upstream Superpowers discovery; capabilities are selected only as needed, without automatic skill chains or agent dispatch.
+[Project Workflow](../project-workflow.md) owns execution, risk, review and authorization. [Root rules](../../AGENTS.md) own universal constraints, [Local Testing](../local-testing.md#verification-entry-point) owns check effects, and [development skill operations](../operations/superpowers.md) owns client/isolation evidence. The existing `ledger-workflow` skill routes to these owners. Repository-native brainstorming, planning and debugging provide conditional methods; they add no approval or delivery gate and form no automatic skill chain or agent dispatch.
 
 Maintain this flowchart in the same change as any routing, review-trigger or completion-boundary amendment. Reconcile it against the owners during semantic review; do not duplicate the diagram in entry points. Historical plans/receipts retain their dated evidence. This design neither expands authorization nor overrides a protected contract.
 
-The repository `ledger-workflow` is the portable, versioned entry. It routes directly to tracked project rules and applicable contracts, with no user-profile skill or machine-specific entry stage. Keep all required project workflow guidance inside the selected checkout; user-specific installations and preferences are not project prerequisites.
+The repository `ledger-workflow` is the portable, versioned entry. Root instructions keep critical constraints and a compact behavior index. The core workflow holds shared development/design/review policy; release, migration, client-setup and runtime procedures live in one [procedural companion](../operations/project-workflow-procedures.md) and load only for their applicable phase. Old fragment links remain valid through short forwarding anchors; maintained callers link to the owning procedure. This makes operational detail physically separate instead of relying only on a model honoring Markdown fragments. No reader command, new dependency or enforcement framework is required. OpenCode still keeps only `AGENTS.md` resident; method skills retain their structure and conditional use.
+
+Apply [benefit and maintenance cost](../project-workflow.md#benefit-and-maintenance-cost) when choosing controls or implementation detail. Prefer sufficient reusable mechanisms; extra granularity needs a concrete benefit worth its lifecycle cost. This assessment fits the existing design/plan/result and adds no approval ceremony or permission to relax a maintained boundary.
 
 ## Selection flow
 
 ```mermaid
 flowchart TD
-    A[User goal and authorized scope] --> B{Task entry or changed context?}
-    B -->|Yes| C[Bootstrap: workspace and applicable contracts]
+    A[User goal and authorized scope] --> RQ{Narrow explanation or source-specific read-only question?}
+    RQ -->|Yes| RS[Use root rules and affected source; refresh only if needed]
+    RS --> T
+    RQ -->|No| B{Task entry or changed context?}
+    B -->|Yes| C[Read bootstrap, selection and current-phase contracts]
     B -->|No| D[Reuse current context and valid evidence]
     C --> D
     D --> E{Explanation, advice or status only?}
@@ -25,7 +30,7 @@ flowchart TD
     E -->|No| G[Confirm relevant input currency and select actual risk]
     G --> W{Repository edits needed?}
     W -->|Yes| X[Use same-task branch or create codex/topic from confirmed test base]
-    X --> H[Perform necessary work with conditional capabilities]
+    X --> H[Load newly applicable sections; choose sufficient methods and safeguards]
     W -->|No| H
     H --> I[Applicable verification and author review]
     I --> J{L2/L3 or specific independent-review requirement?}
@@ -61,14 +66,16 @@ The unresolved-boundary path continues only work that is already authorized and 
 | Trigger | Necessary capability / boundary |
 | --- | --- |
 | Read-only question within current context | Answer directly; no routine repository scan or validation rerun |
+| New/recovered task or advancing phase | Explicitly read the phase-selected sections and affected contracts before their effects; reuse current readings |
 | Repository edits | One local task branch from confirmed test; reuse only the same task's branch, preserve existing work and require an explicit exception for direct main/test edits |
 | L0 prose correction or L1 bounded low-risk implementation | Inline work and applicable checks; no automatic plan or independent reviewer |
 | Important unanswered design question or meaningful dependencies | Proportional design discussion or short plan; reuse approved decisions |
+| Material architecture, security granularity, abstraction or process choice | Compare concrete benefit with lifecycle cost in existing task material; retain required safeguards and authorization |
 | Unknown defect | Diagnose before choosing the bounded hotfix path |
 | L2 cross-layer, financial/date semantics or changed safety/review enforcement | Relevant regression evidence and one appropriate whole-scope independent review |
 | L3 permission, shared-data or consequential operational effects | Owning procedure, effect-specific authority, independent review, current live preconditions and recovery prerequisites |
 | Localized fix | Recheck affected inputs and dependents; broader repetition needs a reason |
-| Documentation-only Git delivery | Exact eligibility and endpoint in [delivery scope](../project-workflow.md#documentation-only-delivery-endpoint); no automatic issue closure or main promotion |
+| Documentation-only Git delivery | Exact eligibility and endpoint in [delivery scope](../operations/project-workflow-procedures.md#documentation-only-delivery-endpoint); no automatic issue closure or main promotion |
 | Commit, task push or TEST delivery | Commit locally on the task branch; pushing it grants no TEST integration/publication. Explicit TEST delivery includes selected-scope integration and applicable release checks; main promotion remains separate |
 
 Author checks apply throughout. Pure Markdown does not imply L0. Final code checks, financial/auth/date correctness, real-login/UI requirements, data protection, locks and unknown-outcome reconciliation remain intact. Skill invocation never grants commit, push, operation or delegation authority. Fixing ordinary review wording/receipts needs focused author readback; substantive changes to reviewed effects need applicable independent follow-up.
