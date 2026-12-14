@@ -71,7 +71,9 @@ Emit one versioned JSON document on CLI stdout. The package manager can print it
 }
 ```
 
-Sort requirements and the unique referenced check records by ordinal ID. Keep contracts, sources, per-rule check IDs and entry points in owner order. Derive the specification fragment with the same convention as [Phase 3](2026-12-14-spending-verification-planner-design.md#matching-and-output). Include `manual` on a rule exactly when supplied. Resolve check records from the same validated registry. Expose only the three check fields shown. Consumers can find the exact assertion by searching the listed entry points for `// Covers: SPEND-DATE-001` or the corresponding ID.
+Sort requirements and the unique referenced check records by ordinal ID. Keep contracts, sources, per-rule check IDs and entry points in owner order. Derive the specification fragment with the same convention as [Phase 3](2026-12-14-spending-verification-planner-design.md#matching-and-output). Include `manual` on a rule exactly when supplied. Resolve check records from the same validated registry. Expose only the three check fields shown.
+
+Use a marker such as `// Covers: SPEND-DATE-001` to locate a relevant assertion group. Search the spec and fixture for the exact behavior and review what the assertions establish. In the [Phase 5 evaluation](../plans/2026-12-14-spending-pilot-evaluation.md#evaluation-record), the PARSE marker identified decoding assertions. The record-number checks appeared elsewhere in the same file.
 
 [CHOICE](spending.md#spend-choice-001) has empty check arrays and its [manual interaction procedure](../local-testing.md#isolated-import-and-drawer-acceptance). [PREVIEW](spending.md#spend-preview-001) returns both local and disposable database references. [UNDO](spending.md#spend-undo-001) returns only the disposable database reference. [RECOVERY](spending.md#spend-recovery-001) keeps its standalone file ID intact. No check is launched or marked passed, and a database reference remains blocked from runner execution.
 
@@ -86,4 +88,4 @@ Sort requirements and the unique referenced check records by ordinal ID. Keep co
 
 Keep the lookup optional. The [comparison](../plans/2026-12-14-spending-context-lookup.md#evaluation-and-stop-conditions) resolved all three questions with one query each and preserved manual, local and disposable evidence distinctions. The five contracts apply to the feature as a whole. Contributors still need to read the relevant sections and inspect the assertions. Broader adoption needs separate evidence from genuine tasks and a separate decision.
 
-No product, UI, financial, date, access, SQL, catalog schema, workflow enforcement, hosted CI or deployment changes are included. No new script alias, dependency, index, client adapter or automatic startup step.
+Phase 4 introduced no product, UI, financial, date, access, SQL, catalog schema, workflow enforcement, hosted CI or deployment changes. The [shared Start procedure](../operations/project-workflow-procedures.md#start) now suggests the lookup only for spending import sources. It never runs automatically.

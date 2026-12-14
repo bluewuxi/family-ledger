@@ -1,12 +1,12 @@
 # Phase 5 spending import pilot evaluation plan
 
-**Status:** Approved 2026-12-14. Implemented, validated and independently reviewed locally. Local commit only for #155.
+**Status:** Implemented and independently reviewed locally for [issue #155](https://github.com/bluewuxi/family-ledger/issues/155). The Phase 5 evaluation is recorded at `50ce6bb`. The [workflow and planner follow-up](#workflow-and-planner-follow-up) has separate local evidence.
 
 **Goal:** Use the [CCB credit regression](../specs/2026-12-14-spending-pilot-evaluation-design.md#maintenance-task) to evaluate discovery, recommendations and upkeep during a useful change. Record results here. Decide whether the evidence warrants any follow-up.
 
 **Planning baseline:** `codex/spec-driven-spending-plan` was clean at `9be9381405b40f09b81156723aef7187bc6927da` before these two drafts. Local `test` was at `1cc5ce5`. Phase 4 is a local commit on the task branch. The [Phase 4 validation](2026-12-14-spending-context-lookup.md#validation-and-review) covers that revision. No integration is required for this evaluation.
 
-**Approved scope:** Extend [verify-spending.ts](../../scripts/verify-spending.ts), reconcile only its reviewed digest in [registry-data.json](../../scripts/verification/registry-data.json) and update the Phase 5 records. Preserve the [spending rules](../specs/spending.md#character-encodings-and-dates), [API](../api.md#spending-api), [data model](../data-model.md#spending-imports) and [verification contract](../local-testing.md#verification-entry-point). No application, mapping, selector, runner, workflow or release change. No personal files, uploads, shared data, network services, push or deployment.
+**Phase 5 evaluation scope:** Extend [verify-spending.ts](../../scripts/verify-spending.ts), reconcile only its reviewed digest in [registry-data.json](../../scripts/verification/registry-data.json) and update the Phase 5 records. Preserve the [spending rules](../specs/spending.md#character-encodings-and-dates), [API](../api.md#spending-api), [data model](../data-model.md#spending-imports) and [verification contract](../local-testing.md#verification-entry-point). No application, mapping, selector, runner, workflow or release change. No personal files, uploads, shared data, network services, push or deployment.
 
 ## 1. Establish the comparison before editing
 
@@ -80,3 +80,22 @@ The design supplied the expected record numbers, paths and search terms. Counts 
 **Decision rule:** Retain optional use for this task type if the lookup removes a search or metadata join without obscuring the applicable rule and the planner identifies the required fixture safely. Record partial help when the anchor still requires searching surrounding prose. If the additional reading or upkeep cancels the benefit, prefer ordinary search for similar tasks. If a recommendation is misleading or unsafe, identify the exact failure and propose a separate correction. Preserve mandatory verification regardless of the result.
 
 One fixture change leaves positive source matching and demand in another domain unevaluated. Defer Education Reserve expansion pending a genuine primary-source task, a concrete need in that domain and a separate decision. Report [completion](../operations/project-workflow-procedures.md#completion-reporting) with implementation, deployment and visual acceptance separated. The fixture has no UI effect.
+
+## Workflow and planner follow-up
+
+On 2026-12-14, `codex/spec-driven-spending-plan` and `test` shared the clean baseline `50ce6bb`. The follow-up addressed two questions from the evaluation. How does a contributor find the lookup before editing? Which recommendations come directly from the catalog?
+
+- [x] Move [Start, Verify and Handoff](../operations/project-workflow-procedures.md#task-shortcuts) into the existing procedural companion. Both clients already check for it and handoffs track its fingerprint. Keep the three OpenCode commands as optional one-line pointers. Validate their targets and safety when present.
+- [x] Surface the optional [spending source lookup](../local-testing.md#spending-import-context-lookup) at entry. Use text search for precise wording and assertions. The PARSE marker led to decoding, while the short-row assertions were elsewhere in the fixture.
+- [x] Default to a [portable handoff](../operations/coding-environment.md#portable-handoff) for long tasks crossing sessions. Start once with an explicit scope, save a curated checkpoint and inspect it on continuation. Leave unobserved runtime identities as `unknown`.
+- [x] Show [catalog and fallback groups](../specs/2026-12-14-spending-verification-planner-design.md#presenting-matched-checks) before detailed records on matched plans. Preserve check selection, reasons, ordering and blocked effects. The original fixture-only comparison still has no primary-source match.
+
+### Verification and remaining work
+
+The parser lookup returned AMOUNT, DATE and PARSE with the local `verify:spending` fixture. Planner tests covered exact, repeated, mixed, manual-only and blocked matches, plus empty and invalid inputs. The tooling diff itself produced 101 recommendations, 26 blocked and no feature matches. A real primary-source edit remains an opportunity to evaluate the summary.
+
+Lint, typecheck, build, the 15 core checks and six additional checks passed on the implementation. The additional checks covered documentation and its fixtures, coding environment, CI policy, input evidence and tooling fixtures. Windows denied a temporary junction in the sandbox. The affected and remaining checks passed through the same runner outside it. Independent review found no material issues.
+
+The separately authorized [Codex CLI discovery check](../operations/coding-environment.md#codex-cli-discovery) confirmed all four repository skills in both installed versions and explicit loading in the bundled CLI. Automatic selection succeeded there, but the file read failed. Retest automatic loading when the Windows runtime is available. The terminal CLI also needs a working default model for a model-backed test.
+
+Keep assertion meaning under human review. Reconsider a single additional domain only when a real source change in education reserve, valuation or authentication exposes a concrete need. This follow-up changed no product behavior or catalog rows. Deployment was outside scope and visual acceptance was inapplicable.

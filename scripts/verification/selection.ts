@@ -51,6 +51,24 @@ export interface FeatureMatch {
   manual?: string;
 }
 
+// Put a compact index before the full plan without changing selection or execution order.
+export function presentPlan(plan: VerificationPlan) {
+  const matches = plan.featureMatches;
+  if (!matches?.length) return plan;
+  const catalogIds = new Set(matches.flatMap(match => match.checks));
+  const blocked = new Set(plan.blockedChecks);
+  const groupIds = (): { local: string[]; blocked: string[] } => ({ local: [], blocked: [] });
+  const manual = new Set(matches.flatMap(match => match.manual ? [match.manual] : []));
+  const catalog = { ...groupIds(), manual: [...manual] };
+  const fallback = groupIds();
+  for (const { id } of plan.checks) {
+    const group = catalogIds.has(id) ? catalog : fallback;
+    group[blocked.has(id) ? 'blocked' : 'local'].push(id);
+  }
+  const { version, featureMatches, ...details } = plan;
+  return { version, checkGroups: { catalog, fallback }, featureMatches, ...details };
+}
+
 // The ordinary plan remains intact, including fallback checks and their reasons.
 export function enrichPlan(
   baseline: VerificationPlan, paths: string[], registry: VerificationCheck[], feature: SpendingFeature,

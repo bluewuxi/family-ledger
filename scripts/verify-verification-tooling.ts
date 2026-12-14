@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { discoverChecks, validateRegistry, fingerprint, coreCheckIds, loadRegistry, type Registry, type VerificationCheck } from './verification/registry';
 import { loadPlanningFeature } from './verification/features';
 import { lookupContext, parseContextArgs } from './verification/context';
-import { enrichPlan, selectChecks } from './verification/selection';
+import { enrichPlan, presentPlan, selectChecks } from './verification/selection';
 import { runChecks, executionEnvironment, nodeProcessAdapter } from './verification/runner';
 import { changedPaths } from './verification/cli-git';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -119,6 +119,19 @@ function comparePlans({ checks }: Registry) {
     const before = selectChecks({ checks, paths, ids, profile });
     const snapshot = structuredClone(before);
     const after = enrichPlan(before, paths, checks, feature);
+    const presented = presentPlan(after);
+    if (after.featureMatches.length) {
+      assert('checkGroups' in presented);
+      const { checkGroups: { catalog, fallback }, ...details } = presented;
+      assert.deepEqual(details, after);
+      const mapped = new Set(after.featureMatches.flatMap(m => m.checks));
+      const expected = (matched: boolean, local: boolean) => after.checks
+        .filter(c => mapped.has(c.id) === matched && (c.effect === 'local-fixture') === local).map(c => c.id);
+      assert.deepEqual(catalog.local, expected(true, true));
+      assert.deepEqual(catalog.blocked, expected(true, false));
+      assert.deepEqual(fallback, { local: expected(false, true), blocked: expected(false, false) });
+      assert.deepEqual(catalog.manual, after.featureMatches.some(m => m.manual) ? [manual] : []);
+    } else assert.deepEqual(presented, after);
     assert.deepEqual(before, snapshot);
     assert.deepEqual(after.baselineCommands, before.baselineCommands);
     assert.deepEqual(after.checks.slice(0, before.checks.length), before.checks);
@@ -216,6 +229,7 @@ function comparePlans({ checks }: Registry) {
   assert.equal(repeated.matches.length, 3);
   const unknown = 'unknown/new.ts';
   assert.deepEqual(compare([unknown, parser]).after.unmappedPaths, [unknown]);
+  compare([parser, 'scripts/verify-spending.ts'], [db]);
   for (const path of [unknown, parser.toUpperCase(), 'scripts/verify-spending.ts', feature.spec,
     'docs/api.md', 'scripts/verification/features.json', 'scripts/verification/cli.ts']) {
     const { before, after } = compare([path]);
@@ -281,7 +295,7 @@ function plannerCliFixture(check: VerificationCheck) {
   // Exercise the real CLI with inert imports and its audited context helper absent.
   put('partial/cli.ts', readFileSync(join(process.cwd(), 'scripts/verification/cli.ts'), 'utf8'));
   put('partial/registry.ts', 'export const loadRegistry = null, validateRegistry = null;');
-  put('partial/selection.ts', 'export const enrichPlan = null, selectChecks = null;');
+  put('partial/selection.ts', 'export const enrichPlan = null, presentPlan = null, selectChecks = null;');
   put('partial/runner.ts', 'export const runChecks = null;');
   put('partial/cli-git.ts', 'export const changedPaths = null;');
   for (const flags of [[], ['--json']]) {
@@ -340,12 +354,19 @@ function plannerCliFixture(check: VerificationCheck) {
   const working = plan(0, '--changed');
   assert.deepEqual(working.unmappedPaths, []);
   assert.equal(working.featureMatches.length, 12);
+  assert.deepEqual(Object.keys(working).slice(0, 3), ['version', 'checkGroups', 'featureMatches']);
+  assert.deepEqual(Object.keys(working.checkGroups), ['catalog', 'fallback']);
+  assert.deepEqual(working.checkGroups.catalog, { local: [check.id], blocked: [], manual: [] });
   assert.equal(working.checks.length, 1);
   git('add', parser);
   assert.deepEqual(plan(0, '--changed').featureMatches, working.featureMatches);
   git('commit', '-m', 'parser');
-  assert.deepEqual(plan(0, '--base', 'HEAD^').featureMatches, working.featureMatches);
-  assert.deepEqual(plan(0, '--changed').featureMatches, []);
+  const basePlan = plan(0, '--base', 'HEAD^');
+  assert.deepEqual(basePlan.featureMatches, working.featureMatches);
+  assert.deepEqual(basePlan.checkGroups, working.checkGroups);
+  const clean = plan(0, '--changed');
+  assert.deepEqual(clean.featureMatches, []);
+  assert(!('checkGroups' in clean));
   assert.equal(invoke('plan', '--base', 'missing-ref').status, 2);
   put(guide, '# Guide\nUpdated.');
   assert.deepEqual(plan(0, '--changed').baselineCommands, []);
@@ -354,6 +375,7 @@ function plannerCliFixture(check: VerificationCheck) {
   const stale = plan(2, '--changed');
   context('feature', '--source', moved);
   assert.deepEqual(stale.featureMatches, []);
+  assert(!('checkGroups' in stale));
   assert.equal(stale.diagnostics[0].rule, 'feature');
   for (const rule of rules) rule.sources = [moved];
   saveCatalog();

@@ -8,6 +8,17 @@
 
 **Governing contracts:** [Project workflow](../project-workflow.md#workflow-selection), [documentation map](../README.md#maintained-sources), [spending](../specs/spending.md), [API](../api.md#spending-api), [data model](../data-model.md#spending-imports), [authorization](../auth.md#enforcement), [time policy](../time-policy.md#instants-and-calendar-dates) and [verification](../local-testing.md#verification-entry-point).
 
+## Issue 155 milestones
+
+The first two phases below established the specification conventions and spending import catalog. [Issue #155](https://github.com/bluewuxi/family-ledger/issues/155) continued through the following milestones.
+
+| Milestone | Outcome |
+| --- | --- |
+| [Phase 3](2026-12-14-spending-verification-planner.md#comparison-results) | Exact source matches add recommendations while preserving the ordinary plan. |
+| [Phase 4](2026-12-14-spending-context-lookup.md#evaluation-and-stop-conditions) | An optional lookup joins rules to check effects and fixtures before editing. |
+| [Phase 5](2026-12-14-spending-pilot-evaluation.md#evaluation-record) | A CCB credit preview regression exposed the limits of nearby markers and broad check lists. |
+| [Workflow and planner follow-up](2026-12-14-spending-pilot-evaluation.md#workflow-and-planner-follow-up) | Shared task procedures, catalog-first output and bounded Codex CLI discovery were verified locally. Automatic skill reading remains open. |
+
 ## Deliverables and stop conditions
 
 Phase 1 delivers accurate maintained specifications and short authoring guidance. Phase 2 delivers twelve traceable spending import rules, a machine-readable index, evidence links and local consistency checks. A human or coding client should be able to follow the same references without a provider connection or installed skill.

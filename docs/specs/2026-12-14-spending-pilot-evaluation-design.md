@@ -41,3 +41,7 @@ Waiting for the next production parser request would exercise positive source ma
 Keep lookup optional if it leads to useful evidence at reasonable maintenance cost. If ordinary search is equally useful, retain it as the default for similar work. If the pilot points to misleading evidence, document the smallest corrective proposal and defer expansion. A missing mandatory check, unsafe action or incorrect rule requires explicit resolution before relying on the result. See the [decision criteria](../plans/2026-12-14-spending-pilot-evaluation.md#evaluation-record) and [maintenance guidance](../project-workflow.md#benefit-and-maintenance-cost).
 
 Education Reserve remains a possible later candidate. Reconsider it only with evidence from a real mapped-source change and a concrete recurring question in that domain. This phase adds no new domain, catalog entries, commands, telemetry, client setup, CI policy or mandatory workflow step. No product, financial, date, permission, schema or data changes are proposed.
+
+## Outcome
+
+The [evaluation](../plans/2026-12-14-spending-pilot-evaluation.md#evaluation-record) found that the lookup joined check IDs to effects and fixtures while text search located the precise rule. The [follow-up](../plans/2026-12-14-spending-pilot-evaluation.md#workflow-and-planner-follow-up) made the optional lookup visible at entry and grouped recommendations for matched sources. The original fixture change had no source matches, so its 101 recommendations remain a baseline for ordinary selection.

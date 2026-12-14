@@ -40,6 +40,17 @@ Example row for a manual interaction, with the feature's five maintained contrac
 }
 ```
 
+### Presenting matched checks
+
+The [Issue #155 follow-up](../plans/2026-12-14-spending-pilot-evaluation.md#workflow-and-planner-follow-up) adds a summary to version 1 path plans only when `featureMatches` is nonempty. The [presentation step](../../scripts/verification/selection.ts) places `checkGroups` after `version`, followed by `featureMatches` and the full plan.
+
+| Group | Contents |
+| --- | --- |
+| `checkGroups.catalog` | Check IDs referenced by matched rules, split into `local` and `blocked`, plus unique `manual` procedure links |
+| `checkGroups.fallback` | All remaining selected IDs, split into `local` and `blocked`, including checks selected explicitly or for other paths |
+
+Each ID appears once in the summary, in plan order within its list. A parser edit puts `verify:spending` in the catalog group even when another path already selected it. A manual-only match still shows its procedure. A fixture-only edit has no summary. The full check records, reasons, blocked list, baseline commands and exit rules stay unchanged. Follow the [execution guidance](../local-testing.md#planning-and-running-checks) for both groups.
+
 ## Failure and authority
 
 Follow the [verification entry point](../local-testing.md#verification-entry-point). An invalid registry, stale audit, unreadable catalog, missing rule, unsafe path, stale reference or invalid marker disables the entire enrichment for that plan. Return the ordinary plan where available, empty matches, sanitized diagnostics and exit 2. A registry failure takes precedence over further catalog reads. Missing bases and invalid arguments retain their existing failure behavior. Do not echo raw JSON, file contents or exception stacks.

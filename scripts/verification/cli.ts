@@ -1,6 +1,6 @@
 import { changedPaths } from './cli-git';
 import { loadRegistry, validateRegistry, type Diagnostic, type Registry } from './registry';
-import { enrichPlan, selectChecks } from './selection';
+import { enrichPlan, presentPlan, selectChecks } from './selection';
 import { runChecks } from './runner';
 
 const messages = {
@@ -93,7 +93,7 @@ async function main():Promise<void>{
         output = { ...plan, featureMatches: [] };
       }
     }
-    console.log(JSON.stringify({ ...output, diagnostics: errors }, null, 2));
+    console.log(JSON.stringify({ ...presentPlan(output), diagnostics: errors }, null, 2));
     process.exitCode = errors.length || output.unmappedPaths.length ? 2 : 0;
     return;
   }

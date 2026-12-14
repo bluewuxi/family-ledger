@@ -337,7 +337,7 @@ The offline `verify:docs` check resolves the [spending import catalog](../script
 
 #### Spending import context lookup
 
-Before editing, use one exact selector from the repository root. A clean checkout works. File search remains available.
+Before editing a spending import source, you can use one exact selector from the repository root, even in a clean checkout. This optional lookup connects checks to effects and fixtures. Search the spec for the exact rule and the fixture for its assertions, which may be elsewhere in the file.
 
 ```powershell
 corepack pnpm verify:checks -- context --feature spending-import
@@ -354,6 +354,8 @@ Exit 0 means the lookup succeeded. Exit 2 returns no rows. Correct the selector 
 Use `corepack pnpm verify:checks -- list` to inspect the checked-in inventory, `corepack pnpm verify:checks -- plan --changed` for the working tree/index/untracked union, or `corepack pnpm verify:checks -- plan --base <ref>` to include committed changes since the merge-base. Planning reports reasons, unresolved paths, blocked checks, and required typecheck/build commands; it is not complete dependency analysis. Renames include both endpoints. Missing bases fail explicitly.
 
 Path-based plans include a `featureMatches` array. An exact, case-sensitive source path in the [spending import catalog](../scripts/verification/features.json) adds a row per rule with its specification anchor, contracts, check IDs and any manual procedure. For example, `apps/api/src/services/spendingCsvParser.ts` resolves AMOUNT, DATE and PARSE, adds `verify:spending` once and retains all 15 core fallback checks. A manual match such as [CHOICE](specs/spending.md#spend-choice-001) links the [isolated procedure](#isolated-import-and-drawer-acceptance). A database recommendation stays in `blockedChecks` and requires its separate procedure. No mapped target runs during planning.
+
+When `featureMatches` is nonempty, read `checkGroups.catalog` first for local check IDs, blocked IDs and manual procedures. `checkGroups.fallback` lists all remaining local and blocked IDs, including explicit selections and checks for other paths. Review their reasons before deciding what to run. Each ID appears once in the summary. The full `checks` array keeps its original order. A fixture-only edit uses ordinary selection and has no summary.
 
 Only validated source matches clear corresponding unresolved paths. Existing checks, reasons and baseline commands remain. For a rename, review both paths even after correcting the catalog. An unknown old path can still cause exit 2. Registry errors, stale effect reviews or invalid pilot metadata disable all matches and cause exit 2. Review changed audited sources and reconcile their fingerprints before relying on the enriched plan. Exit 0 establishes planning success only. Pathless plans, explicit execution and hosted CI selection remain separate.
 

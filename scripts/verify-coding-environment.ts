@@ -19,11 +19,25 @@ function put(path: string, value: string) {
 }
 async function main() { try {
   assertRepositoryConfiguration(process.cwd());
-  assert(validateProjectConfiguration(root).length > 0, 'Missing configuration/skill/commands must be blocked');
-  for (const path of ['.opencode/opencode.jsonc', '.agents/skills/ledger-workflow/SKILL.md', ...['start', 'verify', 'handoff'].map(n => `.opencode/commands/ledger-${n}.md`)]) {
+  assert(validateProjectConfiguration(root).length > 0, 'Missing configuration and guidance must be blocked');
+  const procedures = 'docs/operations/project-workflow-procedures.md';
+  const policy = JSON.parse(readFileSync('scripts/verification/docs-policy.json', 'utf8'));
+  assert(policy.maintained.includes(procedures));
+  assert(!policy.maintained.some((path: string) => path.startsWith('.opencode/commands/')));
+  for (const path of ['.opencode/opencode.jsonc', '.agents/skills/ledger-workflow/SKILL.md', procedures]) {
     put(path, readFileSync(join(process.cwd(), path), 'utf8'));
   }
-  assert.deepEqual(validateProjectConfiguration(root), []);
+  assert.deepEqual(validateProjectConfiguration(root), [], 'Adapters are optional');
+  for (const name of ['start', 'verify', 'handoff']) {
+    const adapter = `.opencode/commands/ledger-${name}.md`;
+    put(adapter, `Follow ${procedures}#${name}.`);
+    assert.deepEqual(validateProjectConfiguration(root), []);
+    put(adapter, `Follow ${procedures}#${name}. $(unsafe)`);
+    assert(validateProjectConfiguration(root).length > 0);
+    put(adapter, 'Follow an obsolete procedure.');
+    assert(validateProjectConfiguration(root).length > 0);
+    rmSync(join(root, adapter));
+  }
   for (const path of ['opencode.json', 'opencode.jsonc', '.opencode/skills/ledger-workflow/SKILL.md']) {
     put(path, '{}'); assert(validateProjectConfiguration(root).length > 0, path); rmSync(join(root, path));
   }
@@ -49,14 +63,16 @@ async function main() { try {
     put(path, JSON.stringify({ ...JSON.parse(original), ...extra })); assert(validateProjectConfiguration(root).length > 0, 'Personal model choices do not belong in project policy'); put(path, original);
   }
   put('AGENTS.md', '# Fixture rules'); put('docs/project-workflow.md', '# Fixture workflow');
-  const procedures = 'docs/operations/project-workflow-procedures.md';
+  rmSync(join(root, procedures));
   for (const client of ['codex', 'opencode'] as const) {
     assert.equal((await inspectReadiness(root, { client }, { async discoverTool() { return { found: true, version: '2.2.3' }; } })).exitCode, 2, 'Missing workflow procedures block local readiness');
   }
   put(procedures, '# Fixture procedures');
   const versions: Record<string, string | undefined> = { opencode: '2.2.3' };
   const dependencies: DoctorDependencies = { async discoverTool(name) { return { found: !!versions[name], version: versions[name] }; } };
+  rmSync(join(root, path));
   assert.equal((await inspectReadiness(root, { client: 'codex' }, dependencies)).exitCode, 0, 'Codex needs no provider or other client');
+  put(path, original);
   assert.equal((await inspectReadiness(root, { client: 'opencode' }, dependencies)).exitCode, 0, 'Generic project files alone prepare OpenCode locally');
   for (const version of [undefined, '2.2.2', 'unexpected private output']) {
     versions.opencode = version;
@@ -180,7 +196,7 @@ async function main() { try {
   });
   await regression('Real repository shape and competing root config selection', () => {
     put('opencode.json', '{}'); assert.throws(() => assertRepositoryConfiguration(root)); rmSync(join(root, 'opencode.json'));
-    for (const path of ['.agents/skills/ledger-workflow/SKILL.md', '.opencode/commands/ledger-handoff.md']) {
+    for (const path of ['.agents/skills/ledger-workflow/SKILL.md', procedures]) {
       const body = readFileSync(join(root, path), 'utf8'); rmSync(join(root, path));
       try { assert.throws(() => assertRepositoryConfiguration(root)); } finally { put(path, body); }
     }
