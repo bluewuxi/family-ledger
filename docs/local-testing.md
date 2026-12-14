@@ -335,6 +335,22 @@ Historical acceptance scope is recorded in [local verification observations](rel
 
 The offline `verify:docs` check resolves the [spending import catalog](../scripts/verification/features.json) against [spending](specs/spending.md), maintained section links, source paths and registered fixture markers. Search by ID or exact path in either direction. A `// Covers: SPEND-DATE-001` comment identifies an assertion to review. This lookup runs no mapped check and proves no behavioral outcome. Use the [isolated procedure](#isolated-import-and-drawer-acceptance) for manual evidence.
 
+#### Spending import context lookup
+
+Before editing, use one exact selector from the repository root. A clean checkout works. File search remains available.
+
+```powershell
+corepack pnpm verify:checks -- context --feature spending-import
+corepack pnpm verify:checks -- context --requirement SPEND-DATE-001
+corepack pnpm verify:checks -- context --source apps/api/src/services/spendingCsvParser.ts
+```
+
+IDs and repository-relative primary paths are case-sensitive. Windows separators are accepted. Use no other options except an optional `--json`. The CLI always returns JSON. Each rule has its own anchor, full source list, check IDs and any manual procedure. Follow those IDs into the unique check records for effects and fixture entry points. For example, the parser maps to AMOUNT, DATE and PARSE. The workspace's RECOVERY fixture does not cover manual CHOICE interactions. A `disposable-db` reference still requires the separate database procedure.
+
+Exit 0 means the lookup succeeded. Exit 2 returns no rows. Correct the selector for `usage`, check catalog spelling or coverage for `no-match`, inspect `list` and effect audits for `registry`, or review `verify:docs` diagnostics for `feature`. Valid selectors require a current registry and the entire pilot to validate. Lookup reads offline metadata and audited inputs without discovering changes, running checks or recording task evidence. Read the linked contracts and assertions, then plan and verify changes separately.
+
+#### Planning and running checks
+
 Use `corepack pnpm verify:checks -- list` to inspect the checked-in inventory, `corepack pnpm verify:checks -- plan --changed` for the working tree/index/untracked union, or `corepack pnpm verify:checks -- plan --base <ref>` to include committed changes since the merge-base. Planning reports reasons, unresolved paths, blocked checks, and required typecheck/build commands; it is not complete dependency analysis. Renames include both endpoints. Missing bases fail explicitly.
 
 Path-based plans include a `featureMatches` array. An exact, case-sensitive source path in the [spending import catalog](../scripts/verification/features.json) adds a row per rule with its specification anchor, contracts, check IDs and any manual procedure. For example, `apps/api/src/services/spendingCsvParser.ts` resolves AMOUNT, DATE and PARSE, adds `verify:spending` once and retains all 15 core fallback checks. A manual match such as [CHOICE](specs/spending.md#spend-choice-001) links the [isolated procedure](#isolated-import-and-drawer-acceptance). A database recommendation stays in `blockedChecks` and requires its separate procedure. No mapped target runs during planning.

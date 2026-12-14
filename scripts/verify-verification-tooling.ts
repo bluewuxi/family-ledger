@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { linkSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { discoverChecks, validateRegistry, fingerprint, coreCheckIds, loadRegistry, type Registry, type VerificationCheck } from './verification/registry';
 import { loadPlanningFeature } from './verification/features';
+import { lookupContext, parseContextArgs } from './verification/context';
 import { enrichPlan, selectChecks } from './verification/selection';
 import { runChecks, executionEnvironment, nodeProcessAdapter } from './verification/runner';
 import { changedPaths } from './verification/cli-git';
@@ -152,6 +153,48 @@ function comparePlans({ checks }: Registry) {
   }
   const paths = feature.requirements.flatMap(rule => rule.sources);
   const all = compare(paths);
+  const snapshot = structuredClone({ feature, checks });
+  function query(...args: string[]) {
+    const selector = parseContextArgs(args);
+    assert.ok(selector);
+    const output = lookupContext(selector, feature, checks);
+    assert.ok(output);
+    assert.equal(output.feature, feature.id);
+    assert.deepEqual(output.contracts, feature.contracts);
+    assert.deepEqual(output.diagnostics, []);
+    const ids = new Set(output.requirements.flatMap(rule => rule.checks));
+    assert.deepEqual(output.checks, [...ids].sort().map(key => {
+      const { id, effect, entryPoints } = checks.find(c => c.id === key)!;
+      return { id, effect, entryPoints };
+    }));
+    return output;
+  }
+  const catalog = query('--feature', feature.id);
+  assert.deepEqual(catalog.requirements.map(rule => rule.id), areas.map(ruleId).sort());
+  assert.deepEqual(catalog.checks.map(c => c.id), [recovery, local, db]);
+  assert.equal(paths.length, 25);
+  assert.equal(new Set(paths).size, 11);
+  for (const rule of feature.requirements) {
+    const single = query('--requirement', rule.id);
+    assert.deepEqual(single.requirements, [{ ...rule, spec: feature.spec + '#' + rule.id.toLowerCase() }]);
+    assert.deepEqual(single.requirements, catalog.requirements.filter(r => r.id === rule.id));
+  }
+  for (const path of new Set(paths)) {
+    const output = query('--source', path);
+    assert.deepEqual(query('--json', '--source', path.replaceAll('/', '\\')), output);
+    assert.deepEqual(output.requirements, catalog.requirements.filter(rule => rule.sources.includes(path)));
+    assert.deepEqual(output.requirements.map(({ id, spec, checks, manual }) => ({
+      path, id, spec, checks, feature: output.feature, contracts: output.contracts, ...(manual ? { manual } : {}),
+    })), all.matches.filter(m => m.path === path));
+  }
+  const byArea = (area: string) => query('--requirement', ruleId(area));
+  assert.deepEqual(byArea('DATE').requirements[0].sources, [parser, 'apps/api/src/services/spendingValidation.ts']);
+  assert.equal(byArea('CHOICE').requirements[0].manual, manual);
+  assert.deepEqual(byArea('CHOICE').checks, []);
+  assert.deepEqual(byArea('PREVIEW').checks.map(c => c.effect), ['local-fixture', 'disposable-db']);
+  assert.deepEqual(byArea('UNDO').checks.map(c => c.effect), ['disposable-db']);
+  assert.deepEqual(query('--source', helper).checks.map(c => c.id), [recovery]);
+  assert.deepEqual({ feature, checks }, snapshot);
   const pairs = all.matches.map(m => m.path + '#' + m.id);
   assert.deepEqual(pairs, feature.requirements.flatMap(rule => rule.sources.map(path => path + '#' + rule.id)).sort());
   assert.equal(new Set(all.matches.map(m => m.id)).size, 12);
@@ -188,17 +231,66 @@ function plannerCliFixture(check: VerificationCheck) {
   };
   const git = (...args: string[]) => execFileSync('git', args, { cwd, windowsHide: true, stdio: 'pipe' });
   const tsx = createRequire(join(process.cwd(), 'package.json')).resolve('tsx/cli');
-  const invoke = (...args: string[]) => spawnSync(process.execPath,
-    [tsx, join(process.cwd(), 'scripts/verification/cli.ts'), 'plan', ...args],
-    { cwd, windowsHide: true, encoding: 'utf8', timeout: 15000 });
+  const invoke = (mode: 'plan' | 'context', ...args: string[]) => spawnSync(process.execPath,
+    [tsx, join(process.cwd(), 'scripts/verification/cli.ts'), mode, ...args],
+    { cwd, windowsHide: true, encoding: 'utf8', timeout: 15000, env: { ...process.env, GIT_CEILING_DIRECTORIES: root } });
   const plan = (code: number, ...args: string[]) => {
-    const result = invoke(...args);
+    const result = invoke('plan', ...args);
     assert.equal(result.status, code, 'Unexpected plan exit for ' + args.join(' '));
     assert(!result.stdout.includes('PRIVATE_') && !result.stderr.includes('PRIVATE_'));
     return JSON.parse(result.stdout);
   };
   const spec = 'docs/specs/spending.md', guide = 'docs/guide.md';
   const policy = 'scripts/verification/docs-policy.json', catalog = 'scripts/verification/features.json';
+  const snapshot = () => readdirSync(cwd, { recursive: true, withFileTypes: true })
+    .map(item => ({ path: join(item.parentPath, item.name).slice(cwd.length + 1), file: item.isFile() }))
+    .filter(({ path }) => !/^\.git(?:[\\/]|$)/.test(path))
+    .map(({ path, file }) => [path, file ? fingerprint(cwd, path) : 'directory']).sort();
+  const context = (failure: 'usage' | 'no-match' | 'registry' | 'feature' | null, ...args: string[]) => {
+    const before = snapshot();
+    const result = invoke('context', ...args);
+    assert.deepEqual(snapshot(), before, 'Context must leave the scratch tree and ignored task state unchanged');
+    assert.equal(result.status, failure ? 2 : 0);
+    assert.equal(result.stderr, '');
+    assert(!result.stdout.includes('PRIVATE_') && !result.stdout.includes(check.command!));
+    const output = JSON.parse(result.stdout);
+    if (failure) {
+      const message = output.diagnostics[0].message;
+      assert.equal(typeof message, 'string');
+      assert(message.length && !message.includes('\n'));
+      assert.deepEqual(output, {
+        version: 1, mode: 'context', feature: null, contracts: [], requirements: [], checks: [],
+        diagnostics: [{ code: failure, message }],
+      });
+    }
+    return output;
+  };
+  const dateArgs = ['--requirement', ruleId('DATE')];
+  for (const args of [[], ['--json'], ['--source'], ['--source', ''], ['--feature', ' '], ['--requirement', '#spend-date-001'],
+    ['--other', 'PRIVATE_unknown'], ['--json', ...dateArgs, '--json'], [...dateArgs, ...dateArgs],
+    [...dateArgs, '--source', parser], [...dateArgs, 'extra'], ['--source', '--json'],
+    ...['--changed', '--base', '--profile', '--check', '--task'].map(flag => [...dateArgs, flag, 'PRIVATE_input'])])
+    assert.equal(parseContextArgs(args), undefined);
+  for (const path of ['../file', '/root', 'C:\\file', '\\\\host\\share', 'https://example.invalid', 'a//b',
+    'a/./b', 'a/*.ts', 'a/[ab].ts', 'a/?.ts', '.env', '.local/task', 'apps/private/key.ts', 'a/credentials.json'])
+    assert.equal(parseContextArgs(['--source', path]), undefined);
+  put('.gitignore', '.local/\n');
+  context('usage', '--source', '../PRIVATE_invalid', '--json');
+  context('usage', ...dateArgs, '--task', 'PRIVATE_task');
+  const missingRegistry = context('registry', ...dateArgs);
+  // Exercise the real CLI with inert imports and its audited context helper absent.
+  put('partial/cli.ts', readFileSync(join(process.cwd(), 'scripts/verification/cli.ts'), 'utf8'));
+  put('partial/registry.ts', 'export const loadRegistry = null, validateRegistry = null;');
+  put('partial/selection.ts', 'export const enrichPlan = null, selectChecks = null;');
+  put('partial/runner.ts', 'export const runChecks = null;');
+  put('partial/cli-git.ts', 'export const changedPaths = null;');
+  for (const flags of [[], ['--json']]) {
+    const partial = spawnSync(process.execPath, [tsx, join(cwd, 'partial/cli.ts'), 'context', ...dateArgs, ...flags],
+      { cwd, windowsHide: true, encoding: 'utf8', timeout: 15000 });
+    assert.equal(partial.status, 2);
+    assert.equal(partial.stderr, '');
+    assert.deepEqual(JSON.parse(partial.stdout), missingRegistry);
+  }
   const rules = areas.map(area => ({
     id: ruleId(area), sources: [parser], checks: [check.id],
   }));
@@ -207,24 +299,43 @@ function plannerCliFixture(check: VerificationCheck) {
   ] }));
   const declarations = () => put(spec, rules.map(({ id }) =>
     '<a id="' + id.toLowerCase() + '"></a>\n**' + id + '** Example.').join('\n\n'));
-  put(parser, 'throw new Error("Do not execute sources");');
+  const trap = '\nimport { writeFileSync } from "node:fs";\nwriteFileSync("unexpected-execution", "");\nthrow new Error("PRIVATE_body");';
+  put(parser, trap);
   put(guide, '# Guide');
   put(policy, JSON.stringify({ maintained: [spec, guide], exceptions: [], legacyPlans: [] }));
   declarations();
   saveCatalog();
   put('package.json', JSON.stringify({ scripts: { [check.id]: check.command } }));
   const entry = check.entryPoints[0];
-  const markers = () => put(entry, rules.map(({ id }) => '// Covers: ' + id).join('\n') + '\nthrow new Error("Unexpected execution");');
+  const markers = () => put(entry, rules.map(({ id }) => '// Covers: ' + id).join('\n') + trap);
   const registry = (extra: Record<string, string> = {}) => put('scripts/verification/registry-data.json', JSON.stringify({
     version: 1, checks: [check], auditFiles: { [entry]: fingerprint(cwd, entry), ...extra }, auditScopes: [],
   }));
   markers();
   registry();
+  const outsideGit = context(null, ...dateArgs, '--json');
   git('init');
   git('config', 'user.email', 'fixture@example.invalid');
   git('config', 'user.name', 'Fixture');
   git('add', '.');
   git('commit', '-m', 'initial');
+  const date = context(null, ...dateArgs);
+  assert.deepEqual(date, outsideGit);
+  assert.deepEqual(date, {
+    version: 1, mode: 'context', feature: 'spending-import', contracts: [guide + '#guide'],
+    requirements: [{ id: 'SPEND-DATE-001', spec: spec + '#spend-date-001', sources: [parser], checks: [check.id] }],
+    checks: [{ id: check.id, effect: 'local-fixture', entryPoints: [entry] }], diagnostics: [],
+  });
+  assert.equal(invoke('plan', '--source', parser).status, 2);
+  context('no-match', '--feature', 'PRIVATE_unknown');
+  context('no-match', '--requirement', 'spend-date-001');
+  context('no-match', '--source', parser.toUpperCase());
+  context('no-match', '--source', 'spendingCsvParser.ts');
+  context('no-match', '--source', 'scripts/verify-one.ts');
+  put('.local/tasks/example/state.json', 'PRIVATE_state');
+  put('untracked file.ts', 'PRIVATE_untracked');
+  assert.deepEqual(context(null, '--json', ...dateArgs), date);
+  rmSync(join(cwd, 'untracked file.ts'));
   put(parser, 'working change');
   const working = plan(0, '--changed');
   assert.deepEqual(working.unmappedPaths, []);
@@ -235,12 +346,13 @@ function plannerCliFixture(check: VerificationCheck) {
   git('commit', '-m', 'parser');
   assert.deepEqual(plan(0, '--base', 'HEAD^').featureMatches, working.featureMatches);
   assert.deepEqual(plan(0, '--changed').featureMatches, []);
-  assert.equal(invoke('--base', 'missing-ref').status, 2);
+  assert.equal(invoke('plan', '--base', 'missing-ref').status, 2);
   put(guide, '# Guide\nUpdated.');
   assert.deepEqual(plan(0, '--changed').baselineCommands, []);
   const moved = 'apps/api/src/services/renamed.ts';
   git('mv', parser, moved);
   const stale = plan(2, '--changed');
+  context('feature', '--source', moved);
   assert.deepEqual(stale.featureMatches, []);
   assert.equal(stale.diagnostics[0].rule, 'feature');
   for (const rule of rules) rule.sources = [moved];
@@ -250,16 +362,35 @@ function plannerCliFixture(check: VerificationCheck) {
   assert.deepEqual(renamed.unmappedPaths.sort(), [parser, 'untracked file.ts']);
   assert.equal(renamed.featureMatches.length, 12);
   assert(renamed.featureMatches.every((row: { path: string }) => row.path === moved));
+  context('no-match', '--source', parser);
+  assert.equal(context(null, '--source', moved).requirements.length, 12);
+  const link = join(cwd, 'second-name.ts');
+  linkSync(join(cwd, moved), link);
+  context('feature', '--source', moved);
+  rmSync(link);
+  put(guide, '# PRIVATE_broken');
+  context('feature', ...dateArgs);
+  put(guide, '# Guide');
+  put(entry, trap);
+  registry();
+  context('feature', ...dateArgs);
+  markers();
+  registry();
+  rmSync(join(cwd, catalog));
+  context('feature', ...dateArgs);
   put(catalog, '{"PRIVATE_invalid":');
+  context('feature', '--requirement', 'SPEND-UNKNOWN-001');
   assert.deepEqual(plan(2, '--changed').featureMatches, []);
   assert(!('featureMatches' in plan(0, '--check', check.id)));
   put(entry, 'stale audit');
+  context('registry', ...dateArgs);
   const blocked = plan(2, '--changed');
   assert(blocked.diagnostics.length && blocked.diagnostics.every((d: { rule: string }) => d.rule === 'audit'));
   // An audit read of a directory fails before catalog parsing. Keep the
   // ordinary plan even though the registry cannot establish audit currency.
   markers();
   registry({ 'scripts/verification': 'unreadable' });
+  context('registry', ...dateArgs);
   const unreadable = plan(2, '--changed');
   assert.deepEqual(unreadable.featureMatches, []);
   assert.equal(unreadable.diagnostics[0].rule, 'audit');
@@ -271,6 +402,9 @@ function plannerCliFixture(check: VerificationCheck) {
   markers();
   registry();
   assert.match(plan(2, '--changed').diagnostics[0].message, /inventory/);
+  context('feature', ...dateArgs);
+  put('scripts/verification/registry-data.json', '{"PRIVATE_invalid":');
+  context('registry', ...dateArgs);
 }
 
 main().catch(error=>{console.error(error);process.exitCode=1;});

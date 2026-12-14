@@ -33,7 +33,7 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 
 Keep observable rules, scope and exclusions in the maintained specification. Link the relevant cross-layer owners, give a distinguishing example and failure case, and describe verification and its limits. Dated proposals record rationale unless explicitly designated as maintained. Reserve stable IDs for selected rules that benefit from cross-references.
 
-The [spending import catalog](../scripts/verification/features.json) maps each [pilot ID](specs/2026-12-14-spec-driven-spending-pilot-design.md#contract-format) to primary sources and evidence. For example, [BNZ transaction dates](specs/spending.md#character-encodings-and-dates) follow the transaction day even when processing occurs later. Accept `01/02/26` as 1 February and reject `31/02/26`. A parser fixture cannot establish browser acceptance.
+The [spending import catalog](../scripts/verification/features.json) maps each [pilot ID](specs/2026-12-14-spec-driven-spending-pilot-design.md#contract-format) to primary sources and evidence. Use the optional [context lookup](local-testing.md#spending-import-context-lookup) before editing. For example, [BNZ transaction dates](specs/spending.md#character-encodings-and-dates) follow the transaction day even when processing occurs later. Accept `01/02/26` as 1 February and reject `31/02/26`. A parser fixture cannot establish browser acceptance.
 
 | Area | Source and responsibility |
 | --- | --- |

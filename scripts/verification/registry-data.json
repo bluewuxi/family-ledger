@@ -1881,6 +1881,7 @@
         "scripts/verification/inputs.ts",
         "scripts/verification/evidence.ts",
         "scripts/verification/cli.ts",
+        "scripts/verification/context.ts",
         "scripts/coding-environment/handoff.ts",
         "scripts/coding-environment/cli.ts",
         "scripts/coding-environment/records.ts",
@@ -3002,6 +3003,7 @@
         "scripts/verification/inputs.ts",
         "scripts/verification/evidence.ts",
         "scripts/verification/cli.ts",
+        "scripts/verification/context.ts",
         "scripts/coding-environment/handoff.ts",
         "scripts/coding-environment/cli.ts",
         "scripts/coding-environment/records.ts",
@@ -3457,7 +3459,7 @@
     "scripts/deployment-schedules.ts": "1b00650d50353dd9d40b08804947ea376293d52128a977367169424e296046a8",
     "scripts/local-api.ts": "a08b21702e138b3a480dec69d8e8a6467bdd11e0d02940cd6e8c15e30e9545b3",
     "scripts/verification/cli-git.ts": "a784e880ced598d1f7eb285ad13a30b4e22e581d95ca6d23bcc7fb6d68651572",
-    "scripts/verification/cli.ts": "14f474ea88ba325c21189a864ac1acd31ddce14b06c91cbe8d33ff17550d490e",
+    "scripts/verification/cli.ts": "0a94a2f1cc5920aed517a33523173bf1e63bd675a12e15695531c99d32d9ff32",
     "scripts/verification/docs-cli.ts": "d22dbdb70d1dae0c03d58aefde3ff6ce542cbff4886b4747b6075e9b34caa782",
     "scripts/verification/docs-policy.json": "a589da55ce470a32823744639daccacd8be55fd4616d768c6091b77afce86365",
     "scripts/verification/docs.ts": "ba90fd1a18ab43556bf4b0e02cfccd92c71bf8596b3abbf031182cd8a739b20d",
@@ -3484,7 +3486,7 @@
     "scripts/verify-transaction-idempotency.ts": "b4a5decd588ffe979069f07a45ab81c56de857a79c22b913f83122f8b3b041ad",
     "scripts/verify-transaction-timeline.ts": "d882de8cd570f1c320616832a3337ca4f9f44026535e99660109ba33645df41f",
     "scripts/verify-user-access.ts": "4059805ef3b54e1b3dfe2b0744121141173dcb100a3c444d23cd2157866fb045",
-    "scripts/verify-verification-tooling.ts": "0866f02f80a18b48e641ecfe9b3adade7f257abdb94e38a61e588f8ada050050",
+    "scripts/verify-verification-tooling.ts": "a38c36b5aab5d40ea3fec2ccb059d114532442c51ecd400e8c3fc6669b54d149",
     "tsconfig.deployment.json": "1d70e094ccfde264898bb0f91a51c90dc8c1c5ad29d7c2d53b47bd63ad0eb0c7",
     "tsconfig.verification.json": "a338e236ee3de649e02378c8652f328f7737c1895a8a0fa37f02813603dac182",
     "package.json": "4a294ec2c59edf74cec8d954fd222c5ea28ea6357259db0f460fde8d3f480bdf",
@@ -3693,7 +3695,8 @@
     "scripts/deploy-fl-ci.ts": "ef36503e8195fb8973fe0e40fd574668fa9a724f134e1307a3932aea08257649",
     ".github/workflows/deploy-fl-prod.yml": "471717e8225e4cb16ca473c0846b249a316eecfb704f6650a2f5e1897f57a620",
     "scripts/verification/features.ts": "b56c2e7107f4f5b4c4d61a58f64ba1ef981dff01c1d0193f5773fd787f3f530b",
-    "scripts/verification/features.json": "a8a71e369af74d34cb77828659ca9050b300b0f0c0542e751b003d5e65048704"
+    "scripts/verification/features.json": "a8a71e369af74d34cb77828659ca9050b300b0f0c0542e751b003d5e65048704",
+    "scripts/verification/context.ts": "d07da29812e828065cae3c186908ed1e3d4b7219376426b885175155db33b790"
   },
   "auditScopes": [
     "apps/api/src",
