@@ -22,7 +22,7 @@ flowchart TD
     RQ -->|Yes| RS[Use root rules and affected source; refresh only if needed]
     RS --> T
     RQ -->|No| B{Task entry or changed context?}
-    B -->|Yes| C[Read bootstrap, selection and current-phase contracts]
+    B -->|Yes| C[Start or resume from handoff. Read bootstrap, selection and current-phase contracts]
     B -->|No| D[Reuse current context and valid evidence]
     C --> D
     D --> E{Explanation, advice or status only?}
@@ -30,7 +30,8 @@ flowchart TD
     E -->|No| G[Confirm relevant input currency and select actual risk]
     G --> W{Repository edits needed?}
     W -->|Yes| X[Use same-task branch or create codex/topic from confirmed test base]
-    X --> H[Load newly applicable sections; choose sufficient methods and safeguards]
+    X --> CX[Optional context lookup for spending import sources]
+    CX --> H[Load newly applicable sections; choose sufficient methods and safeguards]
     W -->|No| H
     H --> I[Applicable verification and author review]
     I --> J{L2/L3 or specific independent-review requirement?}
@@ -67,6 +68,7 @@ The unresolved-boundary path continues only work that is already authorized and 
 | --- | --- |
 | Read-only question within current context | Answer directly; no routine repository scan or validation rerun |
 | New/recovered task or advancing phase | Explicitly read the phase-selected sections and affected contracts before their effects; reuse current readings |
+| Long task crossing sessions or compaction | Default to the shared [handoff procedure](../operations/project-workflow-procedures.md#handoff) and inspect existing state on resumption |
 | Repository edits | One local task branch from confirmed test; reuse only the same task's branch, preserve existing work and require an explicit exception for direct main/test edits |
 | L0 prose correction or L1 bounded low-risk implementation | Inline work and applicable checks; no automatic plan or independent reviewer |
 | Important unanswered design question or meaningful dependencies | Proportional design discussion or short plan; reuse approved decisions |

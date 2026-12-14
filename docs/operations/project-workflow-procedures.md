@@ -2,6 +2,26 @@
 
 Read only procedures required by the [task phase](../project-workflow.md#reading-by-task-phase). The [core workflow](../project-workflow.md) owns bootstrap, risk, review and validation. These procedures retain their existing authorization and safety gates.
 
+## Task shortcuts
+
+These procedures work from the repository root in any client. Use the relevant section and reuse current readings.
+
+### Start
+
+Follow the [ledger-workflow skill](../../.agents/skills/ledger-workflow/SKILL.md) for [bootstrap and recovery](../project-workflow.md#shared-task-bootstrap). Reconcile the request, authorization, applicable contracts and existing work before acting. For a long task likely to span sessions, [start a handoff](#handoff) once scope and branch are clear.
+
+Before editing a spending import source, optionally run `corepack pnpm verify:checks -- context --source <path>` to find checks, effects and fixtures in the [catalog](../../scripts/verification/features.json). Search the linked spec and fixture for the exact wording and assertions.
+
+### Verify
+
+Use [Start](#start) if bootstrap is missing. Read [validation](../project-workflow.md#validation), [review](../project-workflow.md#review) and the [verification entry point](../local-testing.md#verification-entry-point). Select checks for the changed inputs, classify their actual effects and keep all required checks. Review blocked recommendations under their own procedures.
+
+### Handoff
+
+Use [Start](#start) if bootstrap is missing. For long tasks, default to a [portable handoff](coding-environment.md#portable-handoff) at session changes or before compaction. Run `coding:env -- task start` once with a fresh ID, explicit paths and contracts. At a checkpoint, use `task save` with a curated brief covering applicable instruction and contract sections, decisions, actual checks and outstanding work. Leave client, provider and model as `unknown` until observed.
+
+On continuation, run `task inspect` first. Review drift, read applicable sections and reconcile authorization against the original request. Fingerprints alone cannot establish understanding or permission.
+
 <a id="superpowers-compatibility"></a>
 
 ## Client and skill compatibility

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, renameSync, symlinkSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { checkDocumentation, headingAnchors, type DocsPolicy } from './verification/docs';
+import { checkFeatures, loadPlanningFeature } from "./verification/features";
+import { loadRegistry } from './verification/registry';
 const root=mkdtempSync(join(tmpdir(),'ledger docs fixtures '));
 try {
   mkdirSync(join(root,'docs/plans'),{recursive:true});
@@ -37,5 +39,98 @@ try {
   writeFileSync(join(root,skill),`${validSkill}\n[broken](missing.md)\n[anchor](../../../README.md#absent)`);
   assert.deepEqual(checkDocumentation(root,skillPolicy).map(d=>d.rule).sort(),['anchor','link'],'Skill body links and anchors are checked');
   rmSync(join(root,skill));assert(checkDocumentation(root,skillPolicy).some(d=>d.rule==='scope'),'Missing maintained skill must fail');
+  pilotFixtures(root);
+  pilotInventory();
   console.log('Documentation checker fixtures passed.');
 }finally{rmSync(root,{recursive:true,force:true});}
+
+function pilotFixtures(root: string) {
+  const spec = 'docs/specs/spending.md', doc = 'docs/guide.md', source = 'apps/api/src/parser.ts';
+  const local = 'scripts/verify-local.ts', db = 'scripts/verify-db.ts', web = 'apps/web/verify-interface-workflows.ts';
+  const checks = [
+    { id: 'verify:spending', entryPoints: [local], effect: 'local-fixture' },
+    { id: 'verify:spending-db', entryPoints: [db], effect: 'disposable-db' },
+    { id: 'file:' + web, entryPoints: [web], effect: 'local-fixture' },
+  ] satisfies Parameters<typeof checkFeatures>[2];
+  const policy = { maintained: [spec, doc], legacyPlans: [], exceptions: [] };
+  const id = 'SPEND-DATE-001', manual = 'SPEND-CHOICE-001';
+  const declaration = '<a id="spend-date-001"></a>\n**SPEND-DATE-001** Store 1 February.';
+  const choice = '<a id="spend-choice-001"></a>\n**SPEND-CHOICE-001** Skip initially.';
+  const marker = '// Covers: ' + id + '\n';
+  const put = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  put(doc, '# Guide');
+  put(source, 'throw new Error("Do not execute");');
+  for (const path of [local, db, web]) put(path, marker + 'throw new Error("Do not execute");');
+  const rule = { id, sources: [source], checks: checks.map(c => c.id) };
+  const interaction = { id: manual, sources: [source], checks: [], manual: doc + '#guide' };
+  const feature = { id: 'spending-import', spec, contracts: [doc + '#guide'], requirements: [rule, interaction] };
+  const catalog = { version: 1, features: [feature] };
+  const run = (data: unknown = catalog) => checkFeatures(root, policy, checks, data);
+  const withRule = (patch: object) => run({ ...catalog, features: [{ ...feature, requirements: [{ ...rule, ...patch }, interaction] }] });
+  const setSpec = (body: string) => put(spec, 'Untagged rule.\n\n' + body + '\n\n' + choice);
+  setSpec(declaration);
+  assert.deepEqual(run(), []);
+  setSpec(declaration.replace('1 February', '2026-02-01'));
+  assert.deepEqual(run(), [], 'Example wording requires semantic review');
+  for (const body of ['', declaration.replace('date-', 'wrong-'), declaration + '\n' + declaration,
+    '~~~md\n' + declaration + '\n~~~', declaration.replace('** ', '**\n'), declaration.replaceAll('001', '002')]) {
+    setSpec(body);
+    assert.ok(run().length, 'Missing, retired, malformed or repeated declaration');
+  }
+  setSpec(declaration);
+  for (const data of [null, { ...catalog, version: 2 }, { ...catalog, extra: true },
+    { ...catalog, features: [feature, feature] }, { ...catalog, features: [{ ...feature, contracts: [doc + '#absent'] }] },
+    { ...catalog, features: [{ ...feature, requirements: [rule, rule] }] }]) assert.ok(run(data).length);
+  for (const patch of [{ id: 'SPEND-A-000' }, { checks: [] }, { checks: ['unknown'] }, { checks: [checks[0].id, checks[0].id] },
+    { manual: doc + '#missing' }, { manual: 1 }, { sources: [] }, { sources: [source, source] }, { unexpected: true }])
+    assert.ok(withRule(patch).length);
+  // Make the unsafe paths resolve to real files so existence alone cannot reject them.
+  put('apps/api/src/private/data.ts', '');
+  put('apps/api/src/.env.ts', '');
+  put('apps/api/src/[ab].ts', '');
+  put('apps/api/parser.ts', '');
+  put('scripts/private/verify-local.ts', marker);
+  const unsafe = [{ ...checks[0], entryPoints: ['scripts/private/verify-local.ts'] }, ...checks.slice(1)];
+  assert.ok(checkFeatures(root, policy, unsafe, catalog).length);
+  for (const path of ['apps/api/src/private/data.ts', 'apps/api/src/*.ts', 'apps/api/src/../parser.ts',
+    'apps/api/src/[ab].ts', 'apps/api/src/.env.ts', '/absolute.ts', 'scripts/verify-local.ts', 'C:\\private.ts']) {
+    const errors = withRule({ sources: [path] });
+    assert.equal(errors[0]?.target, id);
+    assert.ok(!JSON.stringify(errors).includes(path));
+  }
+  const moved = 'apps/api/src/renamed.ts';
+  renameSync(join(root, source), join(root, moved));
+  assert.equal(run()[0]?.target, id);
+  assert.deepEqual(run({ ...catalog, features: [{ ...feature, requirements: feature.requirements.map(r => ({ ...r, sources: [moved] })) }] }), []);
+  renameSync(join(root, moved), join(root, source));
+  const link = 'apps/web/src/linked';
+  mkdirSync(join(root, 'apps/web/src'), { recursive: true });
+  try {
+    symlinkSync(join(root, 'apps/api/src'), join(root, link), 'junction');
+    assert.ok(withRule({ sources: [link + '/parser.ts'] }).length);
+  } catch (error) {
+    if (!['EPERM', 'ENOTSUP', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+    console.warn('Linked path fixture unavailable on this platform.');
+  }
+  const orphan = withRule({ checks: rule.checks.slice(0, 2) });
+  assert.equal(orphan[0]?.file, web, 'Detect a marker after the last mapping to a fixture is removed');
+  assert.equal(orphan[0]?.target, id);
+  for (const text of ['', marker + '// Covers: ' + manual, marker + marker, marker.replace('Covers', 'covers')]) {
+    put(local, text);
+    assert.ok(run().length, 'Reject missing, unrelated or repeated markers');
+  }
+}
+
+// Keep an independent inventory so deleting a declaration and its catalog row
+// together cannot silently shrink the real pilot.
+function pilotInventory() {
+  const expected = 'ACCESS AMOUNT CANCEL CHOICE COMMIT DATE DUP PARSE PREVIEW RECOVERY UNDO VERSION'
+    .split(' ').map(area => 'SPEND-' + area + '-001');
+  const root = process.cwd();
+  const result = loadPlanningFeature(root, loadRegistry(root).checks);
+  assert.ok(result.feature, 'Real spending pilot must validate');
+  assert.deepEqual(result.feature.requirements.map(rule => rule.id).sort(), expected);
+}

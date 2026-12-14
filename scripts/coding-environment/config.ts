@@ -1,16 +1,20 @@
 import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
+import { safeFile } from './paths';
 
 export const sensitivePatterns = ['.env*', '*/.env*', '.local/*', '**/auth.json', '**/credentials*', '**/secrets/*', '**/*.pem', '**/*.key'];
 export const policyPatterns = ['AGENTS.md', '*/AGENTS.md', '.agents/*', '.opencode/*', '.codex/*', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md'];
-export const requiredConfigurationFiles = ['.opencode/opencode.jsonc', '.agents/skills/ledger-workflow/SKILL.md', ...['start', 'verify', 'handoff'].map(n => `.opencode/commands/ledger-${n}.md`)];
+const procedures = 'docs/operations/project-workflow-procedures.md';
+export const requiredConfigurationFiles = ['.opencode/opencode.jsonc', '.agents/skills/ledger-workflow/SKILL.md', procedures];
+const unsafeContent = /!`|\$\(|\{env:|(?:api[_-]?key|password|token)\s*[:=]\s*["']?[^\s"'}]+/i;
 
 // This deliberately validates our constrained subset, not the full upstream schema.
 export function validateProjectConfiguration(root: string): string[] {
   const errors: string[] = [];
   for (const path of requiredConfigurationFiles) {
-    const parts = path.split('/');
-    if (!existsSync(join(root, path)) || parts.some((_, i) => lstatSync(join(root, ...parts.slice(0, i + 1))).isSymbolicLink())) errors.push(`Missing or linked required file: ${path}`);
+    try {
+      if (!lstatSync(safeFile(root, path)).isFile()) errors.push(`Expected a file: ${path}`);
+    } catch { errors.push(`Missing or linked required file: ${path}`); }
   }
   for (const path of ['opencode.json', 'opencode.jsonc', '.opencode/opencode.json', '.opencode/skills/ledger-workflow']) if (existsSync(join(root, path))) errors.push(`Competing configuration: ${path}`);
   if (errors.length) return errors;
@@ -26,7 +30,17 @@ export function validateProjectConfiguration(root: string): string[] {
       for (const pattern of sensitivePatterns) for (const action of ['read', 'edit']) if (effect(action, pattern) !== 'ask') errors.push('Sensitive file protection missing');
       for (const pattern of policyPatterns) if (effect('edit', pattern) !== 'ask') errors.push('Policy protection missing');
     }
-    for (const path of requiredConfigurationFiles.slice(1)) if (/!`|\$\(|\{env:|(?:api[_-]?key|password|token)\s*[:=]\s*["']?[^\s"'}]+/i.test(readFileSync(join(root, path), 'utf8'))) errors.push(`Unsafe command/skill content: ${path}`);
+    for (const path of requiredConfigurationFiles.slice(1)) {
+      if (unsafeContent.test(readFileSync(join(root, path), 'utf8'))) errors.push(`Unsafe guidance content: ${path}`);
+    }
+    for (const name of ['start', 'verify', 'handoff']) {
+      const path = `.opencode/commands/ledger-${name}.md`;
+      const file = safeFile(root, path);
+      if (!existsSync(file)) continue;
+      const command = lstatSync(file).isFile() ? readFileSync(file, 'utf8') : '';
+      if (unsafeContent.test(command)) errors.push(`Unsafe command content: ${path}`);
+      if (!command.includes(`${procedures}#${name}`)) errors.push(`Invalid workflow pointer: ${path}`);
+    }
   } catch { errors.push('Invalid project configuration'); }
   return errors;
 }

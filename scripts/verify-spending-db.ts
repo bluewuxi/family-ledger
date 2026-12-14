@@ -220,8 +220,10 @@ async function main() {
     };
     const command = (b: ReturnType<typeof create>, cs = choices(b.rs)) =>
       `select commit_spending_import('${b.id}','${b.token}',${json(cs)},'${actor}','statements/${b.id}/file.csv','v2')`;
+    // Covers: SPEND-PREVIEW-001
     const b = create();
     assert.equal(sql("select count(*) from statement_rows"), "0");
+    // Covers: SPEND-COMMIT-001
     assert.throws(() => sql(command(b, choices(rows).slice(1))));
     assert.throws(() =>
       sql(
@@ -291,6 +293,7 @@ async function main() {
       ),
     );
     assert.equal(duplicates["a".repeat(64)], 2);
+    // Covers: SPEND-DUP-001
     // A different file with overlapping transactions needs explicit review.
     const overlap = create(
       rows.map((r) => ({ ...r, duplicate_count: r.row_number <= 3 ? 2 : 1 })),
@@ -360,6 +363,14 @@ async function main() {
       ),
       "1",
     );
+    // Covers: SPEND-UNDO-001
+    const other = create([makeRow(2, "-8", "spending", "8".repeat(64))], "8".repeat(64));
+    assert.equal(sql(command(other)), other.id);
+    const survivors = () => sql(
+      `select to_jsonb(r) from statement_rows r where id='${mid}' or statement_id='${other.id}' order by id`,
+    );
+    const untouched = survivors();
+    assert.equal(untouched.split("\n").length, 2);
     assert.throws(() =>
       sql(`select undo_spending_import('${b.id}','${actor}',false)`),
     );
@@ -379,6 +390,8 @@ async function main() {
       sql(`select csv_file_version from account_statements where id='${b.id}'`),
       "v2",
     );
+    assert.equal(survivors(), untouched);
+    assert.equal(sql(`select undo_spending_import('${other.id}','${actor}',false)`), "1");
     // Concurrent overlapping imports serialize on the account; exactly one wins.
     const one = create([rows[0]], "3".repeat(64)),
       two = create([rows[0]], "4".repeat(64));
@@ -398,6 +411,7 @@ async function main() {
     );
     assert.throws(() => sql(command(expired)));
     const pending = create([makeRow(2, "-1", "spending", "f".repeat(64))], "6".repeat(64));
+    // Covers: SPEND-CANCEL-001
     const cancel = (id: string) => `select cancel_spending_import('${id}','${actor}')`;
     assert.equal(sql(cancel(pending.id)), pending.id);
     assert.equal(sql(cancel(pending.id)), pending.id);
@@ -419,6 +433,7 @@ async function main() {
     ]);
     assert.equal(competing.filter(r => r.status === "fulfilled").length, 1);
     const status = sql(`select status from account_statements where id='${race.id}'`);
+    assert.ok(status === "committed" || status === "cancelled");
     assert.equal(sql(`select count(*) from statement_rows where statement_id='${race.id}'`), status === "committed" ? "1" : "0");
     if (status === "committed") sql(`select undo_spending_import('${race.id}','${actor}',false)`);
     sql("grant usage on schema public to authenticated");

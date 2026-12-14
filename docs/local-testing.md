@@ -268,7 +268,7 @@ Run `verify:spending`, `verify:spending-db`, `verify:time-policy`, `verify:backu
 
 The web entry is `/daily-expense?tab=spending`; existing investment account flows remain at `?tab=accounts`. Verify upload/encoding retry, invalid rows, duplicate keep/skip, import confirmation/history/undo, manual entries, bulk tags/classification, multi-currency charts and drill-down. BNZ 01/02/26 must display 2026-02-01. Refunds reduce spending in their own transaction month; transfers/review remain excluded. Test fixtures only in an isolated environment.
 
-Start the normal local API and web app. The selected backend must have the new migration before functional testing; implementation does not apply live migrations. Keep authentication enabled. The user must log in and confirm the target page is ready before browser inspection. Check the [five required viewports](#authenticated-browser-acceptance); tables scroll while filters/drawers/actions fit.
+Start the normal local API and web app. Functional testing requires a compatible backend schema. Test the historical empty-table guard only in the disposable cluster. Do not clear shared tables or apply live migrations for verification. Keep authentication enabled. The user must log in and confirm the target page is ready before browser inspection. Check the [five required viewports](#authenticated-browser-acceptance); tables scroll while filters/drawers/actions fit.
 
 Actual storage checks require STATEMENT_BUCKET_NAME, its deployed lifecycle/CORS configuration, and PutObject/GetObject/GetObjectVersion permissions. CSV/PDF uploads use signed POSTs; confirmation copies validated versions to retained keys. No personal statements are uploaded for verification. Shared test schema/API must be released together; do not apply the breaking schema change solely to test an unreleased local UI against the old deployed API.
 Historical acceptance scope is recorded in [local verification observations](releases/test-release-history.md#historical-local-verification-observations).
@@ -333,7 +333,31 @@ Historical acceptance scope is recorded in [local verification observations](rel
 
 `verify:coding-environment` runs offline project configuration, generic client readiness and temporary-Git handoff fixtures. It uses synthetic executable discovery without launching client runtimes, inspecting personal connection configuration/credentials or calling models. Project configuration rejects personal provider/model overrides; no connection-specific fixtures or provider option remain. The dedicated CI check is separate from the unchanged 15-check core. Changes under `.opencode` or the coding-environment utility select this check plus documentation and baseline checks. Skill entry Markdown selects `verify:docs` for metadata, references and anchors without application builds; executable skill resources and mixed code changes retain code checks. This selection does not replace semantic or applicable independent review. [Coding environment operations](operations/coding-environment.md) owns the repository/client boundary and bounded native acceptance coverage.
 
+The offline `verify:docs` check resolves the [spending import catalog](../scripts/verification/features.json) against [spending](specs/spending.md), maintained section links, source paths and registered fixture markers. Search by ID or exact path in either direction. A `// Covers: SPEND-DATE-001` comment identifies an assertion to review. This lookup runs no mapped check and proves no behavioral outcome. Use the [isolated procedure](#isolated-import-and-drawer-acceptance) for manual evidence.
+
+#### Spending import context lookup
+
+Before editing a spending import source, you can use one exact selector from the repository root, even in a clean checkout. This optional lookup connects checks to effects and fixtures. Search the spec for the exact rule and the fixture for its assertions, which may be elsewhere in the file.
+
+```powershell
+corepack pnpm verify:checks -- context --feature spending-import
+corepack pnpm verify:checks -- context --requirement SPEND-DATE-001
+corepack pnpm verify:checks -- context --source apps/api/src/services/spendingCsvParser.ts
+```
+
+IDs and repository-relative primary paths are case-sensitive. Windows separators are accepted. Use no other options except an optional `--json`. The CLI always returns JSON. Each rule has its own anchor, full source list, check IDs and any manual procedure. Follow those IDs into the unique check records for effects and fixture entry points. For example, the parser maps to AMOUNT, DATE and PARSE. The workspace's RECOVERY fixture does not cover manual CHOICE interactions. A `disposable-db` reference still requires the separate database procedure.
+
+Exit 0 means the lookup succeeded. Exit 2 returns no rows. Correct the selector for `usage`, check catalog spelling or coverage for `no-match`, inspect `list` and effect audits for `registry`, or review `verify:docs` diagnostics for `feature`. Valid selectors require a current registry and the entire pilot to validate. Lookup reads offline metadata and audited inputs without discovering changes, running checks or recording task evidence. Read the linked contracts and assertions, then plan and verify changes separately.
+
+#### Planning and running checks
+
 Use `corepack pnpm verify:checks -- list` to inspect the checked-in inventory, `corepack pnpm verify:checks -- plan --changed` for the working tree/index/untracked union, or `corepack pnpm verify:checks -- plan --base <ref>` to include committed changes since the merge-base. Planning reports reasons, unresolved paths, blocked checks, and required typecheck/build commands; it is not complete dependency analysis. Renames include both endpoints. Missing bases fail explicitly.
+
+Path-based plans include a `featureMatches` array. An exact, case-sensitive source path in the [spending import catalog](../scripts/verification/features.json) adds a row per rule with its specification anchor, contracts, check IDs and any manual procedure. For example, `apps/api/src/services/spendingCsvParser.ts` resolves AMOUNT, DATE and PARSE, adds `verify:spending` once and retains all 15 core fallback checks. A manual match such as [CHOICE](specs/spending.md#spend-choice-001) links the [isolated procedure](#isolated-import-and-drawer-acceptance). A database recommendation stays in `blockedChecks` and requires its separate procedure. No mapped target runs during planning.
+
+When `featureMatches` is nonempty, read `checkGroups.catalog` first for local check IDs, blocked IDs and manual procedures. `checkGroups.fallback` lists all remaining local and blocked IDs, including explicit selections and checks for other paths. Review their reasons before deciding what to run. Each ID appears once in the summary. The full `checks` array keeps its original order. A fixture-only edit uses ordinary selection and has no summary.
+
+Only validated source matches clear corresponding unresolved paths. Existing checks, reasons and baseline commands remain. For a rename, review both paths even after correcting the catalog. An unknown old path can still cause exit 2. Registry errors, stale effect reviews or invalid pilot metadata disable all matches and cause exit 2. Review changed audited sources and reconcile their fingerprints before relying on the enriched plan. Exit 0 establishes planning success only. Pathless plans, explicit execution and hosted CI selection remain separate.
 
 Run the same fixed CI checks locally with `corepack pnpm verify:checks -- run --profile core`. A single reviewed check can be selected with `run --check <id>`; repeat that option for multiple IDs. `--json` returns versioned results with captured child output. The runner validates the whole selection before execution, stops after the first failure, and reports remaining checks as not run. Exit codes are 0 for complete success, 1 for executed failure/timeout/cancellation, and 2 for invalid input, stale review, unresolved coverage, or missing prerequisites.
 
@@ -414,7 +438,9 @@ The regression protects against React reusing an advancing button as a submit bu
 
 ### Isolated import and drawer acceptance
 
-Development-only `/fixtures/import-workspace.html` and `/fixtures/drawer.html` mount real components with synthetic in-memory clients and deterministic discard controls. Unexpected fetches throw; inspect displayed counters. Import scenarios cover duplicate choices, response loss/recovery, rejection, expiry, malformed input, viewer and revoked access; verify selected-file retention after cancelling a history switch. Drawer scenarios cover dirty dismissal, pending close, failed/successful saves, focus restoration and revocation. Never substitute shared clients. These fixtures are not production entries or authenticated acceptance.
+Development-only `/fixtures/import-workspace.html` and `/fixtures/drawer.html` mount real components with synthetic in-memory clients and deterministic discard controls. Unexpected fetches throw; inspect displayed counters. Import scenarios cover duplicate choices, response loss/recovery, rejection, expiry, malformed input, viewer and revoked access; verify selected-file retention after cancelling a history switch. For [duplicate choices](specs/spending.md#spend-choice-001), open `?scenario=normal`, verify the candidate starts skipped, explicitly keep it and confirm two rows. In `loss`, check one attempt and locked choices, then explicitly retry and expect two attempts with Exact retry true. In `lost-after-save`, expect a committed result after one attempt. Require zero network calls throughout.
+
+Drawer scenarios cover dirty dismissal, pending close, failed/successful saves, focus restoration and revocation. Never substitute shared clients. These fixtures are not production entries or authenticated acceptance.
 
 ## Custom investment groups verification
 

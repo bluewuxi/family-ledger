@@ -2,4 +2,4 @@
 description: Load the shared project workflow
 ---
 
-Read .agents/skills/ledger-workflow/SKILL.md from the repository root and follow its bootstrap. Reconcile the original request, applicable contracts and existing work before acting.
+Follow docs/operations/project-workflow-procedures.md#start, including the optional context lookup before editing a spending import source.

@@ -31,11 +31,15 @@ New plans use `YYYY-MM-DD-<topic>.md`, with the date the plan is created. Existi
 
 ## Maintained sources
 
+Keep observable rules, scope and exclusions in the maintained specification. Link the relevant cross-layer owners, give a distinguishing example and failure case, and describe verification and its limits. Dated proposals record rationale unless explicitly designated as maintained. Reserve stable IDs for selected rules that benefit from cross-references.
+
+The [spending import catalog](../scripts/verification/features.json) maps each [pilot ID](specs/2026-12-14-spec-driven-spending-pilot-design.md#contract-format) to primary sources and evidence. Use the optional [context lookup](local-testing.md#spending-import-context-lookup) before editing. For example, [BNZ transaction dates](specs/spending.md#character-encodings-and-dates) follow the transaction day even when processing occurs later. Accept `01/02/26` as 1 February and reject `31/02/26`. A parser fixture cannot establish browser acceptance.
+
 | Area | Source and responsibility |
 | --- | --- |
 | Project entry point | [AGENTS.md](../AGENTS.md): product boundaries, code map, universal constraints, authorization, required checks, and mandatory task-reading routes |
 | Local operating guidance | [API](../apps/api/AGENTS.md), [web](../apps/web/AGENTS.md), [jobs](../apps/jobs/AGENTS.md), [shared](../packages/shared/AGENTS.md), [scripts](../scripts/AGENTS.md), [database](../supabase/AGENTS.md), and [AWS infrastructure](../infra/aws/AGENTS.md): directory actions and contract links supplement root rules; explicitly include applicable files in handoffs without assuming host auto-loading |
-| Coding clients and handoff | [Coding environment operations](operations/coding-environment.md): client integration, portable handoffs and dated native acceptance limits; clients own model/provider selection |
+| Coding clients and handoff | Shared [Start, Verify and Handoff](operations/project-workflow-procedures.md#task-shortcuts) procedures and [coding environment operations](operations/coding-environment.md) for integration and dated native acceptance limits |
 | Execution | [Core workflow](project-workflow.md): bootstrap, selection, ordinary design/review and validation; [phase procedures](operations/project-workflow-procedures.md): release, migration, setup, runtime and completion gates; [workflow design](specs/2026-12-09-project-workflow-design.md): synchronized routing |
 | Architecture and identity | [Architecture](architecture.md), [auth](auth.md) |
 | Interface and persistence | [API](api.md): endpoint/DTO contracts; [data model](data-model.md): persistence semantics; versioned SQL in `supabase/migrations` defines schema changes |
@@ -58,6 +62,8 @@ Keep this directory split rather than moving cross-layer contracts or duplicatin
 
 ## Plans and decisions
 
+- The [Issue #155 milestones](plans/2026-12-14-spec-driven-spending-pilot.md#issue-155-milestones) trace the spending import pilot from specification cleanup through optional lookup and evaluation. The [workflow and planner follow-up](plans/2026-12-14-spending-pilot-evaluation.md#workflow-and-planner-follow-up) records shared task entry, check presentation, verification and remaining CLI acceptance.
+
 - The [historical workflow-selection plan](plans/2026-12-08-selective-superpowers-workflow.md) records the transition from upstream methods to project-owned routing, necessary reviews and task branches. Its [desktop isolation evidence](releases/superpowers-history.md#codex-desktop-project-isolation-acceptance) and observation limits are historical. Current client setup and native acceptance limits belong to [coding environment operations](operations/coding-environment.md).
 
 - The [PROD preparation main-integration receipt](releases/2026-12-07-prod-preparation-main-integration.md) records local R5/R7 fast-forward integration, frozen refs, executable-tree equality and the source-only CI delivery boundary; issue #149 owns exact remote/CI acceptance. No TEST takeover or AWS operation is included.
@@ -72,7 +78,7 @@ New TEST and PROD run at their final domains. [R6/TEST R10 acceptance](releases/
 
 - The [agent workflow simplification and hotfix plan](plans/2026-12-03-agent-workflow-simplification-and-hotfix.md) records documentation-only policy consolidation, the dedicated hotfix flow and agent/client/model independence. See its execution status and checks; code/CI performance changes remain separately scoped follow-ups.
 
-- [Model-agnostic coding environment design](specs/2026-12-01-model-agnostic-coding-environment-design.md) defines repository/client ownership. The [completed plan](plans/2026-12-01-model-agnostic-coding-environment.md) links [Phases 1–3 evidence](releases/2026-12-01-coding-environment.md) and [bounded Phase 4 native API/model acceptance](releases/2026-12-02-opencode-native-acceptance.md). Terminal UI/OpenAI-specific requests remain untested; the Codex CLI discovery gap remains open.
+- [Model-agnostic coding environment design](specs/2026-12-01-model-agnostic-coding-environment-design.md) defines repository/client ownership. The [completed plan](plans/2026-12-01-model-agnostic-coding-environment.md) links [Phases 1–3 evidence](releases/2026-12-01-coding-environment.md) and [bounded Phase 4 native API/model acceptance](releases/2026-12-02-opencode-native-acceptance.md). [Codex CLI discovery](operations/coding-environment.md#codex-cli-discovery) records the separate repository skill results and remaining automatic loading gap.
 
 - The [language-menu and bilingual UX refinement plan](plans/2026-11-27-language-menu-and-bilingual-ux.md) records the approved lightweight global menu direction, removal of duplicate ordinary-overlay controls, actionable workflow errors, count grammar and forced-password titles. Local implementation, checks and scoped authenticated/isolated acceptance are recorded in [execution evidence](releases/2026-11-27-language-menu-and-bilingual-ux.md); authorized automatic TEST delivery is tracked in [issue #141](https://github.com/bluewuxi/family-ledger/issues/141).
 

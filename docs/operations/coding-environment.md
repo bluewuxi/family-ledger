@@ -21,9 +21,17 @@ OpenCode has only AGENTS.md resident, ordered project permissions and an empty p
 
 ## Status and provenance
 
-The [December 13 native retest](../plans/2026-12-13-native-core-skills.md#native-acceptance-observations) accepted bounded OpenCode fresh-session routing, conditional native skills, phase reading and real-project permission evaluation. Other clients remain unverified for the changed native setup. Offline fixtures do not prove native discovery or loading.
+The [December 13 native retest](../plans/2026-12-13-native-core-skills.md#native-acceptance-observations) accepted bounded OpenCode fresh-session routing, conditional native skills, phase reading and real-project permission evaluation. The [Codex CLI check](#codex-cli-discovery) covers a narrower scope. Offline fixtures do not prove native discovery or loading.
 
-The [December 2 native API evidence](../releases/2026-12-02-opencode-native-acceptance.md) preserves the earlier OpenCode installation/configuration, model/tool use, permissions, handoffs and compaction checks. The recorded OpenCode V2 floor was 2.2.3 and tested CLI was 2.4.3; these are dated observations. Terminal UI and OpenAI-specific requests were outside that acceptance. [Historical plugin evidence](../releases/superpowers-history.md) preserves desktop isolation and the old upstream CLI discovery gap; that gap is not a native-skill prerequisite. No new runtime acceptance or global inspection is claimed.
+The [December 2 native API evidence](../releases/2026-12-02-opencode-native-acceptance.md) preserves the earlier OpenCode installation/configuration, model/tool use, permissions, handoffs and compaction checks. The recorded OpenCode V2 floor was 2.2.3 and tested CLI was 2.4.3. Terminal UI and OpenAI-specific requests were outside that acceptance. [Historical plugin evidence](../releases/superpowers-history.md) preserves desktop isolation and the separate upstream plugin discovery gap.
+
+### Codex CLI discovery
+
+On 2026-12-14, an authorized read-only check used the Issue #155 working tree at `50ce6bb` with the updated entry skill. The terminal CLI 0.111.0 and bundled CLI 0.177.4 each returned all four enabled repository skills from a fresh local app-server `skills/list` request with zero catalog errors.
+
+In a fresh ephemeral `exec` session, 0.177.4 selected `ledger-workflow` for a two-session spending parser task without a supplied skill name or path. The Windows runtime provisioning service was unavailable, so the attempted skill read failed. In a separate session with an explicit skill mention and no tool calls, it returned the new optional lookup command, wording guidance and exact relative handoff link. Version 0.111.0 rejected the configured default model before a turn could run.
+
+These results establish repository skill discovery and bounded explicit loading. Automatic loading through a successful file read remains open. No interactive terminal, upstream plugin, permission or cross-client continuation acceptance was performed. No client settings changed.
 
 ## Shared discovery and compatibility
 
@@ -57,7 +65,7 @@ Ordered native permissions permit routine project reads/edits and ask for shell 
 
 ## Local diagnostics
 
-Run corepack pnpm coding:env -- doctor --client codex --json or select --client opencode. Doctor checks project guidance and, for OpenCode, project workflow/permission configuration and the V2-compatible executable version. There is no --provider option or provider/model readiness inspection. CLI task operations remain unchanged. Exit 0 means local project prerequisites are present; exit 2 means blocked or invalid input. Native instruction/skill loading and client-local connection acceptance remain not checked.
+Run `corepack pnpm coding:env -- doctor --client codex --json` or select `--client opencode`. Both require the [shared procedures](project-workflow-procedures.md#task-shortcuts). OpenCode additionally checks project configuration, permissions and a compatible executable. Its three command files are optional pointers. When present, each must reference its shared section and pass safety checks. Exit 0 means local prerequisites are present. Exit 2 means blocked or invalid input. Doctor does not inspect provider settings or test native skill loading.
 
 Version discovery uses fixed local --version argument arrays, no shell, bounded hidden subprocesses and a filtered environment. Unsupported Windows shims are blocked rather than reconstructed as shell text. Diagnostics never capture arbitrary tool output or inspect personal effective configuration, credential stores, model catalogs or connection environment settings. The offline fixture injects synthetic tool discovery and uses temporary Git repositories; it never launches a client runtime.
 
