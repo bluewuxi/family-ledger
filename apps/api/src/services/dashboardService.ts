@@ -73,11 +73,11 @@ export async function getCurrentInvestmentPortfolio(input: { currency?: string; 
   const dailyTradeCount = countDailyTrades(investmentTransactions, instruments, businessDate);
 
   const dashboard = calculateDashboardSummary(holdings, investmentAccounts, prices, fxRates, reportingCurrency, dashboardQuotes, dailyTradeCount);
-  const valuedHoldings = calculateHoldingsValuation(holdings, prices, fxRates, reportingCurrency, dashboardQuotes);
+  const valuedHoldings = calculateHoldingsValuation(holdings, prices, fxRates, reportingCurrency, dashboardQuotes, true);
   const investmentPerformance = completeInvestmentPerformance(preliminaryPerformance, dashboard.totalAssets);
   const valuationMetadata = { ...buildValuationMetadata(valuedHoldings.holdings, fxRates, now, reportingCurrency), nextRefreshAt: await getNextQuoteRefreshAt(holdings, instruments, dashboardQuotes, now) };
   return {
-    dashboard: { ...dashboard, quoteRefreshWarnings, ...calculateTradingDayChange(holdings, instruments, prices, fxRates, reportingCurrency, dashboardQuotes, businessDate, dashboard.totalAssets), investmentPerformance, valuationMetadata },
+    dashboard: { ...dashboard, currencyDistribution: valuedHoldings.currencyDistribution, quoteRefreshWarnings, ...calculateTradingDayChange(holdings, instruments, prices, fxRates, reportingCurrency, dashboardQuotes, businessDate, dashboard.totalAssets), investmentPerformance, valuationMetadata },
     holdings: { ...valuedHoldings, quoteRefreshWarnings, investmentPerformance, valuationMetadata }
   };
 }

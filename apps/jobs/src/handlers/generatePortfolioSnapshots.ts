@@ -37,7 +37,8 @@ export function createGeneratePortfolioSnapshotsHandler(
     try {
       assertCompletedSnapshotDate(snapshotDate,completedSnapshotDate(eventTime));
       if (!event.detail?.snapshotDate && dependencies.maintain) {
-        const count = await dependencies.maintain({eventTime,catchupFrom: event.detail?.catchupFrom,budgetMs: Math.max(0,Math.min(240000,(context?.getRemainingTimeInMillis() ?? 250000)-10000))});
+        const scheduled = Boolean(event.id && event.time && !event.detail?.catchupFrom);
+        const count = await dependencies.maintain({eventTime,scheduled,catchupFrom: event.detail?.catchupFrom,budgetMs: Math.max(0,Math.min(240000,(context?.getRemainingTimeInMillis() ?? 250000)-10000))});
         logScheduledJob({jobName: GENERATE_PORTFOLIO_SNAPSHOTS_JOB_NAME,eventId: event.id ?? "schedule",eventTime,status: "succeeded",recordsInserted: count,recordsSkipped: 0});
         return;
       }

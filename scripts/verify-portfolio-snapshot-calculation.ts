@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readAllRows } from "../apps/api/src/repositories/readAllRows";
+import { loadCurrencyTrend, reconstructCurrencyTrend } from "../apps/api/src/services/currencyHistoryService";
 import {
   calculateHoldings,
   calculatePortfolioSnapshotValuation,
@@ -55,6 +57,69 @@ const holdings = calculateHoldings(
   instruments,
   { fxRates: rates.filter((record) => record.rateDate <= snapshotDate) }
 );
+// MD-VALUE-001: closure only applies to the matching venue and exact prior open close.
+const holiday = "2026-12-25";
+const listed = { ...instruments[0], priceSource: "yahoo_finance" as const, priceSourceExchange: "NASDAQ", priceUpdateEnabled: true };
+const close = { ...prices[0], priceDate: "2026-12-24", source:"Yahoo Finance", sourceSymbol:listed.priceSourceSymbol };
+function checkClosure(date: string, record: PriceRecord, target: Instrument = listed) {
+  const input = {snapshotDate:date, accounts, instruments:[target], prices:[record], fxRates:rates, holdings:holdings.filter(h=>h.instrumentId===target.id)};
+  const valuation = withSnapshotEligibility(calculatePortfolioSnapshotValuation(input), input);
+  assert.deepEqual(withSnapshotEligibility(valuation, input), valuation);
+  return valuation;
+}
+const exact = { ...close, priceDate: holiday };
+const adjustedWinner = { ...exact, id: "adjusted", source: "manual", isAdjusted: true };
+const mixed = {snapshotDate: holiday, accounts, instruments: [listed], prices: [exact, adjustedWinner],
+  fxRates: rates, holdings: holdings.filter(h=>h.instrumentId === listed.id)};
+assert.equal(withSnapshotEligibility(calculatePortfolioSnapshotValuation(mixed), mixed).publicationStatus, "pending");
+assert.equal(checkClosure(holiday, adjustedWinner).publicationStatus, "pending");
+const openVenue = {...listed, id:"open", priceSourceExchange:"HKEX"};
+const partial = {...mixed, instruments:[listed,openVenue], prices:[close],
+  holdings:[...mixed.holdings,{...mixed.holdings[0],instrumentId:openVenue.id}]};
+const pendingMixed = withSnapshotEligibility(calculatePortfolioSnapshotValuation(partial),partial);
+assert.deepEqual(pendingMixed.missingInstrumentIds,[openVenue.id]);
+assert.equal(pendingMixed.publicationStatus,"pending");
+const holidayValue = checkClosure(holiday, close);
+assert.equal(holidayValue.publicationStatus, "ready");
+assert.equal(holidayValue.warnings.find(w=>w.code==="MARKET_CLOSED_AS_OF")?.priceDate, "2026-12-24");
+assert.equal(checkClosure("2026-11-26", {...close, priceDate:"2026-11-25"}).publicationStatus,"pending");
+assert.equal(checkClosure(holiday, {...close, priceDate:"2026-12-23"}).missingPriceDates?.[listed.id],close.priceDate);
+assert.equal(checkClosure(holiday, {...close, isAdjusted:true}).publicationStatus,"pending");
+assert.equal(checkClosure(holiday, {...close, source:"manual"}).publicationStatus,"pending");
+assert.equal(checkClosure(holiday, close, {...listed,priceSourceExchange:"HKEX"}).publicationStatus,"pending");
+assert.equal(checkClosure(holiday, {...close,priceDate:holiday}).warnings.some(w=>w.code==="MARKET_CLOSED_AS_OF"), false);
+
+// FX-HISTORY-001 / FX-IMPACT-001: USD deposit, saved reporting FX, missing and mismatched days.
+const first = "2026-05-21", second = "2026-05-22";
+const history = {
+  accounts:[accounts[0]], instruments:[instruments[2]], prices:[],
+  transactions:[{...transactions[2],grossAmount:"100"}, {...transactions[2],id:"next",tradeDate:second}],
+  fx:[rate("a","NZD",first,"0.6666666667"), rate("b","NZD",second,"0.625"), rate("c","CNY",first,"0.125")],
+  anchors:[first, second].map((date,i)=>({ snapshot_date:date, account_id:accounts[0].id, market_value_usd:i?"110":"100",
+    portfolio_snapshot_headers:{usd_to_nzd_rate:i?"1.6":"1.4999999999",usd_to_cny_rate:"8"} }))
+};
+const trend = reconstructCurrencyTrend(history, "NZD", first, second);
+const competingRates = [rate("old","NZD",second,"0.55","Alpha"),
+  {...rate("new","NZD",second,"0.625","Beta"),fetchedAt:second+"T12:00:00.000Z"}];
+for (const candidates of [competingRates,[...competingRates].reverse()]) {
+  const alternative = {...history,fx:[history.fx[0],history.fx[2],...candidates]};
+  assert.deepEqual(reconstructCurrencyTrend(alternative,"NZD",first,second),trend);
+  assert.deepEqual(reconstructCurrencyTrend(alternative,"NZD",second,second).points[0],trend.points[1]);
+}
+assert.deepEqual(trend.effects.all, { change:"26.00", fx:"10.00", nativeChange:"16.00", rounding:"0.00" });
+assert.equal(reconstructCurrencyTrend(history,"USD",first,second).effects.all?.fx,"0.00");
+assert.equal(reconstructCurrencyTrend(history,"NZD",first,"2026-05-23").effects.all,undefined);
+assert.equal(reconstructCurrencyTrend({...history,anchors:history.anchors.map(a=>({...a,market_value_usd:"0"}))},"NZD",first,second).points[0].status,"unreconciled");
+
+const exit = reconstructCurrencyTrend({...history,
+  instruments: [...history.instruments, instrument("nzd-cash", "Local cash", "NZD", "cash")],
+  transactions: [history.transactions[0], transaction("local","account-a","nzd-cash","deposit",first,null,null,"60","NZD"),
+    transaction("out","account-a","usd-cash","withdrawal",second,null,null,"100","USD")],
+  anchors: history.anchors.map((a,i)=>({...a,market_value_usd:i?"37.5":"140"}))
+}, "NZD", first, second);
+assert.equal(exit.points[1].rows.find(r=>r.currency==="USD")?.percentageOfTotal,"0.00");
+assert.deepEqual(exit.effects.USD,{change:"-150.00", fx:"10.00",nativeChange:"-160.00",rounding:"0.00"});
+assert.equal(exit.effects.NZD?.fx,"0.00");
 const complete = calculatePortfolioSnapshotValuation({
   snapshotDate,
   holdings,
@@ -239,6 +304,80 @@ assert.deepEqual(reopened[0]?.warnings, []);
 void main();
 
 async function main(): Promise<void> {
+  // Exercise the real 500-row paging helper against a synthetic five-year ledger.
+  const days = Array.from({length:1826}, (_,i) => new Date(Date.parse(second)+i*86400000).toISOString().slice(0,10));
+  const anchors = days.map((date,i) => ({...history.anchors[1], snapshot_date:date,
+    market_value_usd:String(110 + 2*(70+i%5) + 3*40*0.625 + Math.floor(i/7))}));
+  const trades = [...history.transactions,transactions[0],{...transactions[1],accountId:"account-a"},
+    ...days.flatMap((date,i)=>i && i%7===0 ? [transaction("deposit-"+i,"account-a","usd-cash","deposit",date,null,null,"1","USD")] : []),
+    transactions[1]]; // Excluded account.
+  const quotes = days.flatMap((date,i)=>[price("us-"+i,"usd-security",date,String(70+i%5),"USD"),price("nz-"+i,"nzd-security",date,"40","NZD")]);
+  const dailyFx = days.flatMap((date,i)=>[rate("nz-"+i,"NZD",date,"0.625"),rate("cn-"+i,"CNY",date,"0.125")]);
+  let reads = 0;
+  const paged = async <T>(data:T[]) => (await readAllRows<T>({range:async (from,to)=>{
+    reads++;
+    return {data:data.slice(from,to+1),error:null};
+  }})).data;
+  const sources = {
+    getSnapshotWriteRevision: async () => {reads++;return "1";},
+    listAccounts: async () => {reads++;return [{ ...accounts[0], purpose:"investment" as const }];},
+    listTransactions: async () => paged(trades),
+    listInstruments: async () => {reads++;return instruments;},
+    listCurrencyAnchors: async () => paged(anchors),
+    listCurrencyHistoryPrices: async (ids:string[],from:string) => {
+      assert.equal(ids.length,2);
+      assert.equal(from,second);
+      reads++;
+      return quotes.slice(0,2).concat(await paged(quotes.slice(2)));
+    },
+    listHistoricalValuationRates: async (from:string) => {
+      assert.equal(from,second);
+      reads++;
+      return dailyFx.slice(0,2).concat(await paged(dailyFx.slice(2)));
+    }
+  };
+  const load = () => loadCurrencyTrend("fixture","NZD",second,days.at(-1)!,false,sources);
+  const start = performance.now();
+  const full = await load();
+  const cold = performance.now();
+  assert.equal(reads,27);
+  assert.equal(full.points.length,1826);
+  assert.equal(full.effects.all?.change,"416.00");
+  assert.equal(await load(),full);
+  const cached = performance.now();
+  assert.equal(reads,28);
+  console.log(JSON.stringify({syntheticDays:full.points.length,coldMs:Math.round(cold-start),cachedMs:Math.round(cached-cold),
+    bytes:Buffer.byteLength(JSON.stringify(full)),simulatedColdReads:27,cachedReads:1}));
+  let revision="1";
+  await assert.rejects(loadCurrencyTrend("fixture","NZD",second,second,true,{
+    ...sources, getSnapshotWriteRevision:async()=>revision,
+    listCurrencyAnchors:async()=>[{...anchors[0],get market_value_usd(){revision="2";return anchors[0].market_value_usd;}}]
+  }),/inputs changed/);
+  // FX-HISTORY-001: current purpose controls the entire range, including cached reads.
+  const moved = { ...history.transactions[0], id:"moved", accountId:accounts[1].id };
+  const both = history.anchors.map(a=>({...a,account_id:moved.accountId,market_value_usd:"100"}));
+  let purpose: "investment" | "daily_expense" = "investment";
+  const currentMembership = {
+    ...sources,
+    listAccounts: async () => [{...accounts[0],purpose:"investment" as const}, {...accounts[1],purpose}],
+    listTransactions: async () => [...history.transactions,moved], // Defensive filter even with an over-inclusive source.
+    listCurrencyAnchors: async () => purpose === "investment" ? [...history.anchors,...both] : history.anchors,
+    listCurrencyHistoryPrices: async () => [],
+    listHistoricalValuationRates: async () => history.fx,
+    getSnapshotWriteRevision: async () => revision
+  };
+  const readMembership = () => loadCurrencyTrend("purpose-fixture","NZD",first,second,false,currentMembership);
+  assert.equal((await readMembership()).points[0].rows[0].marketValue,"300.00");
+  purpose="daily_expense";
+  revision="3";
+  assert.deepEqual(await readMembership(),trend);
+  purpose="investment";
+  revision="4";
+  const missingAnchor = await loadCurrencyTrend("purpose-fixture","NZD",first,second,false,{
+    ...currentMembership, listCurrencyAnchors:async()=>history.anchors
+  });
+  assert.ok(missingAnchor.points.every(point=>point.status==="unreconciled" && !point.rows.length));
+  assert.deepEqual(missingAnchor.effects,{});
   const normallyPublished: string[] = [];
   const historicalSnapshots = new Map<string, PortfolioSnapshotValuation>();
   const requestedDates = historicalFundCases.slice(0, 2);

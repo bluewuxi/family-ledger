@@ -1,3 +1,4 @@
+import { listedClosure } from "@family-ledger/shared";
 import type { CreateInstrumentPriceInput, CurrencyCode } from "@family-ledger/shared";
 import * as acquisitionRepository from "../repositories/priceAcquisitionRepository";
 import type { DuePriceGap, PriceAcquisitionLease } from "../repositories/priceAcquisitionRepository";
@@ -24,7 +25,18 @@ export async function recoverHistoricalPrices(input: {
   const providers = input.providers ?? [yahooHistoricalRecoveryProvider];
   const now = input.now ?? Date.now;
   const deadline = now() + Math.max(0, input.budgetMs);
-  const gaps = await repository.listDuePriceGaps({ throughDate: input.throughDate, limit: input.limit ?? 100 });
+  const limit = input.limit ?? 100;
+  const asOf = new Date(now()).toISOString();
+  const gaps: DuePriceGap[] = [];
+  const pageSize = 500;
+  for (let offset = 0; gaps.length < limit && now() < deadline; offset += pageSize) {
+    const page = await repository.listDuePriceGaps({throughDate:input.throughDate, asOf, offset, limit:pageSize});
+    for (const gap of page.rows) {
+      if (!listedClosure(gap.source, gap.sourceExchange, gap.targetDate)) gaps.push(gap);
+      if (gaps.length >= limit) break;
+    }
+    if (!page.hasMore) break;
+  }
   const result: PriceRecoveryResult = { attempted: 0, resolved: 0, pending: 0, needsAttention: 0, incomplete: false };
   const groups = groupConsecutiveGaps(gaps);
   for (const group of groups) {

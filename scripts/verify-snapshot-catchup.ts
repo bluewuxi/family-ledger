@@ -1,7 +1,32 @@
 import assert from "node:assert/strict";
+import { createGeneratePortfolioSnapshotsHandler } from "../apps/jobs/src/handlers/generatePortfolioSnapshots";
 import { maintainPortfolioSnapshots, assertCompletedSnapshotDate, completedSnapshotDate, type SnapshotMaintenanceDependencies } from "../apps/jobs/src/services/snapshotRepairService";
 
+import { readLatestScheduledEvent } from "../apps/api/src/repositories/snapshotCoverageRepository";
+import { summarizeCoverage } from "../apps/api/src/services/snapshotCoverageService";
 async function main() {
+  // MD-STATUS-001: count pending once even if an invalid header still exists.
+  const time = "2026-12-23T22:30:00.000Z";
+  const success = {id:"last",trigger_request_id:"snapshot:"+time,status:"succeeded",records_inserted:0};
+  const rows = [
+    {...success,id:"invalid",trigger_request_id:"snapshot:2026-12-9T22:30:00.000Z"},
+    {...success,id:"impossible",trigger_request_id:"snapshot:2026-12-32T22:30:00.000Z"},
+    success,
+    ...Array.from({length:56},(_,i)=>({...success,id:String(i),status:"failed",records_inserted:2})),
+    {...success,id:"prior",trigger_request_id:"snapshot:2026-12-09T22:30:00.000Z",records_inserted:9}
+  ];
+  const latestEvent = await readLatestScheduledEvent(async (from,to)=>rows.slice(from,to+1));
+  assert.deepEqual(latestEvent,{time,attempts:57,status:"succeeded",processed:0});
+  assert.equal(await readLatestScheduledEvent(async ()=>rows.slice(0,2)),null);
+  const coverage = summarizeCoverage("2026-12-23", {first:"2026-12-21", targets:[],gaps:[],
+    headers:[{snapshot_date:"2026-12-21",is_available:true},{snapshot_date:"2026-12-22",is_available:false}],
+    pending:[{snapshot_date:"2026-12-22"}], event:latestEvent});
+  assert.deepEqual([coverage.available,coverage.pending,coverage.missing,coverage.earliestGap,coverage.event?.processed],[1,1,1,"2026-12-22",0]);
+  const gap = {instrument_id:"listed",target_date:"2026-12-25",source:"yahoo_finance",reason:null};
+  const requests = summarizeCoverage("2026-12-28", {first:undefined, headers:[],pending:[],event:null,
+    targets:[{id:"listed",price_source:gap.source,price_source_exchange:"NASDAQ",exchange:null,price_update_enabled:true}],
+    gaps:[gap,{...gap,target_date:"2026-11-26",reason:"USER_CONFIRMED_MARKET_CLOSURE"},{...gap,target_date:"2026-12-28"}]});
+  assert.deepEqual([requests.expectedClosures,requests.labeledClosures,requests.otherRequests],[1,1,1]);
   assert.equal(completedSnapshotDate("2026-11-02T22:30:00Z"),"2026-11-02");
   assertCompletedSnapshotDate("2024-02-29","2024-03-01");
   assert.throws(() => assertCompletedSnapshotDate("2026-02-29","2026-11-02"));
@@ -63,6 +88,16 @@ async function main() {
   assert.equal(pending,day(0),"upstream deferral cannot discard an accepted catchup request");
   persistent.assertUpstreamReady=async()=>{};
   assert.equal(await maintainPortfolioSnapshots({eventTime:"2026-10-31T22:30:00Z"},persistent),30);
+  const scheduled: boolean[] = [];
+  const handler = createGeneratePortfolioSnapshotsHandler({
+    generatePortfolioSnapshot: async () => { throw new Error("Unexpected single-date path"); },
+    maintain: async input => { scheduled.push(input.scheduled === true); return 0; }
+  });
+  const event = { id: "scheduler", time: "2026-11-01T22:30:00Z" };
+  await handler(event);
+  await handler({});
+  await handler({...event, detail:{catchupFrom:day(0)}});
+  assert.deepEqual(scheduled, [true,false,false]);
   console.log("Snapshot catchup dates, token conflicts, crash recovery, and bounded work: passed");
 }
 void main();

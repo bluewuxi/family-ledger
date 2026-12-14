@@ -37,6 +37,7 @@ import { formatCalendarDate, formatLocalDateTime } from "../lib/timeFormat";
 type DataMaintenanceTab = "sources" | "fx" | "prices" | "snapshots" | "logs" | "errors" | "backups" | "restore";
 
 interface DataSourcesResponse {
+  snapshotCoverage?: import("@family-ledger/shared").SnapshotCoverage | null;
   user: AuthenticatedUser;
   dataSources: MarketDataSourceSummary[];
 }
@@ -141,6 +142,7 @@ export function DataMaintenancePage() {
   const [activeTab, setActiveTab] = useState<DataMaintenanceTab>(selectedScope ? "snapshots" : "sources");
   const [snapshotRefreshVersion, setSnapshotRefreshVersion] = useState(0);
   const [errorRefreshVersion, setErrorRefreshVersion] = useState(0);
+  const [coverage, setCoverage] = useState<DataSourcesResponse["snapshotCoverage"]>();
   const [dataSources, setDataSources] = useState<MarketDataSourceSummary[]>([]);
   const [kernelAnchors, setKernelAnchors] = useState<KernelPriceAnchor[]>([]);
   const [kernelDrawerOpen, setKernelDrawerOpen] = useState(false);
@@ -218,6 +220,7 @@ export function DataMaintenancePage() {
       setInstruments(instrumentData.instruments);
       setUser(sourceData.user);
       setDataSources(sourceData.dataSources);
+      setCoverage(sourceData.snapshotCoverage);
     } catch (requestError) {
       setError(describeUiError(requestError, "maintenanceRead"));
     } finally {
@@ -232,6 +235,7 @@ async function loadDataSources() {
       const data = await apiGet<DataSourcesResponse>("/data-maintenance/data-sources");
       setUser(data.user);
       setDataSources(data.dataSources);
+      setCoverage(data.snapshotCoverage);
     } catch (requestError) {
       setError(describeUiError(requestError, "maintenanceRead"));
     } finally {
@@ -267,6 +271,7 @@ async function loadDataSources() {
         apiGet<KernelAnchorsResponse>("/data-maintenance/data-sources/kernel-estimate/anchors")
       ]);
       setDataSources(sourceData.dataSources);
+      setCoverage(sourceData.snapshotCoverage);
       setKernelAnchors(anchorData.anchors);
       setAnchorDate("");
       setKernelUnitPrice("");
@@ -505,6 +510,14 @@ async function loadDataSources() {
             <p>{t("marketSourcesIntro")}</p>
           </div>
         </div>
+        {!loading && !selectedScope && coverage !== undefined && (coverage ? <div className="flow-card snapshot-coverage">
+          <strong>{t("dailyCoverage",{through:calendarDate(coverage.through),available:coverage.available,pending:coverage.pending,missing:coverage.missing})}</strong>
+          <p>{t("coverageDates",{latest:calendarDate(coverage.latestAvailable),gap:calendarDate(coverage.earliestGap)})}</p>
+          <p>{coverage.event ? t("snapshotAttempt",{time:formatDateTime(coverage.event.time),attempts:coverage.event.attempts,
+            status:formatStatus(coverage.event.status as JobRunStatus),processed:coverage.event.status==="succeeded"?coverage.event.processed:"—"}) : t("snapshotNoEvent")}</p>
+          {coverage.calendarsDue.length > 0 && <p>{t("calendarDue",{venues:coverage.calendarsDue.join(", ")})}</p>}
+          <p className="field-hint">{t("closureRequests",{total:coverage.expectedClosures,labeled:coverage.labeledClosures,other:coverage.otherRequests})}</p>
+        </div> : <p role="status">{t("snapshotUnknown")}</p>)}
         <DataMaintenanceTable title={t("connectedSources")}>
           <table className="data-maintenance-source-table">
             <thead>

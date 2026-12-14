@@ -405,6 +405,25 @@ export async function listLatestAccountTotals(accounts: InvestmentAccount[], fal
   });
 }
 
+export interface CurrencyAnchor {
+  snapshot_date: string;
+  account_id: string;
+  market_value_usd: string | null;
+  portfolio_snapshot_headers: { usd_to_nzd_rate: string; usd_to_cny_rate: string };
+}
+
+/** Keep the saved six-decimal USD value, before normal two-decimal display conversion. */
+export async function listCurrencyAnchors(from: string, to: string): Promise<CurrencyAnchor[]> {
+  const db = await getSupabaseAdmin();
+  const query = db.from("portfolio_account_snapshots")
+    .select("snapshot_date,account_id,market_value_usd::text,investment_accounts!inner(purpose),portfolio_snapshot_headers!inner(usd_to_nzd_rate::text,usd_to_cny_rate::text)")
+    .eq("investment_accounts.purpose", "investment").eq("portfolio_snapshot_headers.is_available", true)
+    .gte("snapshot_date", from).lte("snapshot_date", to).order("snapshot_date").order("account_id");
+  const {data, error} = await readAllRows(scopeAccountQuery(query, "ledger", "account_id").returns<CurrencyAnchor[]>());
+  if (error) throw new Error("Failed to read currency anchors.");
+  return data;
+}
+
 export async function getSnapshotWriteRevision(): Promise<string> {
   const db = await getSupabaseAdmin();
   const {data,error} = await db.rpc("get_ledger_write_revision");

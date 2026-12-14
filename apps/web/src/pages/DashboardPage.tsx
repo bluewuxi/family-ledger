@@ -96,7 +96,7 @@ const loadSnapshots = useEventCallback(async function(currency: SnapshotDisplayC
 
     try {
       const data = await apiGet<PortfolioSnapshotsResponse>(
-        `/portfolio-snapshots?purpose=investment&currency=${currency}&includeTrend=true&trendRange=${range}${bypassCache ? "&bypassCache=true" : ""}`, { cacheMs: 60_000, bypassCache }
+        `/portfolio-snapshots?purpose=investment&currency=${currency}&includeTrend=true&trendRange=${range}${bypassCache ? "&bypassCache=true" : ""}`, { bypassCache }
       );
       if (id !== snapshotSequence.current) return;
       setSnapshots(data.snapshots);

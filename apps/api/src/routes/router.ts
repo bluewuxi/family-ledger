@@ -22,6 +22,7 @@ import {
   updateTradingPassword,
   updateTradingPasswordGate
 } from "../services/accountTradingPasswordService";
+import { getSnapshotCoverage } from "../services/snapshotCoverageService";
 import { getDashboard } from "../services/dashboardService";
 import { getAccountPurposeOverview, getHoldingDetail, getHoldings } from "../services/holdingService";
 import { getTransactionBalances } from "../services/transactionService";
@@ -167,7 +168,8 @@ const routes: Record<string, RouteHandler> = {
     return success({
       user,
       ...await getPortfolioSnapshotsResponse({
-        purpose: event.queryStringParameters?.purpose ?? "investment",
+        purpose: event.queryStringParameters?.includeCurrencyTrend === "true" ? event.queryStringParameters.purpose : event.queryStringParameters?.purpose ?? "investment",
+        includeCurrencyTrend: event.queryStringParameters?.includeCurrencyTrend,
         from: event.queryStringParameters?.from,
         to: event.queryStringParameters?.to,
         currency: event.queryStringParameters?.currency,
@@ -215,7 +217,10 @@ const routes: Record<string, RouteHandler> = {
   "GET /data-maintenance/data-sources": async (event) => {
     const user = await requireRole(event, "viewer");
     if (isSelectedAccountRequest()) throw new ApiRequestError("FORBIDDEN", "此维护信息仅全部账户用户可访问。", 403);
-    return success({ user, dataSources: await getMarketDataSources() });
+    const [dataSources, snapshotCoverage] = await Promise.all([
+      getMarketDataSources(), getSnapshotCoverage().catch(() => null)
+    ]);
+    return success({ user, dataSources, snapshotCoverage });
   },
   "GET /data-maintenance/data-sources/kernel-estimate/anchors": async (event) => {
     const user = await requireRole(event, "viewer");

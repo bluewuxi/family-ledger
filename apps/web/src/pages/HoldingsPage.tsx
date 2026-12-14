@@ -1,11 +1,12 @@
 import { getInvestmentLabel } from "../i18n/investmentLabels";
 import { useUiLanguage } from "../i18n/LanguageProvider";
-import { holdingsCopy as copy } from "../i18n/investmentCopy";
+import { holdingsCopy as copy, dashboardCopy as currencyCopy } from "../i18n/investmentCopy";
 import { getDisplayLocale, type UiLanguage } from "../i18n/language";
 import { observeAsync } from "../lib/observeAsync";
 import { useValuation } from "../lib/useValuation";
 import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { CurrencyPanel } from "../components/CurrencyPanel";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import {
   ASSET_TYPES,
@@ -47,7 +48,15 @@ export function HoldingsPage() {
   const [currencyManuallySelected, setCurrencyManuallySelected] = useState(false);
   const [accountFilter, setAccountFilter] = useState("all");
   const [assetTypeFilter, setAssetTypeFilter] = useState<AssetTypeFilter>("all");
-  const [currencyFilter, setCurrencyFilter] = useState<"all" | CurrencyCode>("all");
+  const [params, setParams] = useSearchParams();
+  const currencyFilter = CURRENCY_CODES.find(c => c === params.get("holdingCurrency")) ?? "all";
+  const [showCurrencies, setShowCurrencies] = useState(currencyFilter !== "all");
+  function setCurrencyFilter(code: CurrencyCode | "all") {
+    const next = new URLSearchParams(params);
+    if (code === "all") next.delete("holdingCurrency");
+    else next.set("holdingCurrency", code);
+    setParams(next, { replace: true });
+  }
   const { data: summary, loading, refreshing, error, reload } = useValuation<HoldingsResponse>(currencyInitialized ? `/holdings?currency=${reportingCurrency}` : null);
 
   useEffect(() => {
@@ -62,7 +71,8 @@ export function HoldingsPage() {
   async function loadHoldings(_currency: SnapshotDisplayCurrency) { await reload(true); }
 
   function openHoldingDetail(holding: ValuedHoldingSummary) {
-    observeAsync(navigate(`/holdings/${holding.accountId}/${holding.instrumentId}`));
+    const selection = currencyFilter === "all" ? "" : "?holdingCurrency=" + currencyFilter;
+    observeAsync(navigate(`/holdings/${holding.accountId}/${holding.instrumentId}${selection}`));
   }
 
   function handleHoldingRowClick(event: MouseEvent<HTMLTableRowElement>, holding: ValuedHoldingSummary) {
@@ -142,6 +152,14 @@ export function HoldingsPage() {
         <InvestmentPerformanceCard performance={summary?.investmentPerformance} currency={activeCurrency} loading={pageLoading} fullScope />
       </div>
       {!pageLoading && summary ? <ValuationStatus metadata={summary.valuationMetadata} performance={summary.investmentPerformance} warnings={summary.warnings} /> : null}
+      <section className="flow-card currency-holdings">
+        <button type="button" className="currency-toggle" aria-expanded={showCurrencies}
+          onClick={() => setShowCurrencies(value => !value)}>
+          {currencyCopy("currencyTab", language)}<span aria-hidden="true">{showCurrencies ? "−" : "+"}</span>
+        </button>
+        {showCurrencies && <CurrencyPanel loading={pageLoading} distribution={summary?.currencyDistribution}
+          selected={currencyFilter} onSelect={setCurrencyFilter} />}
+      </section>
       <h2 className="filter-results-title">{copy("filteredResults", language)}</h2>
       <div className="holding-filters">
         <label>

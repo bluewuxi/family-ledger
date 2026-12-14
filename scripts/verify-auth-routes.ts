@@ -25,7 +25,7 @@ async function main() {
  let restricted=false,missing=false,outage=false,rateAllowed=true,role:"viewer"|"admin"="viewer";
  let rpcError:string|null=null;let targetHasRole=true;
  let privateReads=0; let scopeMode: "all" | "selected" = "all"; let scopeRevision=0; let scopeMissing=false,scopeOutage=false;
- let assertScoped=false; let investmentFixture=false;
+ let assertScoped=false; let investmentFixture=false; let currencyReads=0;
  AuthStateRepository.prototype.getSession=async()=>{
   if(outage) throw new Error("internal-storage-detail-sensitive");
   if(missing) return null;
@@ -47,6 +47,16 @@ async function main() {
    if(assertScoped) assert.equal(parsed.searchParams.get('id'),`in.(${targetId})`);
    return new Response(JSON.stringify([{id:targetId,name:'Visible',purpose:'investment',account_type:'brokerage',base_currency:'USD',transactions:[]}]),{headers:{"content-type":"application/json"}});
   }
+  if(investmentFixture && url.includes('/rpc/get_ledger_write_revision')) return new Response('"1"',{headers:{"content-type":"application/json"}});
+  if(investmentFixture && url.includes('/exchange_rates')) {
+   const parsed=new URL(url);
+   assert.deepEqual(parsed.searchParams.getAll('rate_date'),['gt.2026-01-01','lte.2026-01-02']);
+   return new Response('[]',{headers:{"content-type":"application/json"}});
+  }
+  if(investmentFixture && url.includes('/rpc/latest_valuation_rates_to_usd_for_dates') && new URL(url).searchParams.get('as_of_dates')==='{2026-01-01}') {
+   const rates=['NZD','CNY'].map(code=>({id:code,rate_date:'2026-01-01',rate_type:'valuation',provider:'manual',from_currency:code,to_currency:'USD',rate:code==='NZD'?'0.625':'0.125'}));
+   return new Response(JSON.stringify(rates),{headers:{"content-type":"application/json"}});
+  }
   if(investmentFixture && url.includes('/rpc/latest_valuation_rates_to_usd_for_dates')) {assert.notEqual(new URL(url).searchParams.get('from_currencies'),'null','GET RPC must omit absent array arguments');return new Response('[]',{headers:{"content-type":"application/json"}});}
   if(investmentFixture && url.includes('/instruments')) return new Response(JSON.stringify([{id:targetId,symbol:'CASH_USD',name:'USD',short_name:'USD',currency:'USD',asset_type:'cash',market_region:'US',exchange:'CASH',notes:'private note'}]),{headers:{"content-type":"application/json"}});
   if(investmentFixture && url.includes('/transactions')) {
@@ -58,6 +68,15 @@ async function main() {
    return new Response(JSON.stringify([{id:targetId,snapshot_date:'2026-01-01',usd_to_nzd_rate:'1.6',usd_to_cny_rate:'7'}]),{headers:{"content-type":"application/json"}});
   }
   if(investmentFixture && url.includes('/portfolio_account_snapshots')) {
+   const parsed=new URL(url);
+   if(parsed.searchParams.has('portfolio_snapshot_headers.is_available')) {
+    currencyReads++;
+    assert.equal(parsed.searchParams.get('account_id'),`in.(${targetId})`);
+    assert.equal(parsed.searchParams.get('investment_accounts.purpose'),'eq.investment');
+    assert.equal(parsed.searchParams.get('portfolio_snapshot_headers.is_available'),'eq.true');
+    return new Response(JSON.stringify([{snapshot_date:'2026-01-01',account_id:targetId,market_value_usd:'100',
+      portfolio_snapshot_headers:{usd_to_nzd_rate:'1.6',usd_to_cny_rate:'8'}}]),{headers:{"content-type":"application/json"}});
+   }
    assert.equal(new URL(url).searchParams.get('account_id'),`in.(${targetId})`);
    return new Response(JSON.stringify([{id:targetId,portfolio_snapshot_id:targetId,snapshot_date:'2026-01-01',account_id:targetId,account_name:'Visible',market_value_usd:'100',cost_usd:'100',unrealized_gain_usd:'0',daily_change_usd:'0',daily_change_pct:'0',warnings:[]}]),{headers:{"content-type":"application/json"}});
   }
@@ -116,6 +135,23 @@ async function main() {
  const totals=JSON.parse(dashboard.body!).data.dashboard;assert.equal(Number(totals.totalAssets),100);assert.equal(totals.accountCount,1);
  const snapshotEvent=event('GET','/portfolio-snapshots',{token});snapshotEvent.queryStringParameters={currency:'USD',from:'2026-01-01',to:'2026-01-02'};
  const snapshots=await handler(snapshotEvent);assert.equal(snapshots.statusCode,200,snapshots.body);assert.equal(Number(JSON.parse(snapshots.body!).data.snapshots[0].marketValue),100);
+ // FX-HISTORY-001: validate purpose before legacy defaults, scope anchors and isolate cached history by grant revision.
+ assert.equal(totals.currencyDistribution.rows[0].percentageOfTotal,"100.00");
+ const currencyEvent=event('GET','/portfolio-snapshots',{token});
+ const options={currency:'USD',includeCurrencyTrend:'true',trendRange:'inception',to:'2026-01-02'};
+ currencyEvent.queryStringParameters=options;
+ assert.equal((await handler(currencyEvent)).statusCode,400);
+ currencyEvent.queryStringParameters={...options,purpose:'investment'};
+ for(const revision of [1,1,2]) {
+  scopeRevision=revision;
+  const result=await handler(currencyEvent);
+  assert.equal(result.statusCode,200,result.body);
+  const trend=JSON.parse(result.body!).data.currencyTrend;
+  assert.equal(trend.points[0].rows[0].marketValue,'100.00');
+  assert.equal(trend.points[1].status,'missing');
+  assert.equal(currencyReads,revision);
+ }
+ await check('GET','/data-maintenance/data-sources',403,'FORBIDDEN',{token});
  const hiddenEvent=event('GET','/accounts/00000000-0000-4000-8000-000000000099/detail',{token}); hiddenEvent.queryStringParameters={currency:'USD'};
  const hidden=await handler(hiddenEvent);assert.equal(hidden.statusCode,404,hidden.body);
  investmentFixture=false;

@@ -351,6 +351,11 @@ assert.equal(selectTrendHoverDates([{ date: "2026-04-01", value: 0, snapshotValu
 assert.ok(selectTrendHoverDates([{ date: "2026-04-01", value: 10, snapshotValue: null, liveValue: 10, totalInvestment: 0, isSynthetic: true }], "1y").has("2026-04-01"));
 
 async function verifySnapshotScope(): Promise<void> {
+  // FX-HISTORY-001: reject ambiguous selectors before any historical read.
+  const scoped = {currency:"USD",includeCurrencyTrend:"true",user:{id:"fixture"} as import("@family-ledger/shared").AuthenticatedUser};
+  for (const input of [{},{purpose:"daily_expense"},{purpose:"investment",limit:"1"},{purpose:"investment",includeComparison:"true"}]) {
+    await assert.rejects(getPortfolioSnapshotsResponse({...scoped,...input}), /investment purpose/);
+  }
   const days = ["2026-05-01", "2026-05-02", "2026-05-03"];
   const rows = (purpose?: string) => days.map(day => snapshot(day, purpose === "investment" ? "100" : purpose === "daily_expense" ? "20" : purpose === "education" ? "5" : "125"));
   const calls: string[] = [];

@@ -7,6 +7,8 @@ import { compareTransactionOrder } from "./transactionTimeline";
 export * from "./accountAccess";
 export * from "./priceAcquisition";
 export * from "./snapshotAvailability";
+export * from "./marketCalendar";
+export * from "./currencyAllocation";
 export * from "./transactionTimeline";
 
 export const APP_BUSINESS_TIME_ZONE = "Asia/Shanghai";
@@ -1050,6 +1052,7 @@ export interface ValuedHoldingSummary extends HoldingSummary {
 }
 
 export interface HoldingsValuationSummary {
+  currencyDistribution?: import("./currencyAllocation").CurrencyDistribution;
   quoteRefreshWarnings?: string[];
   investmentPerformance?: InvestmentPerformance;
   valuationMetadata?: ValuationMetadata;
@@ -1610,6 +1613,7 @@ export interface MonthlySummary {
 }
 
 export const SNAPSHOT_WARNING_CODES = [
+  "MARKET_CLOSED_AS_OF",
   "FUND_NAV_AS_OF",
   "MISSING_LATEST_PRICE",
   "MISSING_PREVIOUS_PRICE",
@@ -1620,7 +1624,11 @@ export type SnapshotWarningCode = (typeof SNAPSHOT_WARNING_CODES)[number];
 
 export interface SnapshotWarning {
   code: SnapshotWarningCode;
-  /** Actual published NAV date; never replaced by the snapshot or fetch date. */
+  venue?: string;
+  snapshotDate?: string;
+  calendarVersion?: string;
+  priceKind?: "close";
+  /** Actual source valuation date. */
   priceDate?: string;
   accountId: string;
   accountName: string;
@@ -1632,7 +1640,7 @@ export interface SnapshotWarning {
 
 /** Published NAV date provenance is informational, not missing-data remediation. */
 export function isSnapshotDataQualityWarning(warning: Pick<SnapshotWarning, "code">): boolean {
-  return warning.code !== "FUND_NAV_AS_OF";
+  return warning.code !== "FUND_NAV_AS_OF" && warning.code !== "MARKET_CLOSED_AS_OF";
 }
 
 export interface PortfolioAccountSnapshotSummary {
@@ -1679,6 +1687,7 @@ export interface PortfolioSnapshotValuationAccount {
 export interface PortfolioSnapshotValuation {
   publicationStatus?: "ready" | "pending";
   missingInstrumentIds?: string[];
+  missingPriceDates?: Record<string, string>;
   missingFxCurrencies?: string[];
   snapshotDate: string;
   marketValueUsd: string | null;

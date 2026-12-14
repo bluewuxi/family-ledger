@@ -5183,3 +5183,23 @@ button.allocation-row:focus-visible, .spending-tag-bar:focus-visible { outline: 
 .allocation-clear { margin-top: 10px; min-height: 44px; }
 .spending-tag-bar:hover { background: var(--color-hover); }
 .spending-tag-bar > span { overflow-wrap: anywhere; min-width: 0; }
+
+.currency-holdings { margin: 16px 0; min-width: 0; }
+.currency-panel, .currency-history { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.currency-panel h3 { margin: 12px 0 0; font-size: 1rem; }
+.currency-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; border: 0; background: transparent; padding: 8px 0; font: inherit; font-weight: 650; color: var(--color-text); text-align: start; cursor: pointer; }
+.currency-toggle span { color: var(--color-brand-gold); font-size: 1.25rem; }
+.currency-split { margin: 16px 0; border-block: 1px solid var(--color-border); }
+.currency-split > div, .currency-history dl > div, .currency-key { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; padding: 6px 0; font-size: .875rem; }
+.currency-split > div + div { border-top: 1px solid var(--color-border); }
+.currency-split a, .currency-split button { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; }
+.currency-split button[aria-pressed=true] { border-color: var(--color-brand-gold); }
+.currency-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(146px,100%),1fr)); gap: 12px; }
+.currency-controls label, .currency-cursor { display: grid; gap: 6px; min-width: 0; font-size: .875rem; }
+.currency-controls :is(input,select), .currency-cursor input { margin: 0; width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; }
+.currency-history dl { border-block: 1px solid var(--color-border); padding: 6px 0; }
+.currency-history dd { margin: 0; font-weight: 600; }
+.currency-key i { width: 10px; height: 10px; border-radius: 50%; }
+.currency-key span { margin-left: auto; }
+.currency-history p { font-size: .875rem; line-height: 1.5; }
+.currency-panel :focus-visible, .currency-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

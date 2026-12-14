@@ -1,4 +1,4 @@
-import { getAppBusinessDate, SnapshotPendingError } from "@family-ledger/shared";
+import { getAppBusinessDate, snapshotEventPrefix, SnapshotPendingError } from "@family-ledger/shared";
 import { getSupabaseAdmin } from "../db/supabaseServer";
 import { createJobRun, finishJobRun } from "../repositories/jobRunRepository";
 import { generatePortfolioSnapshot } from "./portfolioSnapshotGenerationService";
@@ -12,7 +12,7 @@ export interface SnapshotMaintenanceDependencies {
   advance(token: string, nextDate: string | null): Promise<boolean>;
   assertUpstreamReady(throughDate?: string, budgetMs?: number): Promise<void>;
   now(): number;
-  begin?(): Promise<string>;
+  begin?(eventTime: string, scheduled: boolean): Promise<string>;
   finish?(id: string, count: number, error?: unknown): Promise<void>;
 }
 
@@ -35,7 +35,11 @@ const defaults: SnapshotMaintenanceDependencies = {
     if(error) throw new Error("Could not advance snapshot repair.");
     return data === true;
   },
-  begin: async () => (await createJobRun({jobName: "generate-portfolio-snapshots",jobStartedAt:new Date().toISOString()})).id,
+  begin: async (eventTime, scheduled) => (await createJobRun({
+    jobName: "generate-portfolio-snapshots", jobStartedAt: new Date().toISOString(),
+    triggerSource: scheduled ? "schedule" : "manual",
+    triggerRequestId: scheduled ? snapshotEventPrefix + new Date(eventTime).toISOString() : null
+  })).id,
   finish: async (id,count,error) => { await finishJobRun(id,{status:error ? "failed":"succeeded",finishedAt:new Date().toISOString(),recordsInserted:count,errorMessage:error ? "Snapshot maintenance remains pending; inspect job diagnostics." : null}); },
   async assertUpstreamReady(throughDate, budgetMs) {
     const db = await getSupabaseAdmin();
@@ -61,9 +65,9 @@ export function assertCompletedSnapshotDate(date: string, upperDate: string): vo
 }
 
 /** A bounded batch; source-write invalidation remains pending until every date succeeds. */
-export async function maintainPortfolioSnapshots(input: {eventTime: string; catchupFrom?: string; budgetMs?: number}, dependencies = defaults): Promise<number> {
+export async function maintainPortfolioSnapshots(input: {eventTime: string; scheduled?: boolean; catchupFrom?: string; budgetMs?: number}, dependencies = defaults): Promise<number> {
   const deadline = dependencies.now() + (input.budgetMs ?? 240000);
-  const jobId = await dependencies.begin?.();
+  const jobId = await dependencies.begin?.(input.eventTime, input.scheduled === true);
   let count = 0;
   let pendingCount = 0;
   try {
