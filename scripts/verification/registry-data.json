@@ -3539,7 +3539,7 @@
     "apps/web/verify-interface-workflows.ts": "d3c77e113febbda36ec4f248d30a53445a4097e4fd24518b62441b91f6b98a34",
     "scripts/verify-account-purposes.ts": "02a5216e99ac944938aba91ae11148f40b3747e6aecb2a969df5f32677a940b8",
     "scripts/verify-family-cashflow-ui.ts": "75b8479d462709940be3def1b439f1ca39417ad1cc8686345c0367529ac5c8c5",
-    "scripts/verify-spending.ts": "eb802108c1ea036ca39c0fc3a83f9ab613e89068e4458d2c434abd4d0fa27d58",
+    "scripts/verify-spending.ts": "abd8facb366cd2a5b5a52cb56b7a1ba6d595599897fe518f5e7e5eb3ca20dcb3",
     "scripts/verify-transaction-table.ts": "772e72e333eadad2951e6ec57011bda8f0cab98ddae44227933f73927c01cc19",
     "scripts/kernel-nta-repair-model.ts": "728a8c9dedd6a86f42fc5c3fe499aadc85deddfafe8bfc66272f363e6cb1baff",
     "scripts/verify-investment-groups.ts": "872e2530a507f0853cc4219686d3a628b9f6f3c56086e76fc7387c717a957104",

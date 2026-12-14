@@ -134,6 +134,20 @@ async function main() {
   assert.equal(shortCredit.errors.length, 1);
   assert.equal(shortCredit.errors[0].message, "列数与银行格式不符。");
   assert.deepEqual(shortCredit.errors[0].detail, { reason: "wrongColumns" });
+  // The quoted CRLF moves record 6 to physical line 7. The blank record still counts.
+  const shortSecond = fixtures.ccb_credit.replace(",手机银行 转账还款", "");
+  const multiline = shortSecond.replace('"测试商店, 分店"', '"测试商店,\r\n分店"');
+  for (const [csv, description] of [
+    [shortSecond, "测试商店, 分店"],
+    [multiline, "测试商店,\r\n分店"],
+  ]) {
+    const preview = parseBankCsv(Buffer.from(csv), account("ccb_credit"));
+    assert.deepEqual(preview.rows.map((row) => row.row_number), [4, 7]);
+    assert.equal(preview.rows[0].description, description);
+    assert.equal(preview.errors.length, 1);
+    assert.equal(preview.errors[0].row_number, 6);
+    assert.deepEqual(preview.errors[0].detail, { reason: "wrongColumns" });
+  }
   const invalidBankDate = parseBankCsv(Buffer.from(fixtures.bnz.replace("01/02/26", "31/02/26")), account("bnz"));
   assert.deepEqual(invalidBankDate.errors[0].detail, { reason: "invalidBnzDate" });
   const maximumPreview = 4 * 1024 * 1024;
