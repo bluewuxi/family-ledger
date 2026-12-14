@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { distribute, type CurrencyValue } from "./currencyAllocation";
 import {
   selectLatestPriceRecordsByDistinctDates,
   getMarketDateForAppBusinessDate,
@@ -105,13 +106,15 @@ export function calculateHoldingsValuation(
   prices: PriceRecord[],
   fxRates: ExchangeRateRecord[],
   reportingCurrency: SnapshotDisplayCurrency = "NZD",
-  dashboardQuotes: DashboardQuoteRecord[] = []
+  dashboardQuotes: DashboardQuoteRecord[] = [],
+  includeCurrencyDistribution = false
 ): HoldingsValuationSummary {
   const valuation = calculateValuedHoldings(holdings, prices, fxRates, reportingCurrency, dashboardQuotes);
 
   return {
     reportingCurrency,
     totalMarketValue: valuation.totalMarketValue,
+    ...(includeCurrencyDistribution ? { currencyDistribution: distribute(valuation.values, reportingCurrency, valuation.display) } : {}),
     totalUnrealizedGain: valuation.totalUnrealizedGain,
     warnings: valuation.warnings,
     holdings: valuation.holdings
@@ -119,6 +122,8 @@ export function calculateHoldingsValuation(
 }
 
 interface PortfolioValuation {
+  values: CurrencyValue[];
+  display: Decimal | null;
   totalMarketValue: string | null;
   todayChange: string | null;
   todayChangePct: string | null;
@@ -136,6 +141,7 @@ function calculateValuedHoldings(
 ): PortfolioValuation {
   if (holdings.length === 0) {
     return {
+      values: [], display: new Decimal(1),
       totalMarketValue: "0.00",
       todayChange: "0.00",
       todayChangePct: null,
@@ -151,6 +157,7 @@ function calculateValuedHoldings(
   const displayRate = getDisplayRate(reportingCurrency, fxRatesByCurrency);
   const warnings: DashboardWarning[] = [];
   const warningKeys = new Set<string>();
+  const values: CurrencyValue[] = [];
   const valuedHoldings: ValuedHoldingSummary[] = [];
   let totalMarketValue = new Decimal(0);
   let todayChange = new Decimal(0);
@@ -216,6 +223,7 @@ function calculateValuedHoldings(
       }
     }
 
+    values.push({ currency: holding.currency, cash: holding.assetType === "cash", usd: rowMarketValueUsd });
     valuedHoldings.push({
       ...holding,
       reportingCurrency,
@@ -249,7 +257,7 @@ function calculateValuedHoldings(
         ? formatMoney(totalUnrealizedGain.times(displayRate))
         : null,
     warnings,
-    holdings: valuedHoldings
+    holdings: valuedHoldings, values, display: displayRate
   };
 }
 

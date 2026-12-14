@@ -11,6 +11,11 @@ export function translateDashboardWarning(warning: DashboardWarning, language: U
   return copy(Object.hasOwn(valuationKeys, warning.code) ? valuationKeys[warning.code] : "warningUnavailable", language, { instrument: `${warning.instrumentShortName} (${warning.currency})` });
 }
 export function translateSnapshotWarning(warning: SnapshotWarning, language: UiLanguage = "zh-CN"): string {
+  if (warning.code === "MARKET_CLOSED_AS_OF") return warning.accountName + " · " + copy("marketClosedAsOf", language, {
+    instrument: warning.instrumentShortName, venue: warning.venue ?? "--",
+    date: formatCalendarDate(warning.priceDate ?? null, "--", language),
+    day: formatCalendarDate(warning.snapshotDate ?? null, "--", language)
+  });
   const notice = warning.code === "FUND_NAV_AS_OF"
     ? copy("fundNavAsOf", language, { instrument: `${warning.instrumentShortName} (${warning.currency})`, date: formatCalendarDate(warning.priceDate ?? null, "--", language) })
     : translateDashboardWarning({ ...warning, code: warning.code }, language);
@@ -32,7 +37,10 @@ export function translateAccountDetailWarning(warning: AccountDetailWarning, lan
     warning.currency && `(${warning.currency})`,
     warning.date && formatCalendarDate(warning.date, "--", language)
   ].filter(Boolean).join(" · ");
-  if (code === "FUND_NAV_AS_OF") {
+  if (code === "MARKET_CLOSED_AS_OF") {
+    notice = copy("marketClosedAsOf", language, { instrument: warning.instrumentShortName ?? "--", venue: "",
+      date: formatCalendarDate(warning.priceDate ?? null, "--", language), day: formatCalendarDate(warning.date ?? null, "--", language) });
+  } else if (code === "FUND_NAV_AS_OF") {
     notice = copy("fundNavAsOf", language, { instrument: warning.instrumentShortName ?? "--", date: formatCalendarDate(warning.priceDate ?? null, "--", language) });
   } else if (Object.hasOwn(holdingKeys, code)) {
     notice = [facts, translateHoldingWarning(code as HoldingWarning, language)].filter(Boolean).join(" · ");

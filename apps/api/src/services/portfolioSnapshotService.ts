@@ -1,3 +1,4 @@
+import { loadCurrencyTrend } from "./currencyHistoryService";
 import { readHistoryCache } from "./historyCache";
 import { timed } from "../utils/timing";
 import Decimal from "decimal.js";
@@ -34,6 +35,7 @@ export interface PortfolioSnapshotsResponse {
   snapshots: PortfolioSnapshotSummary[];
   resolution?: SnapshotResolution<PortfolioSnapshotSummary>;
   trend?: PortfolioTrend;
+  currencyTrend?: import("@family-ledger/shared").CurrencyTrend;
   pagination?: Pagination;
   comparisons?: Record<string, SnapshotComparison>;
 }
@@ -71,12 +73,30 @@ export async function getPortfolioSnapshotsResponse(input: {
   order?: string;
   bypassCache?: string;
   includeTrend?: string;
+  includeCurrencyTrend?: string;
   offset?: string;
   includeComparison?: string;
   trendRange?: string;
   user?: AuthenticatedUser;
 }, dependencies = { listPortfolioSnapshots, loadPortfolioHistory, buildPortfolioTrend }): Promise<PortfolioSnapshotsResponse> {
   const query = await resolveSnapshotQuery(input);
+  if (optionalBoolean("includeCurrencyTrend", input.includeCurrencyTrend)) {
+    if (input.purpose !== "investment" || !input.user || input.limit !== undefined || input.offset !== undefined ||
+        input.order !== undefined || input.includeComparison !== undefined || input.includeTrend !== undefined ||
+        input.from !== undefined || (input.to !== undefined && query.to >= getAppBusinessDate())) {
+      throw new ApiRequestError("VALIDATION_ERROR", "Currency history requires investment purpose and a trend range.", 400);
+    }
+    const range = optionalTrendRange(input.trendRange ?? "1y");
+    const end = parseIsoDate(query.to);
+    if (!input.to) end.setUTCDate(end.getUTCDate() - 1);
+    const to = formatIsoDate(end);
+    const start = range === "inception" ? null : getTrendRangeStart(range, to, null);
+    if (to < earliestDate || (start !== null && (start < earliestDate || start > to))) {
+      throw new ApiRequestError("VALIDATION_ERROR", "Invalid currency history date range.", 400);
+    }
+    const currencyTrend = await loadCurrencyTrend(input.user.id, query.currency, start, to, optionalBoolean("bypassCache", input.bypassCache));
+    return { snapshots: [], currencyTrend };
+  }
   const includeComparison = optionalBoolean("includeComparison", input.includeComparison);
   const paginated = input.offset !== undefined || includeComparison;
   if (!paginated && query.from === query.to && !optionalBoolean("includeTrend", input.includeTrend)) {

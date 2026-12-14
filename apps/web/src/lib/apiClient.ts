@@ -19,7 +19,6 @@ export class ApiClientError extends Error {
 }
 
 interface ApiRequestOptions {
-  cacheMs?: number;
   bypassCache?: boolean;
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
@@ -91,7 +90,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     : request();
 }
 
-export function apiGet<T>(path: string, options: Pick<ApiRequestOptions, "cacheMs" | "bypassCache"> = {}): Promise<T> {
+export function apiGet<T>(path: string, options: Pick<ApiRequestOptions, "bypassCache"> = {}): Promise<T> {
   return apiRequest<T>(path, options);
 }
 

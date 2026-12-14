@@ -41,7 +41,7 @@ async function harness() {
     }
     throw new Error(`Missing request: ${path}`);
   }
-  return { client: module.exports, take, events, storage };
+  return { client: module.exports, take, events, storage, requests };
 }
 
 const failures: string[] = [];
@@ -72,6 +72,19 @@ async function ready() {
   const h = await harness();
   const restore = h.client.loadSession(); (await h.take("/auth/session")).finish(details); await restore;
   return h;
+}
+// FX-HISTORY-001: deduplicate simultaneous reads, then reauthorize the next one.
+{
+  const h = await ready();
+  const path = "/portfolio-snapshots?purpose=investment&includeCurrencyTrend=true&currency=USD";
+  const concurrent = [h.client.apiGet(path), h.client.apiGet(path)];
+  const response = await h.take("/portfolio-snapshots");
+  assert.equal(h.requests.length, 0);
+  response.finish({value:1},200,"one:1");
+  assert.deepEqual(await Promise.all(concurrent), [{value:1},{value:1}]);
+  const next = h.client.apiGet(path);
+  (await h.take("/portfolio-snapshots")).finish({value:2},200,"one:1");
+  assert.deepEqual(await next,{value:2});
 }
 for (const change of ["logout", "identity", "token", "role", "restriction", "scope", "expiry", "write"]) {
   const h = await ready();

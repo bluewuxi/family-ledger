@@ -33,6 +33,18 @@ interface PriceForDateRow extends PriceRow {
   as_of_date: string;
 }
 
+export async function listCurrencyHistoryPrices(instrumentIds: string[], from: string, to: string): Promise<PriceRecord[]> {
+  if (!instrumentIds.length) return [];
+  const db = await getSupabaseAdmin();
+  const [opening, {data, error}] = await Promise.all([
+    listLatestPricesForDates([from], instrumentIds),
+    readAllRows(db.from("instrument_prices").select(priceSelect.replace("close_price", "close_price::text"))
+    .in("instrument_id", uniqueValues(instrumentIds)).gt("price_date", from).lte("price_date", to).order("id").returns<PriceRow[]>())
+  ]);
+  if (error) throw new Error("Failed to read historical valuation prices.");
+  return opening.concat(data.map(mapPriceRow));
+}
+
 // Mutation planning needs alternate providers/dates after removing an owned price.
 export async function listPricesForTransactionWrite(instrumentIds: string[], toDate: string): Promise<Array<PriceRecord & { sourceTransactionId: string | null }>> {
   if (instrumentIds.length === 0) return [];

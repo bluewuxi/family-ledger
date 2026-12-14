@@ -269,6 +269,14 @@ The response returns the updated `managedUser`.
 
 Setting `isActive` to `false` pauses application access while preserving the application user and audit history. Admins cannot change their own access from this endpoint.
 
+### Currency allocation and snapshot coverage
+
+Investment dashboard and holdings valuations include `currencyDistribution` with reporting currency, total, reason and original-currency rows containing securities, cash, marketValue and percentageOfTotal as decimal strings or null. The enclosing valuation metadata supplies the common valuation instant. See [allocation and FX semantics](specs/investment-overview.md#currency-allocation).
+
+Full viewer and admin sessions can request `GET /portfolio-snapshots?purpose=investment&includeCurrencyTrend=true&currency=NZD&trendRange=1y`. This opt-in response contains an empty snapshots array and `currencyTrend` with reporting currency, requested bounds, first/last available dates, currencies, dated rows and FX dates, and daily-linked effects by currency and total. Missing or unreconciled dates break attribution. Standard ranges default to one year and optional `to` must be completed. Omitted or other purposes, explicit from, pagination, order, comparison and ordinary trend flags are invalid in this mode. Existing ordinary reads are unchanged. Transactions and snapshot account rows both use the [current account purpose](#account-purposes-and-overview-api) and grants. A reconstructed position without a matching account snapshot prevents reconciliation. The browser deduplicates concurrent requests only. After authorization, the API can reuse a result for up to 60 seconds for the same user, scope revision, ledger revision, investment purpose, currency and bounds. A revision conflict during loading returns 409.
+
+Full-account data-source reads also return `snapshotCoverage` or null when unavailable. Report completed-through date, available/pending/other counts, earliest gap, latest available, calendar coverage reminders, counts of calendar-covered requests, separately labeled closures and other requests, and the latest correlated scheduled maintenance event. Its attempt count includes every recorded attempt for that scheduled instant. Status and processed days belong to the latest attempt only. Original source counters still include retained requests. Selected grants remain excluded. A valid carried close includes the [actual dates](specs/market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) in scoped snapshot warnings.
+
 ### Dashboard Read API
 
 `GET /dashboard?currency=NZD|USD|CNY` is available to authenticated `viewer` and `admin` users.

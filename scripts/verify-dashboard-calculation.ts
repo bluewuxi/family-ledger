@@ -52,6 +52,19 @@ assert.equal(calculateTradingDayChange([usdSecurity], [dayInstrument], prices, f
 assert.deepEqual(calculateTradingDayChange([usdSecurity], [dayInstrument], prices, fxRates, "USD", [{...dayQuote, quoteDate:"2026-05-21"}], "2026-05-23"), {todayChange:"0.00",todayChangePct:"0.00"});
 assert.deepEqual(calculateTradingDayChange([nzdSecurity], [fundInstrument], prices, fxRates, "NZD", [], "2026-05-22"), {todayChange:"0.00",todayChangePct:"0.00"});
 
+// FX-ALLOC-001: include USD cash once and retain the full denominator.
+assert.equal(calculateHoldingsValuation(holdings,prices,fxRates).currencyDistribution,undefined);
+const distribution = calculateHoldingsValuation(holdings, prices, fxRates,"NZD",[],true).currencyDistribution!;
+assert.equal(distribution.rows.find(r => r.currency === "USD")?.marketValue, "225.00");
+assert.equal(distribution.rows.find(r => r.currency === "USD")?.percentageOfTotal, "65.22");
+assert.equal(calculateHoldingsValuation(holdings, [], fxRates,"NZD",[],true).currencyDistribution?.reason, "missing_valuation");
+assert.equal(calculateHoldingsValuation([...holdings, { ...usdCash, quantity:"-1" }], prices, fxRates,"NZD",[],true).currencyDistribution?.reason, "negative_value");
+const multi = [...holdings,{...usdCash,instrumentId:"hk-cash",currency:"HKD" as const,quantity:"80"}];
+const mixedRates = [...fxRates,fxRate("hk","HKD","0.125")];
+const usdMix = calculateHoldingsValuation(multi,prices,mixedRates,"USD",[],true).currencyDistribution!;
+assert.equal(usdMix.rows.find(r=>r.currency==="HKD")?.cash,"10.00");
+assert.deepEqual(usdMix.rows.map(r=>r.percentageOfTotal),
+  calculateHoldingsValuation(multi,prices,mixedRates,"CNY",[],true).currencyDistribution!.rows.map(r=>r.percentageOfTotal));
 const complete = calculateDashboardSummary(holdings, accounts, prices, fxRates);
 assert.deepEqual(complete, {
   reportingCurrency: "NZD",

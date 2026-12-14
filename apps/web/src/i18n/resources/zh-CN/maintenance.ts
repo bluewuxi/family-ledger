@@ -1,4 +1,11 @@
 const resource = {
+  dailyCoverage: "快照覆盖至 {{through}} · 可用 {{available}} 天 · 等待数据 {{pending}} 天 · 其他缺失或失效 {{missing}} 天",
+  coverageDates: "最新可用 {{latest}} · 最早缺口 {{gap}}",
+  snapshotAttempt: "计划时间 {{time}} · 尝试 {{attempts}} 次 · 末次{{status}} · 末次成功处理 {{processed}} 天",
+  snapshotNoEvent: "暂无可关联的计划任务记录",
+  snapshotUnknown: "暂时无法读取快照覆盖情况",
+  calendarDue: "休市日历需更新或补充 · {{venues}}",
+  closureRequests: "未解决的行情请求中，{{total}} 项符合休市规则，{{labeled}} 项另有休市标记，其余 {{other}} 项。请求数与快照天数分别统计。",
   pageTitle: "数据维护",
   pageIntro: "查看数据源、汇率、价格、资产快照、任务日志、数据备份和数据恢复说明。写入由 Lambda API 和计划任务负责。",
   refresh: "刷新",

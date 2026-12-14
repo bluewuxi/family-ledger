@@ -1,5 +1,6 @@
 import {
   withSnapshotEligibility,
+  listedClosure,
   SnapshotPendingError,
   MARKET_DATA_SOURCE_DEFINITIONS,
   calculateHoldings,
@@ -134,7 +135,10 @@ export async function generatePortfolioSnapshot(
         for (const instrumentId of valuation.missingInstrumentIds ?? []) {
           const instrument = instruments.find(item => item.id === instrumentId);
           const source = MARKET_DATA_SOURCE_DEFINITIONS.find(item => item.priceSource === instrument?.priceSource && (!item.sourceSymbols || item.sourceSymbols.includes(instrument?.priceSourceSymbol ?? "")));
-          if (source) await ensurePriceAcquisition({ source: source.key, instrumentId, queryKind: "daily_history", targetDate: options.snapshotDate });
+          const targetDate = valuation.missingPriceDates?.[instrumentId] ?? options.snapshotDate;
+          if (source && instrument && !listedClosure(source.key, instrument.priceSourceExchange ?? instrument.exchange, targetDate)) {
+            await ensurePriceAcquisition({source:source.key, instrumentId, queryKind:"daily_history", targetDate});
+          }
         }
       }
       throw new SnapshotPendingError(options.snapshotDate);

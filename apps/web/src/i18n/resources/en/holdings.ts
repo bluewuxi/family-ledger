@@ -70,6 +70,7 @@ export default {
   "storedKind": "Stored price",
   "fetchedAt": "Acquired at {{time}} (local time)",
   "missingLatest": "{{instrument}} is missing the latest price",
+  "marketClosedAsOf": "{{instrument}} · {{venue}} closed on {{day}}, using the {{date}} close",
   "fundNavAsOf": "{{instrument}} · NAV as of {{date}}",
   "missingPrevious": "{{instrument}} is missing the previous close",
   "missingFx": "{{instrument}} is missing the valuation exchange rate",

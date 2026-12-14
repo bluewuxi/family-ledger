@@ -299,6 +299,10 @@ UI refinement: filters use draft values and explicit 查询/重置 actions. Appl
 
 Historical cashflow checks are recorded in [release evidence](releases/test-release-history.md#historical-local-verification-observations).
 
+## Currency and closure verification
+
+Use the [implementation plan](plans/2026-12-14-market-closures-and-currency-allocation.md#verification-and-review) for focused and disposable checks. Exercise mixed closures and open sessions, prior-close gaps and activation bounds, then compare signed native balances, saved-rate reconciliation, changed revisions and interrupted FX series. The five-year synthetic fixture times in-memory replay only. Real-login checks include currency tab selection, linked Holdings filters, accessible chart inspection, incomplete history and maintenance diagnostics at every required width.
+
 ## Investment Overview Acceptance
 
 Run typecheck/build and verify:holdings, verify:dashboard, verify:dashboard-quote-timeout, verify:portfolio-trend, verify:portfolio-snapshots, verify:account-purposes, and verify:time-policy. Dashboard verification covers a sold loss followed by a new profitable position, fully closed positions, cash income/fees/tax, internal/external flows, opening entries, exact FX, and unavailable ratios. Trend verification covers snapshot comparison across pagination and filter boundaries. Time-policy verification covers independent live markers without fabricated midpoints and clamped calendar-month date defaults.

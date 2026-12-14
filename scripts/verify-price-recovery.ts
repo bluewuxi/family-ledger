@@ -6,10 +6,19 @@ async function main() {
   const gaps: DuePriceGap[] = ["2026-11-02", "2026-11-03"].map(targetDate => ({ source: "yahoo_finance", instrumentId: "fixture", queryKind: "daily_history", targetDate, sourceSymbol: "TEST", currency: "USD", sourceExchange: "NYSE" }));
   const outcomes: Array<{ status: string; prices?: unknown[] }> = [];
   const repository: PriceRecoveryRepository = {
-    listDuePriceGaps: async () => gaps,
+    listDuePriceGaps: async () => ({rows:gaps, hasMore:false}),
     claimPriceAcquisition: async gap => ({ ...gap, targetDate: gap.targetDate!, leaseToken: gap.targetDate!, attempts: 1 }),
     completePriceAcquisition: async outcome => { outcomes.push(outcome); return true; }
   };
+  // MD-STATUS-001: a closed session never consumes the open date's retry slot.
+  const afterHoliday = await recoverHistoricalPrices({throughDate:"2026-12-28", budgetMs:2000, limit:1, providers:[],
+    repository:{...repository,listDuePriceGaps:async({offset,limit})=>({
+      rows:Array.from({length:offset ? 1 : limit},(_,i)=>({...gaps[0],instrumentId:String(offset+i),sourceExchange:"NASDAQ",targetDate:offset?"2026-12-28":"2026-12-25"})),
+      hasMore:offset===0
+    }),
+      claimPriceAcquisition:async gap=>{assert.equal(gap.targetDate,"2026-12-28");return repository.claimPriceAcquisition(gap);} }});
+  assert.equal(afterHoliday.attempted,1);
+  outcomes.length = 0;
   let calls = 0;
   const result = await recoverHistoricalPrices({ throughDate: "2026-11-03", budgetMs: 2000, repository, providers: [{ source: "yahoo_finance", fetchHistory: async input => {
     calls++; assert.equal(input.fromDate, "2026-11-02"); assert.equal(input.toDate, "2026-11-03");

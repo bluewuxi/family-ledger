@@ -8,9 +8,10 @@ import { useEventCallback } from "../lib/useEventCallback";
 import { observeAsync } from "../lib/observeAsync";
 import { PageBackLink } from "../components/PageBackLink";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import {
+  CURRENCY_CODES,
   SNAPSHOT_DISPLAY_CURRENCIES,
   type HoldingDetailLinkedCashLeg,
   type HoldingDetailSummary,
@@ -44,6 +45,8 @@ const holdingDetailCurrencyStorageKey = "family-ledger.holding-detail.reportingC
 export function HoldingDetailPage() {
   const { language } = useUiLanguage();
   const { accountId, instrumentId } = useParams();
+  const [params] = useSearchParams();
+  const selection = CURRENCY_CODES.find(code => code === params.get("holdingCurrency"));
   const { preferences, loading: preferencesLoading } = usePreferences();
   const [reportingCurrency, setReportingCurrency] = useState<SnapshotDisplayCurrency>("CNY");
   const [currencyInitialized, setCurrencyInitialized] = useState(false);
@@ -97,7 +100,7 @@ const activeCurrency = detail?.reportingCurrency ?? reportingCurrency;
     <section>
       <header className="page-header account-header holding-detail-header">
         <div>
-          <PageBackLink to="/holdings" label={copy("title", language)} />
+          <PageBackLink to={selection ? "/holdings?holdingCurrency=" + selection : "/holdings"} label={copy("title", language)} />
           <PageTitle route="/holdings">{copy("detailTitle", language)}</PageTitle>
           <p>
             {detail

@@ -1,5 +1,6 @@
 import { logDependencyError, logError } from "../utils/errorLogging";
 import Decimal from "decimal.js";
+import { readAllRows } from "./readAllRows";
 import {
   selectPreferredExchangeRateRecord,
   type CreateExchangeRateInput,
@@ -104,6 +105,18 @@ export async function findValuationRateToUsdOnDate(
 
   const rates = selectLatestExchangeRateRecordsByDistinctDates(data.map(mapExchangeRateRow), 1);
   return rates[0] ?? null;
+}
+
+export async function listHistoricalValuationRates(from: string, to: string, currencies: CurrencyCode[]): Promise<ExchangeRateRecord[]> {
+  const db = await getSupabaseAdmin();
+  const [opening, {data, error}] = await Promise.all([
+    listValuationRatesToUsdForDates([from], currencies),
+    readAllRows(db.from("exchange_rates").select(fxRateSelect.replace(", rate,", ", rate::text,"))
+    .eq("rate_type", "valuation").eq("to_currency", "USD").in("from_currency", currencies)
+    .gt("rate_date", from).lte("rate_date", to).order("id").returns<FxRateRow[]>())
+  ]);
+  if (error) throw new Error("Failed to read historical valuation rates.");
+  return opening.concat(data.map(mapExchangeRateRow));
 }
 
 export async function listValuationRatesToUsdUntil(snapshotDate: string): Promise<ExchangeRateRecord[]> {

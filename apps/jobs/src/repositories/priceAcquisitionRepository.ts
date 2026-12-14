@@ -1,4 +1,4 @@
-import type { CreateInstrumentPriceInput, CurrencyCode } from "@family-ledger/shared";
+import { isFundRockPublishedNavInstrument, type CreateInstrumentPriceInput, type CurrencyCode, type PriceSource } from "@family-ledger/shared";
 import { getSupabaseAdmin } from "../db/supabaseServer";
 
 export interface PriceAcquisitionIdentity {
@@ -47,15 +47,30 @@ export async function completePriceAcquisition(input: {
   if (error) throw new Error("Failed to save price acquisition outcome.");
   return data === true;
 }
-/** Old unresolved dates cannot monopolize later work: cooldown is applied in SQL. */
-export async function listDuePriceGaps(input: { throughDate: string; limit: number }): Promise<DuePriceGap[]> {
+/** Mirror list_due_price_gaps ordering and eligibility, paging past its 500-row ceiling.
+ * The existing claim RPC still checks leases and cooldown against the database clock. */
+export async function listDuePriceGaps(input: { throughDate: string; asOf: string; offset: number; limit: number }) {
   const db = await getSupabaseAdmin();
-  const { data, error } = await db.rpc("list_due_price_gaps", { through_date: input.throughDate, batch_limit: input.limit }).returns<Array<{
-    source: string; instrument_id: string; target_date: string; source_symbol: string; currency: CurrencyCode; source_exchange: string | null;
-  }>>();
+  const { data, error } = await db.from("price_acquisition_state")
+    .select("source,instrument_id,target_date,instruments!inner(price_source,price_source_symbol,currency,price_source_exchange,exchange)")
+    .eq("query_kind", "daily_history").lte("target_date", input.throughDate).in("status", ["pending","retry"])
+    .lte("next_attempt_at", input.asOf).or("lease_expires_at.is.null,lease_expires_at.lte." + input.asOf)
+    .eq("instruments.price_update_enabled", true).not("instruments.price_source_symbol", "is", null)
+    .order("next_attempt_at").order("last_attempt_at", {nullsFirst:true}).order("target_date").order("source").order("instrument_id")
+    .range(input.offset, input.offset + input.limit - 1).returns<Array<{
+      source: string; instrument_id: string; target_date: string;
+      instruments: {price_source: PriceSource; price_source_symbol: string; currency: CurrencyCode; price_source_exchange: string | null; exchange: string | null};
+    }>>();
   if (error) throw new Error("Failed to list due price gaps.");
-  const rows = (Array.isArray(data) ? data : []) as Array<{ source: string; instrument_id: string; target_date: string; source_symbol: string; currency: CurrencyCode; source_exchange: string | null }>;
-  return rows.map(row => ({ source: row.source, instrumentId: row.instrument_id, queryKind: "daily_history", targetDate: row.target_date, sourceSymbol: row.source_symbol, currency: row.currency, sourceExchange: row.source_exchange }));
+  const rows: DuePriceGap[] = [];
+  for (const row of data ?? []) {
+    const target = row.instruments;
+    const fund = isFundRockPublishedNavInstrument({priceSource:target.price_source, priceSourceSymbol:target.price_source_symbol});
+    if (row.source !== (fund ? "fundrock" : target.price_source)) continue;
+    rows.push({source:row.source, instrumentId:row.instrument_id, queryKind:"daily_history", targetDate:row.target_date,
+      sourceSymbol:target.price_source_symbol, currency:target.currency, sourceExchange:target.price_source_exchange ?? target.exchange});
+  }
+  return {rows, hasMore:data?.length === input.limit};
 }
 
 export async function countUnresolvedPriceGaps(input: { throughDate: string }): Promise<{ pending: number; needsAttention: number }> {

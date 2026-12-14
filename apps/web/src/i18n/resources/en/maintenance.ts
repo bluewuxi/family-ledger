@@ -1,4 +1,11 @@
 const resource = {
+  dailyCoverage: "Snapshot coverage through {{through}} · Available {{available}} · Pending {{pending}} · Other missing or invalid {{missing}}",
+  coverageDates: "Latest available {{latest}} · Earliest gap {{gap}}",
+  snapshotAttempt: "Scheduled {{time}} · Attempts {{attempts}} · Last result {{status}} · Days published on last successful attempt {{processed}}",
+  snapshotNoEvent: "No correlated scheduled run yet",
+  snapshotUnknown: "Snapshot coverage unavailable",
+  calendarDue: "Missing or expiring market calendars · {{venues}}",
+  closureRequests: "Outstanding source requests · {{total}} covered by the calendar, {{labeled}} with a separate closure label, {{other}} other. These counts are independent of snapshot days.",
   pageTitle: "Data maintenance",
   pageIntro: "Review data sources, exchange rates, prices, snapshots, job logs, backups and recovery guidance.",
   refresh: "Refresh",

@@ -70,6 +70,7 @@ export default {
   "storedKind": "已存储价格",
   "fetchedAt": "获取于 {{time}}（本地时间）",
   "missingLatest": "{{instrument}} 缺少最新价格",
+  "marketClosedAsOf": "{{instrument}} · {{day}} {{venue}} 休市，采用 {{date}} 收盘价",
   "fundNavAsOf": "{{instrument}} · 估值采用 {{date}} 净值",
   "missingPrevious": "{{instrument}} 缺少前一收盘价",
   "missingFx": "{{instrument}} 缺少估值汇率",

@@ -1,4 +1,4 @@
-export type DistributionColorScope = "securities" | "groups" | "accounts";
+export type DistributionColorScope = "securities" | "groups" | "accounts" | "currencies";
 type ColorRow = { id: string; allocationType?: "account" | "instrument" | "group" | "cash" };
 
 function hashId(value: string): number {
@@ -10,6 +10,12 @@ function hashId(value: string): number {
 /** Assign chart-local colors from identity, independently of display order and values. */
 export function buildDistributionColorMap(scope: DistributionColorScope, rows: readonly ColorRow[]): ReadonlyMap<string, string> {
   const result = new Map<string, string>();
+  if (scope === "currencies") {
+    // Keep the same legend across current, exited and focused subsets.
+    const slots = new Map([["NZD",2],["USD",8],["CNY",12],["HKD",11],["GBP",7],["EUR",9]]);
+    for (const row of rows) result.set(row.id, `var(--distribution-${slots.get(row.id) ?? 1})`);
+    return result;
+  }
   const occupied = new Set<number>();
   const hues = new Set<number>();
   const nonCashCount = rows.filter(row => row.id !== "cash" && row.allocationType !== "cash").length;

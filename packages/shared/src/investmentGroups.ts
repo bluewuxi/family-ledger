@@ -21,7 +21,10 @@ export interface GroupDistribution {
   canShowPercentages: boolean;
   reason: "missing_valuation" | "negative_value" | "non_positive_total" | "classification_unavailable" | null;
 }
-export interface InvestmentDashboardSummary extends DashboardSummary { groupDistribution: GroupDistribution }
+export interface InvestmentDashboardSummary extends DashboardSummary {
+  groupDistribution: GroupDistribution;
+  currencyDistribution?: import("./currencyAllocation").CurrencyDistribution;
+}
 
 export type InvestmentGroupInputReason = "invalid_request" | "invalid_revision" | "invalid_name" | "invalid_members" | "duplicate_members";
 export class InvestmentGroupInputError extends Error {

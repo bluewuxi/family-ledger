@@ -18,4 +18,12 @@ assert.equal(carried.value?.amount, "100");
 assert.equal(resolveSnapshotAtOrBefore(history, "2026-10-29").value, null);
 assert.equal(resolveSnapshotAtOrBefore(history, "2026-11-03").isFallback, false);
 assert.equal(resolveSnapshotAtOrBefore([{ snapshotDate: "2026-11-03", valid: false }], "2026-11-03", row => row.valid).value, null);
+// MD-CALENDAR-001: session dates are local to the venue, including adjacent closures.
+assert.equal(previousOpenForClosure("NASDAQ", "2026-12-24"), null);
+assert.equal(previousOpenForClosure("LSE", "2026-12-28"), "2026-12-24");
+assert.equal(previousOpenForClosure("NASDAQ", "2027-01-01"), "2026-12-31");
+assert.equal(previousOpenForClosure("SZSE", "2026-10-07"), "2026-09-30");
+assert.equal(previousOpenForClosure("HKEX", "2026-12-25"), null);
+assert.equal(previousOpenForClosure("NASDAQ", "2030-12-25"), null);
 console.log("Snapshot availability fixtures passed.");
+import { previousOpenForClosure } from "../packages/shared/src/marketCalendar";

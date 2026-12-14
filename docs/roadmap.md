@@ -103,7 +103,7 @@ Deployed to TEST on 2026-10-26 under #113: GitHub CI for `test`/`main`/PR, OIDC 
 - Dashboard account allocation and holding allocation (implemented; securities by account plus pooled cash, with explicit incomplete/negative distribution states)
 - Holding detail page (implemented: account/instrument drill-down with valuation, transactions, dividend summary, linked cash-leg context, and price context)
 - Account detail page (implemented: account-level current value, snapshot trend, holdings, recent transactions, cash balance context, and warnings)
-- Dedicated currency allocation (pending)
+- [Dedicated currency allocation and prospective listed closures](plans/2026-12-14-market-closures-and-currency-allocation.md) implemented locally. Calendar eligibility begins on 2026-12-20. Publication and historical recovery are separate, and visual acceptance is user-deferred.
 
 - Investment overview performance and layout (deployed to test on 2026-10-08, #105): API cumulative profit and asset ratio, shared live valuation for dashboard/holdings, default one-year period-profit tab with an asset-trend tab, full curves and sparse hover nodes, and paginated read-only snapshots in data maintenance. Dashboard authenticated responsive acceptance passed on 2026-10-08; holdings and snapshot-tab visual acceptance remain separate. See [investment overview specification](specs/investment-overview.md).
 - Dashboard display hotfix (deployed to test on 2026-10-08, #106): rounded whole monetary totals, vertical chart cursors with daily tooltips, and bounded recent trades matching the trend panel height with a full-history link. Authenticated responsive visual checks are deferred at the user's request.

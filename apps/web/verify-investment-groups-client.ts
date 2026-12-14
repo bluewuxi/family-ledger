@@ -24,9 +24,18 @@ async function main() {
   const render=(extra={})=>module.exports.InvestmentDistributionPanel({...props,...extra});
   const all=(node:unknown):Element[]=>Array.isArray(node)?node.flatMap(all):node&&typeof node==="object"&&"props" in node?[node as Element,...all((node as Element).props.children)]:[];
   let tree=render();
-  assert.equal(all(tree).filter(e=>e.props.role==="tab").length,2);
+  assert.equal(all(tree).filter(e=>e.props.role==="tab").length,3);
   assert(!all(tree).some(e=>e.props.to));
   const buttons=all(tree).filter(e=>e.props.role==="tab");
+  // FX-VIEW-001: keep URL state and avoid quote retrieval on tab switches.
+  (buttons[2].props.onClick as ()=>void)();tree=render();
+  assert.equal(params.get("distribution"),"currency");
+  const readyCurrency = all(tree).find(e=>"distribution" in e.props)!;
+  const loadingCurrency = all(render({dashboard:null,loading:true})).find(e=>"distribution" in e.props)!;
+  assert.equal(loadingCurrency.type,readyCurrency.type,"Keep focus and period state mounted on reporting changes");
+  assert.equal(loadingCurrency.props.loading,true);
+  assert.equal(all(tree).filter(e=>e.props.role==="tab")[2].props["aria-selected"],true);
+  assert(!all(tree).some(e=>e.props.to));
   (buttons[1].props.onClick as ()=>void)();tree=render();
   assert.equal(params.get("keep"),"yes");assert.equal(params.get("distribution"),"groups");
   assert.equal(calls,0,"Switching tabs must not reload valuations");
