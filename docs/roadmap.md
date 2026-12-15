@@ -1,5 +1,7 @@
 # Roadmap
 
+See the [AI-native workflow optimization roadmap](roadmaps/ai-native-workflow-optimization.md) for Phase 6 priorities and the [first cross-layer evaluation](evaluations/2026-12-15-ai-native-workflow-evaluation.md) for the evidence behind them.
+
 ## Isolated TEST and PROD rollout
 
 Source integration, independent resources and the operational PROD cutover are complete. Accepted main acff1c6839a547024e54660efbb9d67c29b8b7a8 passed CI #75. The actual sequence was disconnected PROD creation with the existing bootstrap, held original-RDB/dependency preparation, old-writer/job/file containment and final capture, two-row reference reconciliation, runtime activation, five-schedule activation and PROD web/API domain connection. See the [plan](plans/2026-12-04-aws-project-environment-isolation.md), [design](specs/2026-12-04-aws-project-environment-isolation-design.md) and [current acceptance](releases/2026-12-08-prod-schedules-and-domains.md).
