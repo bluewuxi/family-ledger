@@ -1,6 +1,6 @@
 # Roadmap
 
-See the [AI-native workflow optimization roadmap](roadmaps/ai-native-workflow-optimization.md) for Phase 6 priorities and the [first cross-layer evaluation](evaluations/2026-12-15-ai-native-workflow-evaluation.md) for the evidence behind them.
+See the [AI-native workflow optimization roadmap](roadmaps/ai-native-workflow-optimization.md) for Phase 6 priorities. The [cross-layer baseline](evaluations/2026-12-15-ai-native-workflow-evaluation.md) and [mobile UI field evaluation](evaluations/2026-12-17-mobile-ui-workflow-evaluation.md) document the evidence so far. The mobile refinement and its follow-up repair count as one product case.
 
 ## Isolated TEST and PROD rollout
 
