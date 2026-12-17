@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-07 (Pacific/Auckland).
 **Status:** Local source integration is complete. Exact pushed-commit and hosted CI acceptance are maintained in [issue #149](https://github.com/bluewuxi/family-ledger/issues/149); this pre-push receipt does not itself establish remote/CI success. AWS provisioning, deployment and runtime acceptance are excluded.
-**Contracts:** [Design](../specs/2026-12-04-aws-project-environment-isolation-design.md#roadmap-and-branch-lifecycle), [R8a plan](../plans/2026-12-04-aws-project-environment-isolation.md#r8a-independent-prod-creation-entry-and-resource-preparation), [delivery scope](../project-workflow.md#delivery-scope-and-workflow), and [operator boundary](../operations/fl-test-rebuild.md#independent-prod-creation-preparation).
+**Contracts:** [Design](../specs/2026-12-04-aws-project-environment-isolation-design.md#roadmap-and-branch-lifecycle), [R8a plan](../plans/2026-12-04-aws-project-environment-isolation.md#r8a-independent-prod-creation-entry-and-resource-preparation), [delivery scope](../operations/project-workflow-procedures.md#delivery-scope-and-workflow), and [operator boundary](../operations/fl-test-rebuild.md#independent-prod-creation-preparation).
 
 ## Source reconciliation and integration
 

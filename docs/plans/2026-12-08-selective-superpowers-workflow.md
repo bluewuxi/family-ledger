@@ -6,7 +6,7 @@
 **Tracking:** [Issue #151](https://github.com/bluewuxi/family-ledger/issues/151); this supplement stays within that selective-workflow initiative.
 **Goal:** Let the project select only necessary engineering capabilities and reviews, with accurate main/test release ownership and unchanged data/authorization safeguards.
 **Architecture:** Keep the existing ledger-workflow entry and maintained Project Workflow as the policy owner. At the time of this plan, selected upstream methods were optional inputs; installation scope, skill discovery and task orchestration were separate concerns. Current work uses repository-native skills and does not assume that plugin.
-**Contracts:** [Root rules](../../AGENTS.md), [workflow selection](../project-workflow.md#workflow-selection), [review](../project-workflow.md#review), [compatibility](../project-workflow.md#client-and-skill-compatibility), [deployment](../deployment.md#branch-and-release-ownership), [Superpowers operations](../releases/superpowers-history.md) and [coding environment](../operations/coding-environment.md).
+**Contracts:** [Root rules](../../AGENTS.md), [workflow selection](../project-workflow.md#workflow-selection), [review](../project-workflow.md#review), [compatibility](../operations/project-workflow-procedures.md#client-and-skill-compatibility), [deployment](../deployment.md#branch-and-release-ownership), [Superpowers operations](../releases/superpowers-history.md) and [coding environment](../operations/coding-environment.md).
 
 ## Scope and accepted decisions
 

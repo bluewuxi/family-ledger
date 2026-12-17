@@ -14,7 +14,7 @@ The Adminis inputs are manually obtained evidence for specified historical dates
 
 **Tech stack:** Existing strict TypeScript, `decimal.js`, Supabase server clients, shared snapshot calculations, and reviewed fixture scripts.
 
-**Spec/contract owners:** [Market data and snapshot recovery](../specs/market-data-and-snapshot-recovery.md), [market data](../data-model.md#market-data-foundation), [snapshot persistence](../data-model.md#portfolio-valuation-snapshots), [investment overview](../specs/investment-overview.md#snapshot-recovery), [time policy](../time-policy.md), [architecture](../architecture.md#code-organization), and [workflow](../project-workflow.md#client-and-skill-compatibility). This draft proposes a narrow amendment to the current FundRock-provider-only qualification; it does not change those maintained contracts yet.
+**Spec/contract owners:** [Market data and snapshot recovery](../specs/market-data-and-snapshot-recovery.md), [market data](../data-model.md#market-data-foundation), [snapshot persistence](../data-model.md#portfolio-valuation-snapshots), [investment overview](../specs/investment-overview.md#snapshot-recovery), [time policy](../time-policy.md), [architecture](../architecture.md#code-organization), and [workflow](../operations/project-workflow-procedures.md#client-and-skill-compatibility). This draft proposes a narrow amendment to the current FundRock-provider-only qualification; it does not change those maintained contracts yet.
 
 ## Confirmed context and scope
 

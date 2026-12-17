@@ -142,7 +142,7 @@ For the approved policy, update the maintained data-model/recovery/investment co
 
 ## Future delivery and acceptance boundary
 
-Implementation approval would authorize local changes and checks only under [delivery scope](../project-workflow.md#delivery-scope-and-workflow). Subsequent issue/commit/push work and independent TEST infrastructure application/registration require their applicable authorization. New S3/IAM/runtime settings cannot pass ordinary code-only automatic delivery.
+Implementation approval would authorize local changes and checks only under [delivery scope](../operations/project-workflow-procedures.md#delivery-scope-and-workflow). Subsequent issue/commit/push work and independent TEST infrastructure application/registration require their applicable authorization. New S3/IAM/runtime settings cannot pass ordinary code-only automatic delivery.
 
 After separately authorized operator rollout, coordinate under the existing TEST lock/no-overlapping-run procedure and independently verify/register the final committed infrastructure manifest. Confirm live bucket privacy, encryption, lifecycle, IAM, and Lambda configuration; do not bypass a blocked automatic release. Observe the next normal scheduled fetch, or request separate manual-invocation authorization. Verify its archive can be downloaded and replayed with a matching hash and that prices use the provider's actual date. Record lifecycle configuration evidence; do not claim a three-month elapsed-deletion test was performed. Existing historical gaps remain separate.
 

@@ -57,7 +57,7 @@ Use the full executable path or temporarily add its bin directory to PATH. Read 
 
 ## Delivery scope and workflow
 
-Implementation requests, including "finish" or "complete the task," stop after changes, applicable validation, and a summary. They do not authorize issue creation, commit, push, or deployment. Existing explicit authorization persists within its scope; do not ask repeatedly.
+Implementation or “finish” requests alone stop after changes, applicable validation, review and a summary. Apply [issue and branch checkpoints](../project-workflow.md#issue-and-branch-checkpoints) when the user confirms a formal design or plan or authorizes a commit, including a necessary commit covered by the requested delivery. Preparing a proposed commit for review alone grants no issue write or commit. Preserve existing authorization and explicit limits without repeated questions.
 
 Before requesting operation authorization, prepare the concrete reviewable scope under its owning runbook: exact change/deletion and retention targets, required IAM delta, temporary-policy revocation, locks, failure/recovery boundaries and acceptance checks. Reuse explicit authorization already covering those effects. Newly discovered permissions, data changes, force deletion or recovery outside that scope remain separate decisions; preparing a package does not grant blanket failure-repair authority. Continue authorized preparation and unaffected work before presenting the unresolved boundary.
 
@@ -65,14 +65,37 @@ Task-branch commits are development history, not release acceptance. All changes
 
 | Request | Authorized scope |
 | --- | --- |
-| Commit | Validate/review, reuse the task issue or create one if absent, and commit locally on its task branch with `Refs`; no push or integration. A direct-maintenance-branch request must satisfy its explicit-exception and promotion rules. |
-| Push the task branch | Necessary validation, issue/commit preparation and push of the named/current task branch; no integration into `test`, PR creation or deployment is implied. Track only applicable configured checks, subject to the documentation endpoint. Clarify a genuinely ambiguous target. |
-| Push to test / deliver to TEST | Includes necessary task commit preparation and ownership-aware integration of that task scope into `test`, then its authorized push and configured CI/automatic TEST delivery. The documentation endpoint still applies unless tracking/qualification was requested. Main promotion and PROD publication remain separate. |
+| Commit | Validate and review, apply the [issue and branch checks](../project-workflow.md#issue-and-branch-checkpoints) and commit locally with `Refs`. No push or integration. A direct maintenance-branch request must satisfy its explicit exception and promotion rules. |
+| Push the task branch | Necessary validation, issue checks, any required authorized task commit and push of the named/current task branch; no integration into `test`, PR creation or deployment is implied. Track only applicable configured checks, subject to the documentation endpoint. Clarify a genuinely ambiguous target. |
+| Push to test / deliver to TEST | Includes any necessary task commit within the authorized scope and ownership-aware integration of that task scope into `test`, then its authorized push and configured CI/automatic TEST delivery. The documentation endpoint still applies unless tracking/qualification was requested. Main promotion and PROD publication remain separate. |
 | Default delivery workflow | Execute the TEST sequence below. Main promotion and PROD publication require their separate explicit scope. |
 | Deploy current version to TEST | Deploy the identified committed version through the existing mechanism; do not include uncommitted edits. Clarify which version if unclear. |
 | Release/ship without a clear environment | Clarify the target before deployment. PROD uses its main-only automatic publisher only after separate activation; before that, it remains operator-run. |
 
 Authorization to push `test` includes its configured automatic TEST deployment. It does not include applying migrations, data repairs, independent infrastructure/configuration changes, enabling automation, or manual deployment/bootstrap/recovery. Obtain separate explicit authorization for those operations, respecting existing verification, registration, and lock requirements. If automation is disabled, blocked, or fails, diagnose and report; do not bypass gates or silently replace it with manual deployment. Read-only diagnosis and ordinary local fixes remain within the authorized task; do not push a new corrective commit without push authorization covering it.
+
+### Delivery examples and dependent tasks
+
+“Push the reviewed task branch only and leave the issue open” selects the task-branch endpoint. “Deliver A and B to TEST, verify the exact CI and publisher results, then close the covered issues after qualification” includes the named batch and closure. These examples are optional. A generic TEST push alone gives no closure authority.
+
+If B started on A, distinguish B's changes since its recorded base from inherited changes absent from current `test`. Compare the actual candidate, including already integrated work and branch-specific workflows. Later commits on A do not enter B automatically. A branch base grants no permission to publish its ancestors.
+
+- For B alone, exclude unapproved changes and revalidate the resulting candidate. If B requires unaccepted A, resolve the dependency and delivery scope before integrating.
+- For an authorized A+B batch, review and validate the combined candidate. Qualify the exact integrated TEST commit and associate its evidence with each covered issue. Preserve TEST gates and obtain separate main-promotion authority.
+
+### Commit attribution
+
+For every authorized AI-assisted commit, including local-only commits on existing branches, add one `AI-Agent: <agent name>` trailer per distinct coding agent known to have contributed to that commit. Keep the Git author and committer identities unchanged. Use the actual issue number in `Refs #<issue-number>` and separate the final trailer block with a blank line.
+
+```text
+Document the task branch convention
+
+Refs #123
+
+AI-Agent: Codex
+```
+
+For shared work, add the other agent on its own line in the same block, for example `AI-Agent: OpenCode`. A subsequent OpenCode-only commit carries only that agent, even on a `codex/*` branch. Omit the trailer for wholly human work. Use observed participation in this commit, never a branch prefix, previous attribution, model or session ID. This declaration cannot authenticate the operator. Preserve earlier commits and unrelated trailers.
 
 ### Documentation-only delivery endpoint
 
@@ -85,11 +108,11 @@ Do not poll, diagnose, cancel, rerun or repair background CI/CD solely to comple
 Default TEST delivery sequence (execute only under the applicable delivery/branch authorization):
 
 1. Run validation and review `git status --short` and `git diff` to confirm intended changes.
-2. Reuse the existing task issue, or create one with `gh issue create` if absent, summarizing the task and validation/deployment plan.
-3. Commit on the task branch with `Refs #<issue-number>`. Do not use automatic closing keywords such as `Fixes`; issue closure follows verification.
+2. Apply the [issue and branch checkpoints](../project-workflow.md#issue-and-branch-checkpoints). Reuse confirmed matches. Resolve missing items before commit and summarize the validation and deployment plan when creating an issue.
+3. Commit on the task branch with `Refs #<issue-number>` and follow [commit attribution](#commit-attribution). Do not use automatic closing keywords such as `Fixes`; issue closure follows verification.
 4. Under TEST integration authorization, reconcile the exact task/test refs and scope, preserve unrelated work and branch-specific CI/CD, integrate into `test`, then push with `git push origin test`. Stop after the requested Git operation if integration/push is not authorized; do not infer authority from a task-branch commit or push.
 5. For documentation-only delivery, stop at the endpoint above unless further tracking/qualification was requested. Otherwise wait for GitHub CI and automatic TEST deployment; do not run a duplicate local deployment. Inspect workflow results, summaries, and deployment checks before reporting verified release success.
-6. Close the issue only after deployment verification succeeds, or after the documented documentation-only skip evidence below. Report authenticated visual acceptance separately.
+6. Under default delivery or explicit closure authority, close only issues whose agreed scope is complete after verified publication or the documented skip below. Leave a broader project issue open while phases remain. Report authenticated visual acceptance separately.
 
 Before later main promotion, inspect the exact accepted test/main refs and integration range, preserve branch-specific CI/CD targets and independently owned work, and exclude unaccepted changes. Do not merge an entire divergent main checkout into test merely to move a local patch, or assume main/test workflow files must become identical. Moving uncommitted work from another checkout needs an ownership-aware handoff to the existing test checkout and fresh validation of changed candidate inputs. No merge, cherry-pick, branch switch, push or force-reset follows from this guidance alone.
 
@@ -97,7 +120,15 @@ GitHub CLI authentication is expected to be available. [TEST automatic deploymen
 
 A documentation/instruction/client-only deployment skip is accepted only when the actual workflow policy/run establishes it; see [publisher behavior](../test-auto-deployment.md#isolated-test-publication). For an authorized issue-closure or release-qualification task using that skip, require applicable local checks/review, successful CI `build` and the expected publisher skip for the exact pushed commit. Narrative-only changes may use the narrower lightweight CI classification; instruction/skill/client-configuration changes still require full CI. Record commit/run evidence and distinguish "CI/CD skipped: documentation only" from "deployment skipped: documentation, instructions or client configuration only" without claiming omitted checks or deployment passed. An unexplained skip, disabled automation or failed/blocked run is not this exception. The bounded documentation endpoint above does not require fetching these results and grants no automatic issue closure or main promotion.
 
+### Finding release evidence
+
+Follow the plan's tracking link or the task commit's `Refs` to the issue. Match the integrated SHA, ref and environment to the workflow run and relevant attempt. Check the build, applicable publisher jobs and summary. A later green run or an identical tree alone cannot prove publication. For example, the [#156 evidence](../evaluations/2026-12-15-ai-native-workflow-evaluation.md#case-and-evidence) links TEST `3fd0f6a` and PROD `47ba53d` to distinct successful runs with visual acceptance deferred.
+
+Use [existing records](../project-workflow.md#documentation-maintenance) within scope. Link dated release evidence when updating the plan. Report results learned after push in the final response without adding an unauthorized receipt commit or issue comment. At the bounded documentation endpoint, report the confirmed ref and untracked status without fetching workflow results.
+
 ## Completion reporting
+
+When useful, identify the integrated scope, outstanding acceptance and retained local work in the existing report. Treat local branches, remote branches and worktrees as separate cleanup targets. Neither ancestry, upstream configuration, issue closure nor release success authorizes removal.
 
 - Implementation: report applicable checks passed, failed, or blocked. Documentation-only work uses semantic/consistency/link/diff checks and skill validation when applicable; code changes require typecheck/build and affected focused checks. Mixed changes require both. Read-only analysis does not require build checks.
 - Deployment: report not requested, not tracked/unverified under the documentation-only endpoint, passed for an identified commit, legitimately skipped for documentation only, failed, or blocked. Observed release outcomes require workflow evidence; push completion alone is not deployment acceptance.
