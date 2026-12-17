@@ -1,3 +1,4 @@
+import { MaintenanceFilters, MaintenanceTableScroll } from "./MaintenanceFilters";
 import { useTranslation } from "react-i18next";
 import { useUiLanguage } from "../i18n/LanguageProvider";
 import { describeUiError, translateUiError, type UiErrorDescriptor } from "../i18n/uiErrors";
@@ -21,7 +22,7 @@ function initialFilters() {
 }
 type ErrorLogError = UiErrorDescriptor | { key: "errorRangeInvalid" } | { key: "errorDatesInvalid" };
 
-export function ApiErrorsTab({ refreshVersion }: { refreshVersion: number }) {
+export function ApiErrorsTab({ onBusy, refreshVersion }: { onBusy?: (busy: boolean) => void; refreshVersion: number }) {
   const { t } = useTranslation("maintenance");
   const { language, displayLocale } = useUiLanguage();
   const dateTime = (value: string | null) => formatLocalDateTime(value, "-", undefined, language);
@@ -40,6 +41,11 @@ export function ApiErrorsTab({ refreshVersion }: { refreshVersion: number }) {
   const [detailError, setDetailError] = useState<UiErrorDescriptor | null>(null);
   const [status, setStatus] = useState<ApiErrorTrackingStatus>("open"), [notes, setNotes] = useState("");
   const request = useRef(0), detailRequest = useRef(0);
+
+  useEffect(() => {
+    onBusy?.(loading || querying || saving);
+    return () => onBusy?.(false);
+  }, [onBusy, loading, querying, saving]);
 
   useEffect(() => {
     const id = ++request.current;
@@ -96,6 +102,7 @@ export function ApiErrorsTab({ refreshVersion }: { refreshVersion: number }) {
   return <section className="data-maintenance-panel api-errors-panel">
     <h2>{t("errorLog")}</h2>
     <p>{t("errorIntro")}</p>
+    <MaintenanceFilters values={[allSaved ? t("errorAllSaved") : activeFilters.from, !allSaved && activeFilters.to, activeFilters.path, activeFilters.status && t(labels[activeFilters.status as ApiErrorTrackingStatus])]}>
     <form className="snapshot-filters api-error-filters" onSubmit={apply}>
       <label>{t("errorStartLocal")}<input required type="datetime-local" value={filters.from} onChange={e => setFilters({ ...filters, from: e.target.value })} /></label>
       <label>{t("errorEndLocal")}<input required type="datetime-local" value={filters.to} onChange={e => setFilters({ ...filters, to: e.target.value })} /></label>
@@ -106,16 +113,17 @@ export function ApiErrorsTab({ refreshVersion }: { refreshVersion: number }) {
       <button className="primary-button" disabled={loading || querying || !filters.from || !filters.to} type="button" onClick={() => observeAsync(queryLogs())}>{t("errorQuery")}</button>
       {query?.nextCursor ? <button className="secondary-button" disabled={querying} type="button" onClick={() => observeAsync(queryLogs(true))}>{t("errorContinue")}</button> : null}
     </form>
+    </MaintenanceFilters>
     {queryRange ? <p>{t(query?.nextCursor ? "errorRangeContinued" : "errorRange", { from: dateTime(queryRange.from), to: dateTime(queryRange.to) })}</p> : null}
     {notice ? <p className="form-success" role="status">{t(notice.nextCursor ? "errorMoreObserved" : "errorObservationComplete", { observed: new Intl.NumberFormat(displayLocale).format(notice.observed) })}</p> : null}
     {error ? <p className="form-error" role="alert">{error.key === "errorRangeInvalid" || error.key === "errorDatesInvalid" ? t(error.key) : translateUiError(error, language)}</p> : null}
-    <div className="table-wrap"><table className="api-errors-table"><thead><tr><th>{t("errorSummaryEndpoint")}</th><th>{t("errorFirstSeen")}</th><th>{t("errorLastSeen")}</th><th>{t("errorObservedCount")}</th><th>{t("status")}</th><th>{t("actions")}</th></tr></thead><tbody>
+    <MaintenanceTableScroll><table className="api-errors-table"><thead><tr><th>{t("errorSummaryEndpoint")}</th><th>{t("errorFirstSeen")}</th><th>{t("errorLastSeen")}</th><th>{t("errorObservedCount")}</th><th>{t("status")}</th><th>{t("actions")}</th></tr></thead><tbody>
       {loading ? <tr><td colSpan={6}>{t("errorLoading")}</td></tr> : error ? <tr><td colSpan={6}>{t("errorLoadFailed")}</td></tr> : !page.items.length ? <tr><td colSpan={6}>{t("errorEmpty")}</td></tr> : page.items.map(group => <tr key={group.id}>
         <td><strong>{group.summary}</strong><br /><span>{group.method} {group.path || t("errorUnknownEndpoint")}</span><br /><small>{group.operation}</small></td>
         <td>{dateTime(group.firstSeenAt)}</td><td>{dateTime(group.lastSeenAt)}</td><td>{new Intl.NumberFormat(displayLocale).format(group.observedCount)}</td>
         <td>{t(labels[group.status])}{group.recurring ? <><br /><span>{t("errorRecurring")}</span></> : null}</td><td><button className="secondary-button" type="button" onClick={() => open(group)}>{t("errorViewHandle")}</button></td>
       </tr>)}
-    </tbody></table></div>
+    </tbody></table></MaintenanceTableScroll>
     <PaginationControls pagination={page.pagination} loading={loading || querying || error !== null} onPageChange={setOffset} />
     <Drawer title={t("errorDetails")} subtitle={selected?.summary} open={selected !== null} onClose={() => { if (!saving) { detailRequest.current++; setSelected(null); } }} footer={<button className="primary-button" type="button" disabled={saving} onClick={() => observeAsync(save())}>{saving ? t("errorSaving") : t("errorSave")}</button>}>
       {selected ? <div className="api-error-detail">

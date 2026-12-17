@@ -43,7 +43,7 @@ export function InvestmentDistributionPanel({dashboard,loading,isAdmin,onRetry}:
       {active === "currency" ? <CurrencyPanel loading={loading} distribution={dashboard?.currencyDistribution} />
         : loading ? <LoadingBlock label={copy("loadingDistribution", language)} />
         : unavailable ? <div role="alert"><p>{copy("groupUnavailable", language)}</p><button className="secondary-button" type="button" onClick={onRetry}>{copy("retry", language)}</button></div>
-        : <DistributionPanel key={active} colorScope={active} title={copy(active, language)} embedded
+        : <DistributionPanel currency={dashboard?.reportingCurrency} key={active} colorScope={active} title={copy(active, language)} embedded
             rows={groups ? distribution?.rows ?? [] : dashboard?.holdingAllocations ?? []} total={dashboard?.totalAssets}
             loading={false} validity={groups ? distribution?.canShowPercentages : undefined} reason={groups ? distribution?.reason : undefined} />}
     </section>

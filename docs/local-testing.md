@@ -132,6 +132,12 @@ Use the dedicated `test@example.com` identity for shared TEST feature acceptance
 
 Use the application login with operator-provisioned credentials. Password changes are self-service with the current password; recovery is an administrator reset. See [auth recovery](operations/auth-recovery.md). User setup, password resets against shared TEST, migrations and infrastructure changes require their separate authorization. Existing viewer/admin endpoint exceptions remain in force.
 
+## Mobile investment fixtures
+
+On DEV loopback open `/fixtures/i18n-phase3.html?mobile=dense&distributionScenario=dense`. Step back from live to the same-day close and then a carried day. Check both tabs, tap and drag, cancel a gesture, return to latest and pin a small row. Clear near the ring. Inspect the request list for inspection-only reads.
+
+Open `/fixtures/i18n-phase4.html?page=/data-maintenance&mobile=dense`. Compare admin, `&role=viewer` and `&role=viewer&scope=selected` with eight, seven and two categories. Selected scope starts with snapshots and must skip sources and instruments. Compare the twentieth row with the next page. Change a draft, collapse and refresh. Confirm one read with the applied criteria. Switch away during `mobile=slow` and use `mobile=error` for failed snapshots and FX with a start date. Inspect synthetic request paths for unexpected writes. These isolated scenarios supplement authenticated acceptance.
+
 ## Authenticated browser acceptance
 
 Use [completion reporting](operations/project-workflow-procedures.md#completion-reporting) to determine UI applicability for pure repairs and mixed data/UI work. This section owns the login and viewport procedure when acceptance applies.

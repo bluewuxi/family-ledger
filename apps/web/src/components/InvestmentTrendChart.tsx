@@ -2,8 +2,9 @@ import { useUiLanguage } from "../i18n/LanguageProvider";
 import { dashboardCopy as copy } from "../i18n/investmentCopy";
 import { getDisplayLocale, type UiLanguage } from "../i18n/language";
 import { formatCalendarDate } from "../lib/timeFormat";
-import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
-import { Area, AreaChart, CartesianGrid, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useNarrowScreen } from "../lib/useNarrowScreen";
+import { usePlotArea, useXAxisScale, useYAxisScale, Area, AreaChart, CartesianGrid, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { GainColorScheme } from "@family-ledger/shared";
 import { buildProfitChartData, isSyntheticTrendDate, type TrendChartPoint, type ProfitChartPoint } from "../lib/trendChartData";
 import { buildColorSplitProfitChartData, buildColorSplitTrendChartData } from "../lib/trendChartSeries";
@@ -33,7 +34,7 @@ type ChartToneStyle = CSSProperties & {
   "--color-chart-negative": string;
 };
 
-export function InvestmentTrendChart({ points, view, gainColorScheme }: { points: TrendChartPoint[]; view: "profit" | "assets"; gainColorScheme: GainColorScheme }) {
+export function InvestmentTrendChart({ points, view, gainColorScheme, currency }: { currency: string; points: TrendChartPoint[]; view: "profit" | "assets"; gainColorScheme: GainColorScheme }) {
   const { language } = useUiLanguage();
   const gradientPrefix = useId().replaceAll(":", "");
   const profitChartData = useMemo(() => buildProfitChartData(points), [points]);
@@ -42,8 +43,35 @@ export function InvestmentTrendChart({ points, view, gainColorScheme }: { points
   const trendValueDomain = getTrendValueDomain(points);
   const profitValueTicks = getProfitValueTicks(getProfitValueDomain(profitChartData));
   const profitAxisDomain: [number, number] = [profitValueTicks[0] ?? 0, profitValueTicks.at(-1) ?? 1];
-  const hoverDates = new Set((view === "assets" ? points : profitChartData).map(point => point.date));
-  return <div style={getChartToneStyle(gainColorScheme)}>
+  const narrow = useNarrowScreen();
+  const [selection, setSelection] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const valid = useMemo(() => view === "assets"
+    ? points.filter(p => Number.isFinite(p.liveValue ?? p.snapshotValue))
+    : profitChartData.filter(p => Number.isFinite(p.profitValue)), [view, points, profitChartData]);
+  const hoverDates = new Set(valid.map(p => p.date));
+  const saved = valid.findIndex(p => selectionKey(p) === selection);
+  if (selection !== null && saved < 0) setSelection(null);
+  const index = preview === null ? saved : valid.findIndex(p => p.date === preview);
+  const current = index < 0 ? valid.length - 1 : index;
+  const point = valid[current];
+  const inspection = narrow && point ? <TrendCursor points={valid} selected={point} preview={setPreview} select={p => {
+    setPreview(null);
+    setSelection(selectionKey(p));
+  }} /> : null;
+  const axis = narrow ? 50 : 72;
+  return <div className="trend-plot" style={{ ...getChartToneStyle(gainColorScheme), touchAction: inspection ? "pan-y pinch-zoom" : undefined }}>
+    {narrow && point && <div className="trend-reader">
+      <button type="button" aria-label={copy("earlierPoint", language)} disabled={!current} onClick={() => setSelection(selectionKey(valid[current - 1]))}>‹</button>
+      <div aria-live="polite" aria-busy={preview !== null} aria-atomic="true">
+        <span>{formatCalendarDate(point.date.replace("__live_endpoint__", ""), "-", language)}{"liveValue" in point ? point.liveValue != null && copy("liveSuffix", language) : point.isSynthetic && copy("liveSuffix", language)}</span>
+        <strong>{copy(view === "profit" ? "periodProfit" : "netAssets", language)} {view === "profit" ? formatSignedTooltipMoney(point.value, language) : formatTooltipMoney(point.value, language)} {currency}</strong>
+        {"totalInvestment" in point && <span>{copy("netInvestment", language)} {point.totalInvestment == null ? "—" : formatTooltipMoney(point.totalInvestment, language)}</span>}
+        {point.snapshotDate && point.snapshotDate !== point.date && <span>{copy("carried", language, {date: formatCalendarDate(point.snapshotDate, "-", language)})}</span>}
+      </div>
+      <button type="button" aria-label={copy("laterPoint", language)} disabled={current === valid.length - 1} onClick={() => setSelection(selectionKey(valid[current + 1]))}>›</button>
+      <button type="button" disabled={current === valid.length - 1} onClick={() => setSelection(null)}>{copy("latestPoint", language)}</button>
+    </div>}
     {view === "assets" ? (
       <ResponsiveContainer width="100%" height={280}>
     <AreaChart data={colorSplitTrendChartData} margin={{ top: 16, right: 18, bottom: 8, left: 0 }}>
@@ -62,14 +90,14 @@ export function InvestmentTrendChart({ points, view, gainColorScheme }: { points
         </linearGradient>
       </defs>
       <CartesianGrid stroke="var(--color-chart-grid)" vertical={false} />
-      <XAxis dataKey="date" tickFormatter={value => formatTrendTickDate(value, language)} tickLine={false} />
+      <XAxis minTickGap={narrow ? 16 : 5} fontSize={narrow ? 12 : undefined} dataKey="date" tickFormatter={value => formatTrendTickDate(value, language)} tickLine={false} />
       <YAxis
         domain={trendValueDomain}
         tickFormatter={(value: number) => formatCompactMoney(value)}
         tickLine={false}
-        width={72}
+        width={axis} fontSize={narrow ? 12 : undefined}
       />
-      <Tooltip cursor={{ stroke: "var(--color-border-strong)", strokeWidth: 1 }} content={({ active, payload, label }) => <TrendHoverTooltip active={active} payload={payload} label={label} dates={hoverDates} profit={false} />} />
+      {!narrow && <Tooltip cursor={{ stroke: "var(--color-border-strong)", strokeWidth: 1 }} content={({ active, payload, label }) => <TrendHoverTooltip active={active} payload={payload} label={label} dates={hoverDates} profit={false} />} />}
       <Area
         isAnimationActive={false}
         type="stepAfter"
@@ -140,6 +168,7 @@ export function InvestmentTrendChart({ points, view, gainColorScheme }: { points
       <Line dataKey="carriedValue" type="linear" stroke="var(--color-surface)" strokeWidth={5} dot={false} activeDot={false} isAnimationActive={false} tooltipType="none" connectNulls={false} />
       <Line dataKey="carriedValue" type="linear" stroke="var(--color-muted)" strokeWidth={2.8} strokeDasharray="5 4" dot={false} activeDot={false} isAnimationActive={false} tooltipType="none" connectNulls={false} />
 
+      {inspection}
     </AreaChart>
       </ResponsiveContainer>
     ) : (
@@ -156,16 +185,16 @@ export function InvestmentTrendChart({ points, view, gainColorScheme }: { points
         </linearGradient>
       </defs>
       <CartesianGrid stroke="var(--color-chart-grid)" vertical={false} />
-      <XAxis dataKey="date" tickFormatter={value => formatTrendTickDate(value, language)} tickLine={false} />
+      <XAxis minTickGap={narrow ? 16 : 5} fontSize={narrow ? 12 : undefined} dataKey="date" tickFormatter={value => formatTrendTickDate(value, language)} tickLine={false} />
       <YAxis
         domain={profitAxisDomain}
         ticks={profitValueTicks}
         tickFormatter={(value: number) => formatCompactMoney(value)}
         tickLine={false}
-        width={72}
+        width={axis} fontSize={narrow ? 12 : undefined}
       />
       <ReferenceLine y={0} stroke="var(--color-chart-grid)" strokeWidth={1.4} />
-      <Tooltip cursor={{ stroke: "var(--color-border-strong)", strokeWidth: 1 }} content={({ active, payload, label }) => <TrendHoverTooltip active={active} payload={payload} label={label} dates={hoverDates} profit={true} />} />
+      {!narrow && <Tooltip cursor={{ stroke: "var(--color-border-strong)", strokeWidth: 1 }} content={({ active, payload, label }) => <TrendHoverTooltip active={active} payload={payload} label={label} dates={hoverDates} profit={true} />} />}
       <Area
         isAnimationActive={false}
         type="monotone"
@@ -193,6 +222,7 @@ export function InvestmentTrendChart({ points, view, gainColorScheme }: { points
       <Line dataKey="carriedValue" type="linear" stroke="var(--color-surface)" strokeWidth={5} dot={false} activeDot={false} isAnimationActive={false} tooltipType="none" connectNulls={false} />
       <Line dataKey="carriedValue" type="linear" stroke="var(--color-muted)" strokeWidth={2.8} strokeDasharray="5 4" dot={false} activeDot={false} isAnimationActive={false} tooltipType="none" connectNulls={false} />
 
+      {inspection}
     </AreaChart>
       </ResponsiveContainer>
     )}
@@ -367,13 +397,79 @@ function renderTrendHoverDot(props: unknown, dates: Set<string>): ReactNode {
 function TrendHoverTooltip({ active, payload, label, dates, profit }: { active?: boolean; payload?: readonly { payload?: unknown }[]; label?: unknown; dates: Set<string>; profit: boolean }) {
   const { language } = useUiLanguage();
   if (!active || typeof label !== "string" || !dates.has(label)) return null;
-  const point = payload?.[0]?.payload as { value?: number | null; totalInvestment?: number | null; snapshotDate?: string } | undefined;
+  const point = payload?.[0]?.payload as { value?: number | null; totalInvestment?: number | null; snapshotDate?: string; isSynthetic?: boolean } | undefined;
   if (!point || point.value == null) return null;
   const separator = language === "zh-CN" ? "：" : ": ";
   return <div style={{ ...chartTooltipContentStyle, padding: "10px 12px" }}>
-    <div style={chartTooltipLabelStyle}>{formatCalendarDate(label.replace("__live_endpoint__", ""), "-", language)}{label.startsWith("__live_endpoint__") ? copy("liveSuffix", language) : ""}</div>
+    <div style={chartTooltipLabelStyle}>{formatCalendarDate(label.replace("__live_endpoint__", ""), "-", language)}{point.isSynthetic ? copy("liveSuffix", language) : ""}</div>
     {point.snapshotDate && point.snapshotDate !== label ? <div>{copy("carried", language, {date:formatCalendarDate(point.snapshotDate, "-", language)})}</div> : null}
     <div style={chartTooltipItemStyle}>{profit ? copy("periodProfit", language) : copy("netAssets", language)}{separator}{profit ? formatSignedTooltipMoney(point.value, language) : formatTooltipMoney(point.value, language)}</div>
     {!profit && point.totalInvestment != null ? <div>{copy("netInvestment", language)}{separator}{formatTooltipMoney(point.totalInvestment, language)}</div> : null}
   </div>;
+}
+
+type CursorPoint = TrendChartPoint | ProfitChartPoint;
+
+function selectionKey(point: CursorPoint) {
+  return point.isSynthetic ? "live/" + point.date : point.date;
+}
+
+function TrendCursor({ points, selected, preview, select }: {
+  points: CursorPoint[];
+  selected: CursorPoint;
+  preview: (date: string | null) => void;
+  select: (point: CursorPoint) => void;
+}) {
+  const start = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
+  function cancel() {
+    start.current = null;
+    preview(null);
+  }
+  const area = usePlotArea();
+  const x = useXAxisScale();
+  const y = useYAxisScale();
+  const cx = x?.(selected.date);
+  if (!area || !x || !y || cx == null) return null;
+  function pick(event: React.PointerEvent<SVGRectElement>) {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (!box.width || !area || !x) return;
+    const target = area.x + (event.clientX - box.left) * area.width / box.width;
+    let low = 0, high = points.length - 1;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      const midpoint = ((x(points[mid].date) ?? 0) + (x(points[mid + 1].date) ?? 0)) / 2;
+      if (target < midpoint) high = mid;
+      else low = mid + 1;
+    }
+    return points[low];
+  }
+  return <g>
+    <line x1={cx} x2={cx} y1={area.y} y2={area.y+area.height} stroke="var(--color-muted)" strokeDasharray="3 3" />
+    {(!selected.snapshotDate || selected.snapshotDate === selected.date) && <circle cx={cx} cy={y(selected.value)} r={5} fill="var(--color-text)" stroke="var(--color-surface)" strokeWidth={2} />}
+    <rect {...area} fill="transparent"
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return cancel();
+        start.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={event => {
+        const origin = start.current;
+        if (!origin || origin.id !== event.pointerId) return;
+        if (!origin.dragging) {
+          const dx = Math.abs(event.clientX - origin.x), dy = Math.abs(event.clientY - origin.y);
+          if (Math.max(dx, dy) < 6) return;
+          if (dy >= dx) return cancel();
+          origin.dragging = true;
+        }
+        preview(pick(event)?.date ?? null);
+      }}
+      onPointerUp={event => {
+        if (start.current?.id !== event.pointerId) return;
+        const target = pick(event);
+        cancel();
+        if (target) select(target);
+      }}
+      onPointerCancel={cancel}
+      onLostPointerCapture={cancel} />
+  </g>;
 }

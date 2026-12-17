@@ -1,4 +1,10 @@
 export default {
+  "earlierPoint": "Previous valuation",
+  "laterPoint": "Next valuation",
+  "latestPoint": "Latest",
+  "pinTitle": "Pinned",
+  "previewTitle": "Preview",
+  "touchHelp": "Tap a slice or row to pin. Tap again to clear.",
   "currencyTab": "Currency allocation",
   "currencyBasis": "By holding currency, including cash. Funds use their unit price currency.",
   "currencyFocus": "Focus currency",

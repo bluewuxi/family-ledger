@@ -1,4 +1,10 @@
 export default {
+  "earlierPoint": "上一估值点",
+  "laterPoint": "下一估值点",
+  "latestPoint": "回到最新",
+  "pinTitle": "已固定",
+  "previewTitle": "预览",
+  "touchHelp": "点选扇区或明细可固定，再点一次取消。",
   "currencyTab": "货币分布",
   "currencyBasis": "按持仓计价币种，含现金。基金按份额计价币种归类。",
   "currencyFocus": "查看币种",

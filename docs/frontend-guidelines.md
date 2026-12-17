@@ -22,6 +22,15 @@ Treat mobile layout as a first-class requirement for every web UI change.
 
 The required viewport sizes and user-login handoff are maintained in [local testing](local-testing.md#authenticated-browser-acceptance). Page specifications add their own acceptance criteria; they do not replace these shared requirements.
 
+### Reading and interacting on phones
+
+- Lead with current value and lifetime profit. Give daily movement and cash less weight. Start with 26–32px primary figures, 18–22px secondary figures, 15–16px body text, 13–14px supporting text, 12–16px panel padding and 8–10px radii. Stack before truncating amounts.
+- Keep brand, focus, selected, warning, gain and categorical colors distinct. Check both themes on actual surfaces including selected rows. Aim for 4.5:1 for text and 3:1 for essential marks. Include signs, outlines and pressed state.
+- Use segments for two or three short views, labelled native selects for longer lists and disclosure for optional filters. Show applied criteria while collapsed. Use switches for immediate preferences and checkboxes for independent form values. Render static currency codes as text.
+- Provide 44×44px compact targets, keyboard equivalents and visible focus. Preserve vertical scrolling and pinch zoom. Keep chart readings outside the plot on phones.
+- Use tabular figures. Wrap context first and preserve signs, currency, precision, dates and unavailable states. Keep the full dataset for interaction even when axis labels are sparse.
+- At each [acceptance viewport](local-testing.md#authenticated-browser-acceptance), read a specific valuation, locate a small allocation and refresh a filtered record in both languages and themes. Check zoom, focus, scrolling and action reachability.
+
 ## Shared back navigation
 
 - All existing page-level return-to-parent links use the shared `PageBackLink` component: a small left arrow followed by the destination name, muted text, no button border, background, or shadow.

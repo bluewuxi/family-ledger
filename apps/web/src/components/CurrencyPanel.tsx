@@ -32,7 +32,7 @@ export function CurrencyPanel({distribution, selected, onSelect, loading}: {
     <p className="panel-description">{copy("currencyBasis",language)}</p>
     <h3>{copy("currencyToday",language,{currency:distribution.currency})}</h3>
     {rows.length ? <>
-      <DistributionPanel title={copy("currencyTab",language)} embedded loading={false} colorScope="currencies"
+      <DistributionPanel currency={distribution.currency} title={copy("currencyTab",language)} embedded loading={false} colorScope="currencies"
         rows={rows} total={distribution.total} validity={distribution.reason === null} reason={distribution.reason} />
       <div className="currency-split">
         {rows.map(row => <div key={row.id}>

@@ -57,6 +57,11 @@ async function verifyInteraction() {
   assert.equal(controls(tree).length, 2, "Only positive plotted rows expose native selection buttons");
   fire(controls(tree)[1], "onClick"); tree = render();
   assert.equal(controls(tree)[1].props["aria-pressed"], true);
+  const clear = all(tree).find(e => e.props.className === "allocation-clear secondary-button")!;
+  fire(clear, "onClick", { currentTarget: { closest: () => null } });
+  tree = render();
+  assert(controls(tree).every(e => !e.props["aria-pressed"]), "Clear near the ring releases the pin");
+  fire(controls(tree)[1], "onClick"); tree = render();
   const active = (tree: El) => all(tree).filter(e => e.type === "Cell" && e.props.strokeWidth === 3);
   assert.equal(active(tree)[0]?.props.fill, all(tree).filter(e => e.type === "Cell")[1].props.fill, "Zero rows cannot shift slice identity");
   fire(controls(tree)[0], "onMouseEnter"); tree = render();
