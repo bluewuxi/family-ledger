@@ -2,7 +2,7 @@
 
 See the [AI-native workflow optimization roadmap](roadmaps/ai-native-workflow-optimization.md) for Phase 6 priorities and the [cross-layer baseline](evaluations/2026-12-15-ai-native-workflow-evaluation.md) for comparison. Phase 6.5 follows one product delivery through [Case 1 · Mobile UI development and repair](evaluations/2026-12-17-mobile-ui-workflow-evaluation.md) and [Case 2 · TEST to PROD release efficiency](evaluations/2026-12-18-release-efficiency-evaluation.md). [Case 3 · OpenCode context efficiency](evaluations/2026-12-18-opencode-context-efficiency.md) examines a separate task from diagnosis through planning.
 
-The next Phase 6 assessment under [Issue #157](https://github.com/bluewuxi/family-ledger/issues/157) includes [Instruction Adherence & Workflow Enforcement](roadmaps/ai-native-workflow-optimization.md#instruction-adherence--workflow-enforcement). It will examine which safeguards agents apply before writing and where a user reminder is needed. Evaluation is pending.
+The [19 December planning comparison](evaluations/2026-12-18-opencode-context-efficiency.md#two-attempts-to-plan-the-same-change) informs the next Phase 6 assessment under [Issue #157](https://github.com/bluewuxi/family-ledger/issues/157). The [four capabilities](roadmaps/ai-native-workflow-optimization.md#instruction-adherence--workflow-enforcement) cover finding instructions, following them, acting on check results and detecting contradictory requirements. Controlled evaluation is pending.
 
 ## Isolated TEST and PROD rollout
 

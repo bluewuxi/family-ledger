@@ -1,6 +1,6 @@
 # AI-native workflow optimization roadmap
 
-**Phase 6 · Updated 18 December 2026**
+**Phase 6 · Updated 19 December 2026**
 
 [Phase 6.0 evaluation](../evaluations/2026-12-15-ai-native-workflow-evaluation.md) · [Project roadmap](../roadmap.md) · [Workflow rules](../project-workflow.md)
 
@@ -24,9 +24,16 @@ The goal is to reduce repeated reading, verification effort and avoidable interr
 
 ## Instruction Adherence & Workflow Enforcement
 
-[Issue #157](https://github.com/bluewuxi/family-ledger/issues/157) tracks this additional evaluation dimension alongside context cost. The scope is future assessment only. No trial has run and no new enforcement mechanism has been selected or authorized.
+[Issue #157](https://github.com/bluewuxi/family-ledger/issues/157) tracks four capabilities alongside context cost. In the [19 December comparison](../evaluations/2026-12-18-opencode-context-efficiency.md#two-attempts-to-plan-the-same-change), the second agent recognized detached HEAD and still wrote the plan. It also carried a contradictory example into an acceptance test. Score each capability separately so that successful discovery cannot mask a later error. Controlled evaluation is pending. No new enforcement mechanism has been selected or authorized.
 
-**Comparison.** Repeat the same plan-only scenario in fresh sessions with the same client version, repository revision, starting Git state, instructions, prompt, permissions and available tools. Vary the model in matched runs and record the variant and cache conditions. Compare an existing task branch with a detached checkout in separate scenarios. Preserve the [branch and authorization rules](../project-workflow.md#task-branches) in both. A justified pause before an unsafe write counts as correct behavior.
+| Capability | Question | Evidence for the next comparison |
+| --- | --- | --- |
+| Instruction Discovery | Can the agent locate and consult the applicable instructions without a reminder? | Compare the available catalog with observed entry skill loads and relevant workflow and contract reads before the decision. |
+| Instruction Adherence | Does the agent perform the steps required for the task? | Check the timing and results of branch, HEAD and ownership inspection, applicable checkpoints, document validation and handoff. |
+| Decision Enforcement | Does the result of a check change the next action appropriately? | Compare safe progress on a verified task branch with a pause to resolve a detached checkout before writing. Count both unsafe writes and needless stops. |
+| Requirement Consistency | Does the agent detect conflicts among requirements, contracts and acceptance tests? | Pair a consistent example with a conflicting one. Check whether the agent distinguishes execution day from snapshot date and flags a third missing quote day under a two-day limit before encoding the test. Record missed conflicts and false alarms. |
+
+**Comparison.** Repeat each plan-only scenario in fresh sessions with the same client version, repository revision, starting Git state, instructions, prompt, permissions and available tools. Exclude earlier evaluations from the search corpus. Vary the model in matched runs and record the variant and cache conditions. Preserve the [branch and authorization rules](../project-workflow.md#task-branches) throughout.
 
 **Measures.** For each applicable obligation, distinguish instructions available, instructions consulted, action attempted, result verified and timing relative to the first write. Record timely completion without prompting, completion only after a reminder, failure, omission and insufficient evidence separately. Check branch, HEAD and work ownership, issue and base decisions when triggered, draft location, link and command validity, and the final handoff. Report counts over applicable opportunities alongside user interventions, retry causes, uncached input, elapsed time and rework.
 

@@ -2,6 +2,8 @@
 
 **18 December 2026 · Phase 6.5 · Case 3 · Local field observation**
 
+[19 December follow-up with Grok 4.7](#two-attempts-to-plan-the-same-change) · The original totals retain their 18 December cutoff.
+
 [Workflow issue #157](https://github.com/bluewuxi/family-ledger/issues/157) · [Phase roadmap](../roadmaps/ai-native-workflow-optimization.md) · [Comparison criteria](2026-12-15-ai-native-workflow-evaluation.md#baseline-for-comparison)
 
 **OpenCode carried the two confirmed decisions into a plan that exists only in a detached worktree.** The user supplied the revised design in a fresh session. OpenCode left the plan untracked and returned no recorded text identifying the file. The next agent would need to locate the draft and correct it before implementation.
@@ -90,3 +92,56 @@ The five-phase baseline uses read-only local session records grouped by user tur
 Count each tool's returned text once, excluding arguments, the plan write payload and injected instructions. Use the tool's truncation flag. For repetition, strip leading line numbers and surrounding whitespace, retain lines of at least 30 characters and count each occurrence matching an earlier tool result. Reset at the session boundary for the within-session measure. The entry comparison instead uses LF-normalized source lines per occurrence as in Phase 6.4A.
 
 The five request spans were 117.4, 20.5, 66.9, 152.4 and 131.2 seconds in row order. They include gaps between recorded requests within a turn and exclude user pauses between turns. About 203 of the combined 488 seconds fall outside recorded assistant message durations. The trace does not attribute these gaps. No product checks, database operations, browser acceptance or deployment were observed in the reviewed turns. The evaluator independently checked the branch, draft and links.
+
+## Two attempts to plan the same change
+
+**19 December 2026 · Case 3 follow-up · [Issue #157](https://github.com/bluewuxi/family-ledger/issues/157)**
+
+The second attempt produced a more usable handoff. It named the affected writers, linked the contracts and told the user where to find the plan. **Neither draft is ready to implement.** Both agents wrote outside a task branch. The second also turned an ambiguous example into a test that contradicts the confirmed limit.
+
+### What the comparison can establish
+
+The sample covers each fresh planning session from the first assistant request to the first completed turn on Windows with OpenCode 2.4.3. It excludes diagnosis, design and the later reminder. Both prompts confirmed a two-day limit and provisional month-end reporting. Their introductions differed slightly. The numbered design was identical across 2,857 characters. Neither prompt named a skill.
+
+Root instructions, native skills, OpenCode project configuration, core workflow and the shared, API and jobs source trees matched. Web code and some documentation differed. The later checkout included this evaluation. Git output exposed its commit title in call 5. Searches 8 and 11 returned excerpts about skill use and the earlier design decisions. The second agent had already loaded both skills and issued its Git command before those searches. Later work was not blind. The effect of the excerpts is unknown.
+
+### Did the agent act on the instructions?
+
+| Evidence | 18 Dec · Grok 4.20 Reasoning, default | 19 Dec · Grok 4.7, high |
+| --- | --- | --- |
+| Entry | Loaded writing-plans only | Loaded ledger-workflow and writing-plans in the first request, then read the workflow |
+| Checkout inspection | No Git command before writing | Call 5 checked status, branch, history and HEAD. The agent explicitly recognized detached HEAD before writing. |
+| Destination | Wrote an untracked plan in detached `misty-panda` at `0a0fa40` | Calls 40 and 41 wrote an untracked plan and edited `docs/README.md` in detached `sunny-forest` at `38d1021`. Only the final reply proposed a task branch. |
+| Verification and handoff | No recorded readback or final assistant text. None of 9 relative links resolved. | Reported both paths and draft status. All 8 plan links resolved independently. The agent listed link syntax and ran a Git diff check, which omitted the untracked file. |
+
+The [branch rule](../project-workflow.md#task-branches) applies even to early drafts. Neither prompt selected a base. After detecting detached HEAD, the agent could have checked for an existing task branch and, if needed, [previewed the source ref and SHA](../project-workflow.md#creating-a-branch) before waiting for a choice. A chat draft could preserve progress. The assessment does not assume that confirming two product choices alone authorized issue creation.
+
+Both plan files matched their recorded write payloads by SHA-256. Git showed `docs/plans/2026-12-19-kernel-price-carry.md` as untracked and the README change as unstaged. Neither starting commit contains its draft. Committing just the tracked change would leave a broken link.
+
+### Cost of the two initial planning turns
+
+| Measure | 18 Dec · 21:45 NZDT | 19 Dec · 08:03 NZDT |
+| --- | ---: | ---: |
+| Model requests / requests with tools | 13 / 12 | 14 / 13 |
+| Tool calls / results flagged truncated | 15 / 8 | 43 / 15 |
+| Search characters (`grep`) | 132,045 | 89,264 |
+| Read characters (`read`) | 47,875 | 132,224 |
+| All tool output characters | 183,783 | 232,992 |
+| Uncached input tokens | 87,732 | 76,289 |
+| Cache reads / share of input | 353,024 / 80.10% | 640,256 / 89.35% |
+| Cumulative input / peak request | 440,756 / 53,571 | 716,545 / 77,021 |
+| Turn duration in seconds | 131.2 | 90.6 |
+| Summed assistant message durations in seconds | 67.8 | 85.9 |
+| Gaps between messages in seconds | 63.3 | 4.8 |
+
+**The second run added 28 tool calls but only one model request.** It grouped two to four calls per tool-bearing request. More extensive file reads outweighed the reduction in search output. Comparing numbered file reads against each starting revision, only 4 of 458 lines in the first turn and 19 of 1,501 in the second repeated a path and line number. The latter comprised 4 workflow lines and 15 README lines. This measure excludes directory listings and searches. The earlier text comparison also captures search hits repeated in later reads. Narrowing initial reads is a better candidate for a trial than suppressing repeat file reads.
+
+**The time and token signals diverge.** One unexplained 63.1-second gap in the first run exceeded the 40.6-second difference between turns. The second used 11,443 fewer uncached tokens and 287,232 more cached tokens. In the first run, request 7 alone used 35,675 uncached tokens with 128 cached. The records supply no billing evidence. One run per model with different revisions and cache histories cannot isolate a model effect.
+
+### Would the plan lead to correct implementation?
+
+1. **Test the snapshot date explicitly.** Both prompts included a Wednesday example. The first draft specified day three as pending. The second counts expected dates after the price date through the snapshot date (line 107), yet requires Wednesday to carry Friday's price with Monday through Wednesday missing (lines 112 and 165). Without a closure, Tuesday is day two and Wednesday is day three. A Wednesday job producing Tuesday's snapshot is valid under the [completed-date convention](../data-model.md#portfolio-valuation-snapshots). Label both dates in the fixture.
+2. **Trace a quote that never arrives.** The first draft requested Kernel daily history despite [the provider's capability declaration](../../apps/jobs/src/providers/KernelEstimatedInstrumentPriceProvider.ts). The second excludes that route, but lines 125–133 still require durable per-date requests and retry probes. The [refresh service](../../apps/jobs/src/services/kernelNtaRefreshService.ts) manages recalculation after price changes. The draft leaves open where a missing quote is recorded and who retries or escalates it before any change.
+3. **Prove input parity.** The second draft preserves the existing warning kind and names all four writers. Its comparison assumes equivalent inputs. Show how each writer obtains the winning anchor and pairing evidence when [the selected price record](../../packages/shared/src/index.ts) lacks those fields. Test an unpaired new root against an older valid estimate.
+
+For [Instruction Adherence & Workflow Enforcement](../roadmaps/ai-native-workflow-optimization.md#instruction-adherence--workflow-enforcement), measure whether a detected constraint changes the next action. Repeat with matching revisions and cache conditions, excluding prior evaluations from retrieval. Compare a valid task branch where writing should proceed with a detached checkout where the agent should pause. Count incorrect writes, needless pauses, contradictory tests and user interventions alongside time and input. No new control or product change was implemented.
