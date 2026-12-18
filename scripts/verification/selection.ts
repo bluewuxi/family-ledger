@@ -51,6 +51,26 @@ export interface FeatureMatch {
   manual?: string;
 }
 
+// Finish after enrichment so an entry hidden by a filename rule cannot change
+// domain expansion, catalog order or unresolved coverage.
+export function completePathPlan(plan: VerificationPlan, paths: string[], registry: VerificationCheck[]): VerificationPlan {
+  const changed = new Set(paths.map(path => path.replaceAll('\\', '/')));
+  const checks = [...plan.checks];
+  const reasons = structuredClone(plan.reasons);
+  for (const check of registry) {
+    for (const path of check.entryPoints) {
+      if (!changed.has(path)) continue;
+      if (!reasons[check.id]) {
+        checks.push(check);
+        reasons[check.id] = [];
+      }
+      const reason = `Verification entry point: ${path}`;
+      if (!reasons[check.id].includes(reason)) reasons[check.id].push(reason);
+    }
+  }
+  return { ...plan, checks, reasons, blockedChecks: checks.filter(c => c.effect !== 'local-fixture').map(c => c.id) };
+}
+
 // Put a compact index before the full plan without changing selection or execution order.
 export function presentPlan(plan: VerificationPlan) {
   const matches = plan.featureMatches;

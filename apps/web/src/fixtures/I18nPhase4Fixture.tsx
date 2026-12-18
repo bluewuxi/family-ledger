@@ -1,3 +1,4 @@
+import { getAppBusinessDate } from "@family-ledger/shared";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, Link, Outlet, RouterProvider } from "react-router-dom";
@@ -74,7 +75,7 @@ async function start(root: HTMLElement) {
     requests.push(`${method} ${path}${url.search}`);
     notify();
     if (method === "GET") {
-      if (path === "/auth/session") return success({ user, expiresAt, mustChangePassword: false, accountAccess: { ...scope, userId: user.id, scope: { mode: "all" } } });
+      if (path === "/auth/session") return success({ user, expiresAt, mustChangePassword: false, accountAccess: { ...scope, userId: user.id, scope: user.role === "viewer" && query.get("scope") === "selected" ? scope.scope : { mode: "all" } } });
       if (path === "/settings/preferences") return success({ user, preferences });
       if (path === "/users") return user.role === "admin" ? success({ user, users }) : failure(403, "FORBIDDEN");
       if (path === "/settings/trading-password-gate") return user.role === "admin" ? success({ isInitialized: true, parameterPath: "/fixture/extra-password" }) : failure(403, "FORBIDDEN");
@@ -95,12 +96,31 @@ async function start(root: HTMLElement) {
         category: row.tag, currency: row.currency, amount: row.amount, notes: row.notes }], pagination: { ...pagination, total: 1 } });
       if (path === "/instruments") return success({ instruments: [] });
       if (path === "/data-maintenance/data-sources") return success({ user, dataSources: [] });
-      if (path === "/data-maintenance/fx-rates") return success({ user, fxRates: [], pagination });
+      if (path === "/data-maintenance/fx-rates") {
+        if (query.get("mobile") === "slow") await new Promise(resolve => setTimeout(resolve, 1200));
+        if (query.get("mobile") === "error" && url.searchParams.get("from")) return failure(500, "INTERNAL_ERROR");
+        return success({ user, fxRates: [], pagination });
+      }
       if (path === "/data-maintenance/instrument-prices") return success({ user, prices: [], pagination });
       if (path === "/data-maintenance/job-runs") return success({ user, jobRuns: [], pagination });
       if (path === "/data-maintenance/backups") return success({ user, backupRuns: [delayed, legacyFailure], backupSummary: { latestRun: delayed, latestSucceededRun: null }, pagination: { ...pagination, total: 2 } });
       if (path === "/data-maintenance/errors") return success({ items: [], pagination });
-      if (path === "/portfolio-snapshots") return success({ snapshots: [], pagination });
+      if (path === "/portfolio-snapshots") {
+        if (!query.has("mobile")) return success({ snapshots: [], comparisons: {}, pagination });
+        if (query.get("mobile") === "error") return failure(500, "INTERNAL_ERROR");
+        if (query.get("mobile") === "slow") await new Promise(resolve => setTimeout(resolve, 1200));
+        const offset = Number(url.searchParams.get("offset"));
+        const today = Date.parse(getAppBusinessDate());
+        const rows = Array.from({ length: 21 }, (_, i) => ({
+          id: id(100 + i), snapshotDate: new Date(today - i * 86400000).toISOString().slice(0, 10),
+          marketValue: String(12345678 - i * 10000), warnings: []
+        }));
+        const comparisons = Object.fromEntries(rows.slice(0, -1).map((row, i) => [row.id, {
+          previousSnapshotDate: rows[i + 1].snapshotDate, changeAmount: "10000", changePct: "0.08"
+        }]));
+        return success({ snapshots: rows.slice(offset, offset + 20), comparisons,
+          pagination: { ...pagination, offset, total: rows.length, hasMore: offset + 20 < rows.length } });
+      }
     }
     // Fixed reason-only response samples; the API-to-client checks own actual validation.
     if (method === "POST" && path === "/spending/rows" && ["spendingSign", "amountFormat"].includes(query.get("validation") ?? "")) {

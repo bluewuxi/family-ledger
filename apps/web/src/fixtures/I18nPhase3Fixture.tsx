@@ -47,7 +47,8 @@ async function start() {
   }
   const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
   const user = { id: id(90), email: "phase3@example.invalid", role };
-  const now = "2026-11-08T01:02:03.000Z", date = getAppBusinessDate();
+  const dense = parameters.get("mobile") === "dense";
+  const now = dense ? new Date().toISOString() : "2026-11-08T01:02:03.000Z", date = getAppBusinessDate();
   const audit = { createdAt: now, updatedAt: now, createdByUserId: user.id, updatedByUserId: user.id };
   let accounts: InvestmentAccount[] = [
     { ...audit, id: id(1), name: "Original family account · 长名称", broker: "Synthetic broker", accountType: "brokerage", purpose: "investment", baseCurrency: "USD", marketRegion: "US", notes: "Original family notes — preserve verbatim", tradingInfo: "Synthetic trading instructions", hasTransactions: true },
@@ -63,8 +64,18 @@ async function start() {
   const cashHolding: ValuedHoldingSummary = { ...holding, instrumentId: cash.id, instrumentSymbol: "USD", instrumentName: cash.name, instrumentShortName: cash.shortName, assetType: "cash", quantity: "400", costAmount: null, averageUnitCost: null, marketValue: "400", unrealizedGain: null, latestPrice: "1", latestPriceIsEstimated: false };
   const performance = { netInvestment: "850", investmentProfit: "150", profitPercentageOfAssets: "15", inceptionDate: "2025-11-01", warnings: [] };
   const metadata = { valuedAt: now, nextRefreshAt: null, fxDateFrom: date, fxDateTo: date, quotedHoldingCount: 0, storedPriceHoldingCount: 1, missingPriceHoldingCount: 0, priceDateFrom: date, priceDateTo: date, quoteFetchedAtFrom: now, quoteFetchedAtTo: now };
+  function fixtureCurrencies(currency: SnapshotDisplayCurrency): InvestmentDashboardSummary["currencyDistribution"] {
+    if (!dense) return undefined;
+    const missing = parameters.get("distributionScenario") === "invalid";
+    return {
+      currency, total: missing ? null : "1000", reason: missing ? "missing_valuation" : null, rows: [
+        { currency: "USD", securities: missing ? null : "600", cash: "0", marketValue: missing ? null : "600", percentageOfTotal: missing ? null : "60" },
+        { currency: "NZD", securities: "0", cash: "400", marketValue: "400", percentageOfTotal: missing ? null : "40" }
+      ]
+    };
+  }
   function valuation(currency: SnapshotDisplayCurrency): HoldingsValuationSummary {
-    return { reportingCurrency: currency, totalMarketValue: "1000", totalUnrealizedGain: "200", investmentPerformance: performance, valuationMetadata: metadata, warnings: [], holdings: [holding, cashHolding].map(row => ({ ...row, reportingCurrency: currency })) };
+    return { currencyDistribution: fixtureCurrencies(currency), reportingCurrency: currency, totalMarketValue: "1000", totalUnrealizedGain: "200", investmentPerformance: performance, valuationMetadata: metadata, warnings: [], holdings: [holding, cashHolding].map(row => ({ ...row, reportingCurrency: currency })) };
   }
   const trend: PortfolioTrend = { points: [
     { date: "2025-11-01", snapshotDate: "2025-11-01", portfolioValue: "700", totalInvestment: "700" },
@@ -72,12 +83,22 @@ async function start() {
     { date: "2026-05-01", snapshotDate: "2026-05-01", portfolioValue: "950", totalInvestment: "850" },
     { date, snapshotDate: date, portfolioValue: "1000", totalInvestment: "850" }
   ], principalPoints: [{ date: "2025-11-01", totalInvestment: "700" }, { date: "2026-05-01", totalInvestment: "850" }], summary: { range: "1y", rangeStart: "2025-11-01", rangeEnd: date, currency: "USD", inceptionDate: "2025-11-01", currentTotalInvestment: "850", cumulativeMovement: "150", warnings: [] } };
+  if (dense) {
+    const day = (i: number) => new Date(Date.parse(date) + (i - 365) * 86400000).toISOString().slice(0, 10);
+    trend.points = Array.from({ length: 366 }, (_, i) => ({
+      date: day(i), snapshotDate: day(i === 364 ? 363 : i),
+      portfolioValue: String(700 + (i === 364 ? 363 : i) * 0.8), totalInvestment: i < 180 ? "700" : "850"
+    }));
+    trend.summary.rangeStart = day(0);
+    trend.principalPoints = [{ date: day(0), totalInvestment: "700" }, { date: day(180), totalInvestment: "850" }];
+  }
   const dashboardPollAt = parameters.get("poll") === "due" ? Date.now() + 15_000 : null;
   // Optional fixed presentation samples retain all valuation numbers and transports.
   const presentationCount = parameters.get("counts") === "1" ? 1 : parameters.get("counts") === "2" ? 2 : 0;
   let distributionReads = 0;
   function chartDashboard(currency: SnapshotDisplayCurrency): InvestmentDashboardSummary {
     const result = dashboard(currency);
+    result.currencyDistribution = fixtureCurrencies(currency);
     const scenario = parameters.get("distributionScenario");
     if (!scenario) return result;
     const revision = distributionReads++;

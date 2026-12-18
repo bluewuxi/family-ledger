@@ -60,7 +60,7 @@ Run affected checks through the [reviewed verification entry point](docs/local-t
 
 ## Contributing and delivery
 
-Use [AGENTS.md](AGENTS.md) and the repository-native [ledger-workflow](.agents/skills/ledger-workflow/SKILL.md). No globally installed workflow plugin is required. Develop on one local codex/topic branch from a confirmed test baseline and preserve existing work. Implementation requests cover edits, validation and review; commit, push, TEST integration and main promotion have separate authority under [delivery scope](docs/operations/project-workflow-procedures.md#delivery-scope-and-workflow). Release integration is TEST-first; failed automation grants no manual-publication permission.
+Use [AGENTS.md](AGENTS.md) and the repository-native [ledger-workflow](.agents/skills/ledger-workflow/SKILL.md). No global workflow plugin is required. At [design, plan and commit confirmation](docs/project-workflow.md#issue-and-branch-checkpoints), reuse the task issue and branch or create missing ones. Preserve existing branch names. Preview new local `task/<topic>` branches from confirmed `main` by default or a user-selected base. Record [AI participation](docs/operations/project-workflow-procedures.md#commit-attribution) per commit. [Delivery](docs/operations/project-workflow-procedures.md#delivery-scope-and-workflow) remains TEST-first with separate main promotion. Failed automation grants no manual-publication permission.
 
 Migration SQL and the instrument metadata seed are version-controlled under supabase. Applying them to either real-data environment requires target-specific authorization and the [database lifecycle](docs/deployment.md#launch-and-database-lifecycle); do not replay all SQL or seed a shared database as a setup step.
 

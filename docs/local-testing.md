@@ -132,6 +132,12 @@ Use the dedicated `test@example.com` identity for shared TEST feature acceptance
 
 Use the application login with operator-provisioned credentials. Password changes are self-service with the current password; recovery is an administrator reset. See [auth recovery](operations/auth-recovery.md). User setup, password resets against shared TEST, migrations and infrastructure changes require their separate authorization. Existing viewer/admin endpoint exceptions remain in force.
 
+## Mobile investment fixtures
+
+On DEV loopback open `/fixtures/i18n-phase3.html?mobile=dense&distributionScenario=dense`. Step back from live to the same-day close and then a carried day. Check both tabs, tap and drag, cancel a gesture, return to latest and pin a small row. Clear near the ring. Inspect the request list for inspection-only reads.
+
+Open `/fixtures/i18n-phase4.html?page=/data-maintenance&mobile=dense`. Compare admin, `&role=viewer` and `&role=viewer&scope=selected` with eight, seven and two categories. Selected scope starts with snapshots and must skip sources and instruments. Compare the twentieth row with the next page. Change a draft, collapse and refresh. Confirm one read with the applied criteria. Switch away during `mobile=slow` and use `mobile=error` for failed snapshots and FX with a start date. Inspect synthetic request paths for unexpected writes. These isolated scenarios supplement authenticated acceptance.
+
 ## Authenticated browser acceptance
 
 Use [completion reporting](operations/project-workflow-procedures.md#completion-reporting) to determine UI applicability for pure repairs and mixed data/UI work. This section owns the login and viewport procedure when acceptance applies.
@@ -355,7 +361,9 @@ Exit 0 means the lookup succeeded. Exit 2 returns no rows. Correct the selector 
 
 #### Planning and running checks
 
-Use `corepack pnpm verify:checks -- list` to inspect the checked-in inventory, `corepack pnpm verify:checks -- plan --changed` for the working tree/index/untracked union, or `corepack pnpm verify:checks -- plan --base <ref>` to include committed changes since the merge-base. Planning reports reasons, unresolved paths, blocked checks, and required typecheck/build commands; it is not complete dependency analysis. Renames include both endpoints. Missing bases fail explicitly.
+Use `corepack pnpm verify:checks -- list` to inspect the checked-in inventory, `corepack pnpm verify:checks -- plan --changed` for the working tree/index/untracked union, or `corepack pnpm verify:checks -- plan --base <ref>` to include committed changes since the merge-base. Planning reports reasons, unresolved paths, blocked checks and applicable lint, typecheck and build commands. Renames include both endpoints. Missing bases fail explicitly.
+
+Path-based plans include every registered check whose entry point matches a changed path exactly after separator normalization. Matching is case-sensitive. Even when a filename rule selects a domain first, the plan records the direct entry reason and appends any missing owners in registry order. This final pass preserves existing recommendations and unresolved paths without expanding additional domains. A restricted owner stays blocked. Review affected contracts for dependencies beyond these recommendations.
 
 Path-based plans include a `featureMatches` array. An exact, case-sensitive source path in the [spending import catalog](../scripts/verification/features.json) adds a row per rule with its specification anchor, contracts, check IDs and any manual procedure. For example, `apps/api/src/services/spendingCsvParser.ts` resolves AMOUNT, DATE and PARSE, adds `verify:spending` once and retains all 15 core fallback checks. A manual match such as [CHOICE](specs/spending.md#spend-choice-001) links the [isolated procedure](#isolated-import-and-drawer-acceptance). A database recommendation stays in `blockedChecks` and requires its separate procedure. No mapped target runs during planning.
 

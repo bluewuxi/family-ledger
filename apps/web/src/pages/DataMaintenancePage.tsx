@@ -5,9 +5,10 @@ import { useEventCallback } from "../lib/useEventCallback";
 import { observeAsync } from "../lib/observeAsync";
 import { useAuth } from "../lib/authContext";
 import { PaginationControls } from "../components/PaginationControls";
+import { MaintenanceFilters, MaintenanceTableScroll } from "../components/MaintenanceFilters";
 import { AssetSnapshotsTab } from "../components/AssetSnapshotsTab";
 import { ApiErrorsTab } from "../components/ApiErrorsTab";
-import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { CloudDownload, Eye, Filter, RefreshCw } from "lucide-react";
 import type {
   AuthenticatedUser,
@@ -130,15 +131,23 @@ type MaintenanceError = UiErrorDescriptor | { key: "kernelDateUnavailable" } | {
 type MaintenanceNotice = { key: "anchorPaired" | "anchorSaved" } | { key: "retrievalQueued"; requestId: string };
 
 export function DataMaintenancePage() {
+  const { session } = useAuth();
+  if (!session) return null;
+  const access = session.accountAccess;
+  return <MaintenanceContent key={[session.user.id, session.user.role, access?.revision, access?.scope.mode].join("/")}
+    selectedScope={access?.scope.mode === "selected"} isAdmin={session.user.role === "admin"} />;
+}
+
+function MaintenanceContent({ selectedScope, isAdmin }: { selectedScope: boolean; isAdmin: boolean }) {
   const { t } = useTranslation("maintenance");
   const { language, displayLocale } = useUiLanguage();
   const formatDateTime = (value: string | null) => formatLocalDateTime(value, "-", undefined, language);
   const calendarDate = (value: string | null) => formatCalendarDate(value, "-", language);
   const formatDisplayPrice = (value: Parameters<typeof displayPrice>[0]) => displayPrice(value, displayLocale);
   const formatOptionalNumber = (value: number | null) => value === null ? "--" : new Intl.NumberFormat(displayLocale).format(value);
-  const { session } = useAuth();
-  const selectedScope = session?.accountAccess?.scope.mode === "selected";
-  const [user, setUser] = useState<AuthenticatedUser | null>(null);
+  const detailRequest = useRef(0);
+  const [childBusy, setChildBusy] = useState(false);
+  const request = useRef(0);
   const [activeTab, setActiveTab] = useState<DataMaintenanceTab>(selectedScope ? "snapshots" : "sources");
   const [snapshotRefreshVersion, setSnapshotRefreshVersion] = useState(0);
   const [errorRefreshVersion, setErrorRefreshVersion] = useState(0);
@@ -149,7 +158,8 @@ export function DataMaintenancePage() {
   const [anchorDate, setAnchorDate] = useState("");
   const [kernelUnitPrice, setKernelUnitPrice] = useState("");
   const [savingAnchor, setSavingAnchor] = useState(false);
-  const [instruments, setInstruments] = useState<Instrument[]>([]);
+  const [loadedInstruments, setInstruments] = useState<Instrument[] | null>(null);
+  const instruments = loadedInstruments ?? [];
   const [fxRates, setFxRates] = useState<ExchangeRateRecord[]>([]);
   const [prices, setPrices] = useState<InstrumentPriceListRecord[]>([]);
   const [jobRuns, setJobRuns] = useState<DataMaintenanceJobRun[]>([]);
@@ -176,7 +186,14 @@ export function DataMaintenancePage() {
     ? t(notice.key, { requestId: notice.requestId })
     : t(notice.key));
 
-  const isAdmin = user?.role === "admin";
+
+  const labels = {sources: t("source"), fx: t("fx"), prices: t("prices"), snapshots: t("snapshots"),
+    logs: t("jobLogs"), errors: t("errorLog"), backups: t("backups"), restore: t("restore")};
+  const categories = (Object.keys(labels) as DataMaintenanceTab[]).filter(id =>
+    selectedScope ? id === "fx" || id === "snapshots" : id !== "errors" || isAdmin);
+  const [appliedFx, applyFx] = useState(fxFilters);
+  const [appliedPrice, applyPrice] = useState(priceFilters);
+  const [appliedLog, applyLog] = useState(logFilters);
   const selectedJobRun = useMemo(
     () => jobRuns.find((jobRun) => jobRun.id === selectedJobRunId) ?? null,
     [jobRuns, selectedJobRunId]
@@ -195,64 +212,45 @@ export function DataMaintenancePage() {
     } else if (activeTab === "backups") {
       await loadBackupRuns(offset);
     } else {
+      setLoading(false);
       setError(null);
     }
   }
-  // Effects use current values; in-flight actions retain their initiating render's tab/filter snapshot.
+  // Refresh after retrieval only if no newer navigation or query has taken precedence.
   const loadActiveTabForEffect = useEventCallback(loadActiveTab);
   useEffect(() => {
-    observeAsync(loadInitialData());
-  }, []);
-
-  useEffect(() => {
+    const requests = request, details = detailRequest;
     observeAsync(loadActiveTabForEffect(0));
+    return () => { requests.current++; details.current++; };
   }, [activeTab, loadActiveTabForEffect]);
 
-  async function loadInitialData() {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const [instrumentData, sourceData] = await Promise.all([
-        apiGet<InstrumentsResponse>("/instruments"),
-        apiGet<DataSourcesResponse>("/data-maintenance/data-sources")
-      ]);
-      setInstruments(instrumentData.instruments);
-      setUser(sourceData.user);
-      setDataSources(sourceData.dataSources);
-      setCoverage(sourceData.snapshotCoverage);
-    } catch (requestError) {
-      setError(describeUiError(requestError, "maintenanceRead"));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-async function loadDataSources() {
+  async function loadDataSources() {
+    const id = ++request.current;
     setLoading(true);
     setError(null);
     try {
       const data = await apiGet<DataSourcesResponse>("/data-maintenance/data-sources");
-      setUser(data.user);
+      if (id !== request.current) return;
       setDataSources(data.dataSources);
       setCoverage(data.snapshotCoverage);
     } catch (requestError) {
-      setError(describeUiError(requestError, "maintenanceRead"));
+      if (id === request.current) setError(describeUiError(requestError, "maintenanceRead"));
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }
 
   async function openKernelSource() {
+    const id = ++detailRequest.current;
     setError(null);
     setNotice(null);
     try {
       const data = await apiGet<KernelAnchorsResponse>("/data-maintenance/data-sources/kernel-estimate/anchors");
-      setUser(data.user);
+      if (id !== detailRequest.current) return;
       setKernelAnchors(data.anchors);
       setKernelDrawerOpen(true);
     } catch (requestError) {
-      setError(describeUiError(requestError, "maintenanceRead"));
+      if (id === detailRequest.current) setError(describeUiError(requestError, "maintenanceRead"));
     }
   }
 
@@ -289,63 +287,69 @@ async function loadDataSources() {
     }
   }
 
-  async function loadFxRates(offset = fxPagination.offset) {
+  async function loadFxRates(offset = fxPagination.offset, filters = appliedFx) {
+    const id = ++request.current;
     setLoading(true);
     setError(null);
 
     try {
       const data = await apiGet<FxRatesResponse>(
         `/data-maintenance/fx-rates?${toQuery({
-          ...fxFilters,
+          ...filters,
           limit: pageSize,
           offset
         })}`
       );
-      setUser(data.user);
+      if (id !== request.current) return;
+      applyFx(filters);
       setFxRates(data.fxRates);
       setFxPagination(data.pagination);
     } catch (requestError) {
-      setError(describeUiError(requestError, "maintenanceRead"));
+      if (id === request.current) setError(describeUiError(requestError, "maintenanceRead"));
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }
 
-  async function loadPrices(offset = pricePagination.offset) {
+  async function loadPrices(offset = pricePagination.offset, filters = appliedPrice) {
+    const id = ++request.current;
     setLoading(true);
     setError(null);
 
     try {
-      const data = await apiGet<PricesResponse>(
-        `/data-maintenance/instrument-prices?${toQuery({
-          ...priceFilters,
-          limit: pageSize,
-          offset
-        })}`
-      );
-      setUser(data.user);
+      const [instrumentsResponse, data] = await Promise.all([
+        loadedInstruments ? null : apiGet<InstrumentsResponse>("/instruments"),
+        apiGet<PricesResponse>(`/data-maintenance/instrument-prices?${toQuery({
+          ...filters, limit: pageSize, offset
+        })}`)
+      ]);
+      if (id !== request.current) return;
+      if (instrumentsResponse) setInstruments(instrumentsResponse.instruments);
+      applyPrice(filters);
       setPrices(data.prices);
       setPricePagination(data.pagination);
     } catch (requestError) {
-      setError(describeUiError(requestError, "maintenanceRead"));
+      if (id === request.current) setError(describeUiError(requestError, "maintenanceRead"));
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }
 
-  async function loadJobRuns(offset = logPagination.offset) {
+  async function loadJobRuns(offset = logPagination.offset, filters = appliedLog) {
+    const id = ++request.current;
     setLoading(true);
     setError(null);
 
     try {
       const data = await apiGet<JobRunsResponse>(
         `/data-maintenance/job-runs?${toQuery({
-          ...logFilters,
+          ...filters,
           limit: pageSize,
           offset
         })}`
       );
-      setUser(data.user);
+      if (id !== request.current) return;
+      applyLog(filters);
       setJobRuns(data.jobRuns);
       setLogPagination(data.pagination);
 
@@ -358,13 +362,14 @@ async function loadDataSources() {
         setProviderRuns([]);
       }
     } catch (requestError) {
-      setError(describeUiError(requestError, "maintenanceRead"));
+      if (id === request.current) setError(describeUiError(requestError, "maintenanceRead"));
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }
 
   async function loadBackupRuns(offset = backupPagination.offset) {
+    const id = ++request.current;
     setLoading(true);
     setError(null);
 
@@ -375,23 +380,32 @@ async function loadDataSources() {
           offset
         })}`
       );
-      setUser(data.user);
+      if (id !== request.current) return;
       setBackupRuns(data.backupRuns);
       setBackupSummary(data.backupSummary);
       setBackupPagination(data.pagination);
     } catch (requestError) {
-      setError(describeUiError(requestError, "maintenanceRead"));
+      if (id === request.current) setError(describeUiError(requestError, "maintenanceRead"));
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }
 
+  function closeJobRun() {
+    detailRequest.current++;
+    setJobRunDetailOpen(false);
+    setSelectedJobRunId(null);
+    setProviderRuns([]);
+  }
+
   async function loadProviderRuns(jobRunId: string) {
+    const id = ++detailRequest.current;
+    setProviderRuns([]);
     try {
       const data = await apiGet<ProviderRunsResponse>(`/data-maintenance/job-runs/${jobRunId}/provider-runs`);
-      setProviderRuns(data.providerRuns);
+      if (id === detailRequest.current) setProviderRuns(data.providerRuns);
     } catch (requestError) {
-      setError(describeUiError(requestError, "maintenanceRead"));
+      if (id === detailRequest.current) setError(describeUiError(requestError, "maintenanceRead"));
     }
   }
 
@@ -403,6 +417,7 @@ async function loadDataSources() {
   }
 
   async function triggerRetrieval(kind: DataMaintenanceRetrievalKind) {
+    const initialRequest = request.current;
     setTriggeringKind(kind);
     setError(null);
     setNotice(null);
@@ -410,7 +425,7 @@ async function loadDataSources() {
     try {
       const data = await apiPost<RetrievalResponse>("/data-maintenance/retrievals", { kind });
       setNotice({ key: "retrievalQueued", requestId: data.retrieval.triggerRequestId });
-      await loadActiveTab(0);
+      if (request.current === initialRequest) await loadActiveTabForEffect(0);
     } catch (requestError) {
       setError(describeUiError(requestError, "maintenanceRetrieve"));
     } finally {
@@ -450,50 +465,41 @@ async function loadDataSources() {
   }
 
   return (
-    <section>
+    <section className="maintenance-page">
       <header className="page-header account-header">
         <div>
           <PageTitle route="/data-maintenance">{t("pageTitle")}</PageTitle>
           <p>{t("pageIntro")}</p>
         </div>
-        <button className="secondary-button" type="button" onClick={() => activeTab === "snapshots" ? setSnapshotRefreshVersion(value => value + 1) : activeTab === "errors" ? setErrorRefreshVersion(value => value + 1) : void loadActiveTab(0)} disabled={loading || triggeringKind !== null}>
+        {activeTab !== "restore" && <button className="secondary-button" type="button" onClick={() => activeTab === "snapshots" ? setSnapshotRefreshVersion(value => value + 1) : activeTab === "errors" ? setErrorRefreshVersion(value => value + 1) : void loadActiveTab(0)} disabled={childBusy || loading || triggeringKind !== null}>
           <RefreshCw size={16} aria-hidden="true" />
           {t("refresh")}
-        </button>
+        </button>}
       </header>
 
       {!kernelDrawerOpen && activeTab !== "snapshots" && errorMessage ? <p className="form-error" role="alert">{errorMessage}</p> : null}
       {!kernelDrawerOpen && noticeMessage ? <p className="form-success" role="status">{noticeMessage}</p> : null}
 
-      <div className="tabs" role="group" aria-label={t("categories")}>
-        {!selectedScope && <button className={activeTab === "sources" ? "active" : undefined} aria-current={activeTab === "sources" ? "page" : undefined} type="button" onClick={() => setActiveTab("sources")}>
-          {t("source")}
-        </button>}
-        <button className={activeTab === "fx" ? "active" : undefined} aria-current={activeTab === "fx" ? "page" : undefined} type="button" onClick={() => setActiveTab("fx")}>
-          {t("fx")}
-        </button>
-        {!selectedScope && <button className={activeTab === "prices" ? "active" : undefined} aria-current={activeTab === "prices" ? "page" : undefined} type="button" onClick={() => setActiveTab("prices")}>
-          {t("prices")}
-        </button>}
-        <button className={activeTab === "snapshots" ? "active" : undefined} aria-current={activeTab === "snapshots" ? "page" : undefined} type="button" onClick={() => setActiveTab("snapshots")}>{t("snapshots")}</button>
-        {!selectedScope && <button className={activeTab === "logs" ? "active" : undefined} aria-current={activeTab === "logs" ? "page" : undefined} type="button" onClick={() => setActiveTab("logs")}>
-          {t("jobLogs")}
-        </button>}
-        {isAdmin ? <button className={activeTab === "errors" ? "active" : undefined} aria-current={activeTab === "errors" ? "page" : undefined} type="button" onClick={() => setActiveTab("errors")}>{t("errorLog")}</button> : null}
-        {!selectedScope && <button className={activeTab === "backups" ? "active" : undefined} aria-current={activeTab === "backups" ? "page" : undefined} type="button" onClick={() => setActiveTab("backups")}>
-          {t("backups")}
-        </button>}
-        {!selectedScope && <button className={activeTab === "restore" ? "active" : undefined} aria-current={activeTab === "restore" ? "page" : undefined} type="button" onClick={() => setActiveTab("restore")}>
-          {t("restore")}
-        </button>}
+      <div className={categories.length > 3 ? "maintenance-nav many" : "maintenance-nav"}>
+        {categories.length > 3 && <label>{t("categories")}
+          <select value={activeTab} onChange={event => setActiveTab(event.target.value as DataMaintenanceTab)}>
+            {categories.map(id => <option key={id} value={id}>{labels[id]}</option>)}
+          </select>
+        </label>}
+        <div className="tabs" role="group" aria-label={t("categories")}>
+          {categories.map(id => <button key={id} className={activeTab === id ? "active" : undefined}
+            aria-current={activeTab === id ? "page" : undefined} type="button" onClick={() => setActiveTab(id)}>
+            {labels[id]}
+          </button>)}
+        </div>
       </div>
 
       {activeTab === "sources" ? renderSourcesTab() : null}
       {activeTab === "fx" ? renderFxTab() : null}
       {activeTab === "prices" ? renderPricesTab() : null}
-      {activeTab === "snapshots" ? <AssetSnapshotsTab refreshVersion={snapshotRefreshVersion} /> : null}
+      {activeTab === "snapshots" ? <AssetSnapshotsTab onBusy={setChildBusy} refreshVersion={snapshotRefreshVersion} /> : null}
       {activeTab === "logs" ? renderLogsTab() : null}
-      {activeTab === "errors" && isAdmin ? <ApiErrorsTab refreshVersion={errorRefreshVersion} /> : null}
+      {activeTab === "errors" && isAdmin ? <ApiErrorsTab onBusy={setChildBusy} refreshVersion={errorRefreshVersion} /> : null}
       {activeTab === "backups" ? renderBackupsTab() : null}
       {activeTab === "restore" ? renderRestoreTab() : null}
       {renderKernelDrawer()}
@@ -588,52 +594,54 @@ async function loadDataSources() {
           />
         </Toolbar>
 
-        <form className="filter-bar data-maintenance-filter-bar fx-filter-bar" onSubmit={(event) => { event.preventDefault(); observeAsync(loadFxRates(0)); }}>
-          <label>
-            {t("fromDate")}
-            <input type="date" value={fxFilters.from} onChange={(event) => setFxFilters({ ...fxFilters, from: event.target.value })} />
-          </label>
-          <label>
-            {t("toDate")}
-            <input type="date" value={fxFilters.to} onChange={(event) => setFxFilters({ ...fxFilters, to: event.target.value })} />
-          </label>
-          <label>
-            {t("fromCurrency")}
-            <select
-              value={fxFilters.fromCurrency}
-              onChange={(event) => setFxFilters({ ...fxFilters, fromCurrency: event.target.value as "" | CurrencyCode })}
-            >
-              <option value="">{t("all")}</option>
-              {CURRENCY_CODES.filter((currency) => currency !== "USD").map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t("toCurrency")}
-            <select
-              value={fxFilters.toCurrency}
-              onChange={(event) => setFxFilters({ ...fxFilters, toCurrency: event.target.value as "" | CurrencyCode })}
-            >
-              <option value="">{t("all")}</option>
-              {CURRENCY_CODES.map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t("source")}
-            <input value={fxFilters.provider} onChange={(event) => setFxFilters({ ...fxFilters, provider: event.target.value })} placeholder="Frankfurter" />
-          </label>
-          <button className="secondary-button" type="submit" disabled={loading}>
-            <Filter size={16} aria-hidden="true" />
-            {t("filter")}
-          </button>
-        </form>
+        <MaintenanceFilters values={[appliedFx.from, appliedFx.to, appliedFx.fromCurrency, appliedFx.toCurrency, appliedFx.provider]}>
+          <form className="filter-bar data-maintenance-filter-bar fx-filter-bar" onSubmit={(event) => { event.preventDefault(); observeAsync(loadFxRates(0, fxFilters)); }}>
+            <label>
+              {t("fromDate")}
+              <input type="date" value={fxFilters.from} onChange={(event) => setFxFilters({ ...fxFilters, from: event.target.value })} />
+            </label>
+            <label>
+              {t("toDate")}
+              <input type="date" min={fxFilters.from} value={fxFilters.to} onChange={(event) => setFxFilters({ ...fxFilters, to: event.target.value })} />
+            </label>
+            <label>
+              {t("fromCurrency")}
+              <select
+                value={fxFilters.fromCurrency}
+                onChange={(event) => setFxFilters({ ...fxFilters, fromCurrency: event.target.value as "" | CurrencyCode })}
+              >
+                <option value="">{t("all")}</option>
+                {CURRENCY_CODES.filter((currency) => currency !== "USD").map((currency) => (
+                  <option key={currency} value={currency}>
+                    {currency}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("toCurrency")}
+              <select
+                value={fxFilters.toCurrency}
+                onChange={(event) => setFxFilters({ ...fxFilters, toCurrency: event.target.value as "" | CurrencyCode })}
+              >
+                <option value="">{t("all")}</option>
+                {CURRENCY_CODES.map((currency) => (
+                  <option key={currency} value={currency}>
+                    {currency}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("source")}
+              <input value={fxFilters.provider} onChange={(event) => setFxFilters({ ...fxFilters, provider: event.target.value })} placeholder="Frankfurter" />
+            </label>
+            <button className="secondary-button" type="submit" disabled={loading}>
+              <Filter size={16} aria-hidden="true" />
+              {t("filter")}
+            </button>
+          </form>
+        </MaintenanceFilters>
 
         <DataMaintenanceTable title={t("fxRecords")}>
           <table>
@@ -690,38 +698,40 @@ async function loadDataSources() {
           />
         </Toolbar>
 
-        <form className="filter-bar data-maintenance-filter-bar price-filter-bar" onSubmit={(event) => { event.preventDefault(); observeAsync(loadPrices(0)); }}>
-          <label>
-            {t("fromDate")}
-            <input type="date" value={priceFilters.from} onChange={(event) => setPriceFilters({ ...priceFilters, from: event.target.value })} />
-          </label>
-          <label>
-            {t("toDate")}
-            <input type="date" value={priceFilters.to} onChange={(event) => setPriceFilters({ ...priceFilters, to: event.target.value })} />
-          </label>
-          <label>
-            {t("instrument")}
-            <select
-              value={priceFilters.instrumentId}
-              onChange={(event) => setPriceFilters({ ...priceFilters, instrumentId: event.target.value })}
-            >
-              <option value="">{t("all")}</option>
-              {instruments.map((instrument) => (
-                <option key={instrument.id} value={instrument.id}>
-                  {formatInstrument(instrument)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t("source")}
-            <input value={priceFilters.provider} onChange={(event) => setPriceFilters({ ...priceFilters, provider: event.target.value })} />
-          </label>
-          <button className="secondary-button" type="submit" disabled={loading}>
-            <Filter size={16} aria-hidden="true" />
-            {t("filter")}
-          </button>
-        </form>
+        <MaintenanceFilters values={[appliedPrice.from, appliedPrice.to, instruments.find(item => item.id === appliedPrice.instrumentId)?.shortName, appliedPrice.provider]}>
+          <form className="filter-bar data-maintenance-filter-bar price-filter-bar" onSubmit={(event) => { event.preventDefault(); observeAsync(loadPrices(0, priceFilters)); }}>
+            <label>
+              {t("fromDate")}
+              <input type="date" value={priceFilters.from} onChange={(event) => setPriceFilters({ ...priceFilters, from: event.target.value })} />
+            </label>
+            <label>
+              {t("toDate")}
+              <input type="date" min={priceFilters.from} value={priceFilters.to} onChange={(event) => setPriceFilters({ ...priceFilters, to: event.target.value })} />
+            </label>
+            <label>
+              {t("instrument")}
+              <select
+                value={priceFilters.instrumentId}
+                onChange={(event) => setPriceFilters({ ...priceFilters, instrumentId: event.target.value })}
+              >
+                <option value="">{t("all")}</option>
+                {instruments.map((instrument) => (
+                  <option key={instrument.id} value={instrument.id}>
+                    {formatInstrument(instrument)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("source")}
+              <input value={priceFilters.provider} onChange={(event) => setPriceFilters({ ...priceFilters, provider: event.target.value })} />
+            </label>
+            <button className="secondary-button" type="submit" disabled={loading}>
+              <Filter size={16} aria-hidden="true" />
+              {t("filter")}
+            </button>
+          </form>
+        </MaintenanceFilters>
 
         <DataMaintenanceTable title={t("priceRecords")}>
           <table className="data-maintenance-price-table">
@@ -768,41 +778,43 @@ async function loadDataSources() {
   function renderLogsTab() {
     return (
       <section className="data-maintenance-panel">
-        <form className="filter-bar data-maintenance-filter-bar log-filter-bar" onSubmit={(event) => { event.preventDefault(); observeAsync(loadJobRuns(0)); }}>
-          <label>
-            {t("job")}
-            <input value={logFilters.jobName} onChange={(event) => setLogFilters({ ...logFilters, jobName: event.target.value })} />
-          </label>
-          <label>
-            {t("status")}
-            <select value={logFilters.status} onChange={(event) => setLogFilters({ ...logFilters, status: event.target.value as "" | JobRunStatus })}>
-              <option value="">{t("all")}</option>
-              {JOB_RUN_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {formatStatus(status)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t("trigger")}
-            <select
-              value={logFilters.triggerSource}
-              onChange={(event) => setLogFilters({ ...logFilters, triggerSource: event.target.value as "" | JobTriggerSource })}
-            >
-              <option value="">{t("all")}</option>
-              {JOB_TRIGGER_SOURCES.map((source) => (
-                <option key={source} value={source}>
-                  {formatTriggerSource(source)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="secondary-button" type="submit" disabled={loading}>
-            <Filter size={16} aria-hidden="true" />
-            {t("filter")}
-          </button>
-        </form>
+        <MaintenanceFilters values={[appliedLog.jobName, appliedLog.status && formatStatus(appliedLog.status), appliedLog.triggerSource && formatTriggerSource(appliedLog.triggerSource)]}>
+          <form className="filter-bar data-maintenance-filter-bar log-filter-bar" onSubmit={(event) => { event.preventDefault(); observeAsync(loadJobRuns(0, logFilters)); }}>
+            <label>
+              {t("job")}
+              <input value={logFilters.jobName} onChange={(event) => setLogFilters({ ...logFilters, jobName: event.target.value })} />
+            </label>
+            <label>
+              {t("status")}
+              <select value={logFilters.status} onChange={(event) => setLogFilters({ ...logFilters, status: event.target.value as "" | JobRunStatus })}>
+                <option value="">{t("all")}</option>
+                {JOB_RUN_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {formatStatus(status)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("trigger")}
+              <select
+                value={logFilters.triggerSource}
+                onChange={(event) => setLogFilters({ ...logFilters, triggerSource: event.target.value as "" | JobTriggerSource })}
+              >
+                <option value="">{t("all")}</option>
+                {JOB_TRIGGER_SOURCES.map((source) => (
+                  <option key={source} value={source}>
+                    {formatTriggerSource(source)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="secondary-button" type="submit" disabled={loading}>
+              <Filter size={16} aria-hidden="true" />
+              {t("filter")}
+            </button>
+          </form>
+        </MaintenanceFilters>
 
         <DataMaintenanceTable title={t("jobLogs")}>
           <table className="data-maintenance-job-table">
@@ -955,9 +967,9 @@ async function loadDataSources() {
         open={jobRunDetailOpen}
         title={t("jobDetail")}
         subtitle={selectedJobRun.jobName}
-        onClose={() => setJobRunDetailOpen(false)}
+        onClose={closeJobRun}
         footer={
-          <button className="secondary-button" type="button" onClick={() => setJobRunDetailOpen(false)}>
+          <button className="secondary-button" type="button" onClick={closeJobRun}>
             {t("close")}
           </button>
         }
@@ -1200,7 +1212,7 @@ function DataMaintenanceTable({ title, children }: { title: string; children: Re
   return (
     <section className="data-maintenance-section">
       <h3>{title}</h3>
-      <div className="table-wrap">{children}</div>
+      <MaintenanceTableScroll>{children}</MaintenanceTableScroll>
     </section>
   );
 }

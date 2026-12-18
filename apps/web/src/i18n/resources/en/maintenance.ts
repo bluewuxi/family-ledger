@@ -1,4 +1,5 @@
 const resource = {
+  scrollColumns: "Scroll sideways for more columns",
   dailyCoverage: "Snapshot coverage through {{through}} · Available {{available}} · Pending {{pending}} · Other missing or invalid {{missing}}",
   coverageDates: "Latest available {{latest}} · Earliest gap {{gap}}",
   snapshotAttempt: "Scheduled {{time}} · Attempts {{attempts}} · Last result {{status}} · Days published on last successful attempt {{processed}}",

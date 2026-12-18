@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { discoverChecks, validateRegistry, fingerprint, coreCheckIds, loadRegistry, type Registry, type VerificationCheck } from './verification/registry';
 import { loadPlanningFeature } from './verification/features';
 import { lookupContext, parseContextArgs } from './verification/context';
-import { enrichPlan, presentPlan, selectChecks } from './verification/selection';
+import { completePathPlan, enrichPlan, presentPlan, selectChecks } from './verification/selection';
 import { runChecks, executionEnvironment, nodeProcessAdapter } from './verification/runner';
 import { changedPaths } from './verification/cli-git';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -86,8 +86,11 @@ async function main(){try {
   assert.deepEqual(repository.checks.find(c => c.id === 'verify:tooling-fixtures')?.steps, [{tool:'tsx',args:['scripts/verify-verification-tooling.ts']}]);
   assert.equal(selectChecks({ checks: repository.checks, profile: 'core', ids: ['verify:holdings', 'verify:holdings'] }).checks.filter(c => c.id === 'verify:holdings').length, 1);
   assert(!action.includes('continue-on-error'));assert(!action.includes('configure-aws-credentials'));
-  plannerCliFixture(check);
+  const entry = 'scripts/verify-snapshot-example.ts';
+  plannerCliFixture({ ...check, entryPoints: [entry], auditFiles: [entry], domains: ['example'],
+    command: 'tsx ' + entry, steps: [{ tool: 'tsx', args: [entry] }] });
   comparePlans(repository);
+  compareEntryOwners(check);
   // Tool resolution uses this checkout's dependencies while the child script path contains spaces.
   const child=join(root,'benign child.ts');writeFileSync(child,'console.log("benign child output");');
   const result=await nodeProcessAdapter.run(process.cwd(),{tool:'tsx',args:[child]},5000);assert.equal(result.exitCode,0);assert.match(result.output,/benign child output/);
@@ -102,6 +105,39 @@ async function main(){try {
 const parser = 'apps/api/src/services/spendingCsvParser.ts';
 const areas = 'ACCESS AMOUNT CANCEL CHOICE COMMIT DATE DUP PARSE PREVIEW RECOVERY UNDO VERSION'.split(' ');
 const ruleId = (area: string) => 'SPEND-' + area + '-001';
+
+function compareEntryOwners(template: VerificationCheck) {
+  const path = 'scripts/verify-snapshot-example.ts';
+  const other = 'scripts/verify-auth-example.ts';
+  const owner = { ...template, id: 'owner', entryPoints: [path, other], profiles: [], domains: ['extra'] };
+  const checks: VerificationCheck[] = [
+    { ...owner, id: 'restricted', effect: 'live-write', steps: [] },
+    template, owner, { ...owner, id: 'sibling', entryPoints: [] },
+  ];
+  for (const entry of new Set(checks.flatMap(c => c.entryPoints))) {
+    const paths = [entry];
+    const before = selectChecks({ checks, paths });
+    const original = structuredClone(before);
+    const after = completePathPlan(before, paths, checks);
+    assert.deepEqual(before, original);
+    const owners = checks.filter(c => c.entryPoints.includes(entry));
+    assert.deepEqual(after.checks, [...new Set([...before.checks, ...owners])]);
+    assert.deepEqual(after.blockedChecks, after.checks.filter(c => c.effect !== 'local-fixture').map(c => c.id));
+    for (const { id } of owners)
+      assert.equal(after.reasons[id].filter(r => r === 'Verification entry point: ' + entry).length, 1);
+  }
+  const paths = [other.replaceAll('/', '\\'), path, path, 'unknown.ts'];
+  const before = selectChecks({ checks, paths, profile: 'core', ids: ['owner'] });
+  const after = completePathPlan(before, paths, checks);
+  assert.deepEqual(after.checks.map(c => c.id), [template.id, 'owner', 'restricted']);
+  assert.deepEqual(after.reasons.owner, ['Explicit selection', 'Verification entry point: ' + path, 'Verification entry point: ' + other]);
+  assert.deepEqual(after.unmappedPaths, ['unknown.ts']);
+  assert.deepEqual(completePathPlan(before, [path.toUpperCase()], checks), before);
+  const profiled = [{ ...owner, profiles: ['core'] }];
+  const selected = selectChecks({ checks: profiled, paths: [path], profile: 'core' });
+  assert.deepEqual(completePathPlan(selected, [path], profiled).reasons.owner,
+    ['Fixed core profile', 'Verification entry point: ' + path]);
+}
 
 function comparePlans({ checks }: Registry) {
   const result = loadPlanningFeature(process.cwd(), checks);
@@ -295,7 +331,7 @@ function plannerCliFixture(check: VerificationCheck) {
   // Exercise the real CLI with inert imports and its audited context helper absent.
   put('partial/cli.ts', readFileSync(join(process.cwd(), 'scripts/verification/cli.ts'), 'utf8'));
   put('partial/registry.ts', 'export const loadRegistry = null, validateRegistry = null;');
-  put('partial/selection.ts', 'export const enrichPlan = null, presentPlan = null, selectChecks = null;');
+  put('partial/selection.ts', 'export const completePathPlan = null, enrichPlan = null, presentPlan = null, selectChecks = null;');
   put('partial/runner.ts', 'export const runChecks = null;');
   put('partial/cli-git.ts', 'export const changedPaths = null;');
   for (const flags of [[], ['--json']]) {
@@ -333,6 +369,14 @@ function plannerCliFixture(check: VerificationCheck) {
   git('config', 'user.name', 'Fixture');
   git('add', '.');
   git('commit', '-m', 'initial');
+  // The filename heuristic selects transactions and valuation, outside this owner's domain.
+  put(entry, '// staged change');
+  git('add', entry);
+  markers(); // Keep the working copy audited while Git reports the staged path.
+  const entryPlan = plan(0, '--changed');
+  assert.deepEqual(entryPlan.reasons[check.id], ['Verification entry point: ' + entry]);
+  assert(!snapshot().some(item => item[0] === 'unexpected-execution'));
+  git('add', entry);
   const date = context(null, ...dateArgs);
   assert.deepEqual(date, outsideGit);
   assert.deepEqual(date, {
@@ -408,6 +452,8 @@ function plannerCliFixture(check: VerificationCheck) {
   context('registry', ...dateArgs);
   const blocked = plan(2, '--changed');
   assert(blocked.diagnostics.length && blocked.diagnostics.every((d: { rule: string }) => d.rule === 'audit'));
+  assert(blocked.reasons[check.id].includes('Verification entry point: ' + entry));
+  assert.deepEqual(blocked.featureMatches, []);
   // An audit read of a directory fails before catalog parsing. Keep the
   // ordinary plan even though the registry cannot establish audit currency.
   markers();

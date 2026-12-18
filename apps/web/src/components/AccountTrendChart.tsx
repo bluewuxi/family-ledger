@@ -21,6 +21,6 @@ export function AccountTrendChart({ detail, view, gainColorScheme }: { detail: A
     </>}
    </div>
   </div>
-  <InvestmentTrendChart points={points} view={view} gainColorScheme={gainColorScheme} />
+  <InvestmentTrendChart key={[detail.account.id, detail.trend.range, view].join("/")} currency={detail.reportingCurrency} points={points} view={view} gainColorScheme={gainColorScheme} />
  </div>;
 }

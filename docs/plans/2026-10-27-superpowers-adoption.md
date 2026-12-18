@@ -7,7 +7,7 @@ Scope: Adopt Superpowers for this project's development workflow, with a verifie
 
 ## Authority and current baseline
 
-Follow [AGENTS.md](../../AGENTS.md), [Project Workflow](../project-workflow.md#client-and-skill-compatibility), and the [adopted decisions](../decisions/rules-cleanup-decisions.md). Those maintained sources define the rules; this plan does not duplicate or replace them.
+Follow [AGENTS.md](../../AGENTS.md), [Project Workflow](../operations/project-workflow-procedures.md#client-and-skill-compatibility), and the [adopted decisions](../decisions/rules-cleanup-decisions.md). Those maintained sources define the rules; this plan does not duplicate or replace them.
 
 The user approved this plan on 2026-10-27 and explicitly authorized installation, activation, and the isolated pilot, initially with no commit or push. Local desktop adoption and independent review are complete within the coverage recorded below. Subsequent documentation delivery authorization is recorded at the end of this plan; other operations retain their existing authorization boundaries.
 

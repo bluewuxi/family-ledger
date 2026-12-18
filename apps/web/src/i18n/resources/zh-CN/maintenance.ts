@@ -1,4 +1,5 @@
 const resource = {
+  scrollColumns: "左右滑动查看更多列",
   dailyCoverage: "快照覆盖至 {{through}} · 可用 {{available}} 天 · 等待数据 {{pending}} 天 · 其他缺失或失效 {{missing}} 天",
   coverageDates: "最新可用 {{latest}} · 最早缺口 {{gap}}",
   snapshotAttempt: "计划时间 {{time}} · 尝试 {{attempts}} 次 · 末次{{status}} · 末次成功处理 {{processed}} 天",

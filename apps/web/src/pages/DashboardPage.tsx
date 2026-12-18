@@ -382,7 +382,7 @@ async function loadActivity(options: { showLoading?: boolean } = {}) {
                     {copy("netInvestment", language)}</span>
                 </div>
               </div>
-              <InvestmentTrendChart points={trendChartData} view="assets" gainColorScheme={preferences.gainColorScheme} />
+              <InvestmentTrendChart key={trendRange + trendView} currency={activeCurrency} points={trendChartData} view="assets" gainColorScheme={preferences.gainColorScheme} />
               {trendSummary ? (
                 <p className="trend-summary">
                   {copy("initialValue", language, {range:trendSummary.rangeLabel, value:trendSummary.initialValue})}
@@ -418,7 +418,7 @@ async function loadActivity(options: { showLoading?: boolean } = {}) {
                     {copy("periodProfit", language)}</span>
                 </div>
               </div>
-              <InvestmentTrendChart points={trendChartData} view="profit" gainColorScheme={preferences.gainColorScheme} />
+              <InvestmentTrendChart key={trendRange + trendView} currency={activeCurrency} points={trendChartData} view="profit" gainColorScheme={preferences.gainColorScheme} />
               <p className="panel-description">{copy("profitHelp", language)}</p>
               {profitSummary ? (
                 <p className="trend-summary">
@@ -475,7 +475,7 @@ async function loadActivity(options: { showLoading?: boolean } = {}) {
           <Link className="activity-more-link" to="/transactions">{copy("more", language)}</Link>
         </article>
         <InvestmentDistributionPanel dashboard={dashboard} loading={allocationLoading} isAdmin={session?.user.role === "admin"} onRetry={() => observeAsync(reloadDashboard())} />
-        <DistributionPanel colorScope="accounts" title={copy("accountDistribution", language)} description={copy("accountDistributionHelp", language)} rows={dashboard?.allocations ?? []} total={dashboard?.totalAssets} loading={allocationLoading} />
+        <DistributionPanel currency={activeCurrency} colorScope="accounts" title={copy("accountDistribution", language)} description={copy("accountDistributionHelp", language)} rows={dashboard?.allocations ?? []} total={dashboard?.totalAssets} loading={allocationLoading} />
 
 
       </section>
