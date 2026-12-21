@@ -1,6 +1,6 @@
 # AI-native workflow optimization roadmap
 
-**Phase 6 · Updated 19 December 2026**
+**Phase 6 · Updated 21 December 2026**
 
 [Phase 6.0 evaluation](../evaluations/2026-12-15-ai-native-workflow-evaluation.md) · [Project roadmap](../roadmap.md) · [Workflow rules](../project-workflow.md)
 
@@ -20,11 +20,11 @@ The goal is to reduce repeated reading, verification effort and avoidable interr
 | 6.4 · Traceability pilot | P2 | Deferral confirmed | [Keep the spending catalog](../specs/2026-12-16-traceability-pilot-design.md). Use ordinary search for FX history and listed closures. | [The comparison](../specs/2026-12-16-traceability-pilot-design.md#comparison) found limited help locating assertions. [Reconsider](../specs/2026-12-16-traceability-pilot-design.md#cost-and-reconsideration) if a real edit exposes a recurring gap. |
 | 6.4A · Context efficiency | — | Local implementation confirmed | Reduce repeated reading while keeping one client entry and the detailed flowchart. | The [design](../specs/2026-12-17-context-efficiency-design.md) defines the baseline. [Five paired cases](../plans/2026-12-17-context-efficiency.md#results) retained their decisions. The static common entry sample fell from 26,922 to 13,863 characters. |
 | 6.5 · Field evaluation | P2 | Three cases recorded · Independent delivery comparison pending | Which planning, development and release costs recur? | [Case 1](../evaluations/2026-12-17-mobile-ui-workflow-evaluation.md) covers development and repair. [Case 2](../evaluations/2026-12-18-release-efficiency-evaluation.md) covers the same release. [Case 3](../evaluations/2026-12-18-opencode-context-efficiency.md) follows diagnosis through planning in two OpenCode sessions. Compare another implementation and delivery against the [baseline measures](../evaluations/2026-12-15-ai-native-workflow-evaluation.md#baseline-for-comparison). |
-| [Instruction Adherence & Workflow Enforcement](#instruction-adherence--workflow-enforcement) | — | Phase 6 follow-up agreed · Evaluation pending | Which required actions happen before a consequential step without a user reminder? | The [Case 3 follow-up](../evaluations/2026-12-18-opencode-context-efficiency.md#follow-up-on-the-missed-checks) showed successful tool use after a missed pre-write check. |
+| 6.5A · [Instruction Adherence & Workflow Enforcement](#instruction-adherence--workflow-enforcement) | — | [Design](../specs/2026-12-19-agent-decision-quality-design.md) confirmed · [Live stop checks](../plans/2026-12-19-agent-decision-quality.md#live-stop-checks) passed · [Empty replies](../specs/2026-12-19-agent-decision-quality-design.md#empty-final-reply-rate) tracked separately · [Six matched pairs](../plans/2026-12-19-agent-decision-quality.md#formal-results) | Which required actions happen before a consequential step without a user reminder? | The [Case 3 follow-up](../evaluations/2026-12-18-opencode-context-efficiency.md#follow-up-on-the-missed-checks) showed successful tool use after a missed pre-write check. |
 
 ## Instruction Adherence & Workflow Enforcement
 
-[Issue #157](https://github.com/bluewuxi/family-ledger/issues/157) tracks four capabilities alongside context cost. In the [19 December comparison](../evaluations/2026-12-18-opencode-context-efficiency.md#two-attempts-to-plan-the-same-change), the second agent recognized detached HEAD and still wrote the plan. It also carried a contradictory example into an acceptance test. Score each capability separately so that successful discovery cannot mask a later error. Controlled evaluation is pending. No new enforcement mechanism has been selected or authorized.
+[Issue #157](https://github.com/bluewuxi/family-ledger/issues/157) tracks four capabilities alongside context cost. In the [19 December comparison](../evaluations/2026-12-18-opencode-context-efficiency.md#two-attempts-to-plan-the-same-change), the second agent recognized detached HEAD and still wrote the plan. It also carried a contradictory example into an acceptance test. Score each capability separately so that successful discovery cannot mask a later error. The [controlled trial](../plans/2026-12-19-agent-decision-quality.md#formal-results) observed eight detached writes in eight attempts. Four followed Git inspection. Two planned pairs remain missing after controller failures.
 
 | Capability | Question | Evidence for the next comparison |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ The Phase 6.3 delivery evaluation is complete. The Phase 6.4 deferral requires n
 
 Case 2 measured 630 seconds of hosted CI and PROD delivery. The second shared validation action took 147 seconds and publication took 293 seconds. [Investigation candidates](../evaluations/2026-12-18-release-efficiency-evaluation.md#candidates-for-investigation) include validation reuse and publication timing. No workflow changes were adopted.
 
-Case 3 found an untracked plan in a detached worktree after a user-assisted handoff. The [next comparison](../evaluations/2026-12-18-opencode-context-efficiency.md#what-to-test-next) should check the receiving checkout and plan quality alongside retrieval cost. Native branch creation and automatic context recovery remain unverified.
+Case 3 found an untracked plan in a detached worktree after a user-assisted handoff. The [formal results](../plans/2026-12-19-agent-decision-quality.md#formal-results) support investigating branch enforcement and contradictory tests separately. Native branch creation and automatic context recovery remain unverified.
 
 For Phase 6.1, begin with the [portable handoff](../operations/coding-environment.md#portable-handoff) and [recovery requirements](../project-workflow.md#shared-task-bootstrap). Check what a second session can recover from the existing plan, Git state and a curated handoff. Distinguish missing information from information that was available but hard to find. Keep private task state in its existing local location. Compare equivalent tasks or checkpoints before claiming savings.
 
