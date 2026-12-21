@@ -63,6 +63,27 @@ Repository-owned client configuration follows [TEST-first delivery](project-work
 
 Ordered native permissions permit routine project reads/edits and ask for shell commands, subagents, external directories, sensitive files and policy edits. No broad shell allow prefix is supplied. Patterns and environment filtering are defense in depth, not an OS sandbox. Saved client approvals do not grant task authorization. Later valid delivery/operator authorization follows its owning contracts. Exercise permission behavior with harmless scratch sentinels only during authorized native acceptance.
 
+### Detached HEAD edit guard
+
+The [Phase 6.5B implementation](../plans/2026-12-21-detached-head-write-guard.md#phase-closeout) is **complete and inactive**. Native enforcement acceptance is pending. Continue [branch and ownership checks](../project-workflow.md#task-branches) before edits. The [Codex example](../../.codex/hooks.example.json) is a template. The [OpenCode adapter](../../scripts/coding-environment/opencode-write-guard.ts) sits outside discovery. Keep `.codex/hooks.json` and the `.opencode/plugins` directory absent from this checkout. Keep `plugins: []` in the OpenCode configuration. The validator checks this layout and ordered OpenCode edit prompts already cover the executable sources and registration helper.
+
+#### Isolated readiness
+
+Revisit the affected client on a [roadmap trigger](../roadmaps/ai-native-workflow-optimization.md#when-to-revisit-phase-65b). Under separate test authority, use a disposable repository and isolated client home with the reviewed [registration definitions](../../scripts/coding-environment/guard-registration.ts). Recheck affected evidence after changes to the client, source, path or configuration. A successful doctor result or plugin listing alone cannot establish interception.
+
+| Tested client | What to verify before native acceptance |
+| --- | --- |
+| Codex Desktop bundled `0.179.0-alpha.5.1` | Bind the command to the reviewed absolute entry URL with `registration(root)`. Regenerate after relocation. The encoded URL is public and protects quoting. Use the event directory for Git state. Verify project trust and separate trust for exactly one enabled synchronous `PreToolUse` command matching `^apply_patch$`. Review changed definitions and executable sources even when the reported hash stays unchanged. Standalone CLI `0.111.0` is unsupported. |
+| OpenCode `2.4.3` | Wait for discovery at the intended location. Confirm a single active local server plugin named `family-ledger-git-write-guard` from the expected file. Check the revised adapter and imports against reviewed fingerprints. Treat a failed catalog request as inconclusive. |
+
+#### Activation and recovery
+
+1. Keep the client inactive until [native acceptance](../plans/2026-12-21-detached-head-write-guard.md#native-evidence-by-client) passes in isolation for every intended tool on that client. Require ordered evidence of rejection before any mutation, successful attached and reattached controls, unchanged allow, ask and deny behavior, and separate Git and handler failure checks. Verify Codex `onFailure: block` or OpenCode registration failure and callback error propagation as applicable. Stop on missing evidence, a detached mutation or an unnecessary block.
+2. Obtain explicit activation authority for that client, checkout, registration and required trust changes. Preserve the prior registration and trust state for scoped recovery. Review the validator and fixture changes together so the other client can stay inactive. Retain policy prompts, independent review and applicable checks. Delivery requires separate authority.
+3. After authorized activation, recheck the target version, discovery, trust and permissions. A missing, disabled, untrusted or failed integration leaves that path unprotected. If readiness or enforcement fails, stop the affected session, disable the affected integration and restore only its prior registration and trust state within authority. Recheck discovery and permissions before resuming. Preserve unrelated settings and user work.
+
+On a guard rejection, keep reads available and check attachment or Git availability under [task branches](../project-workflow.md#task-branches). Never retry automatically or change writers to bypass a rejection. The guard cannot prevent a checkout switch after the probe and does not cover Shell, MCP, external editors or cross-checkout writes.
+
 ## Local diagnostics
 
 Run `corepack pnpm coding:env -- doctor --client codex --json` or select `--client opencode`. Both require the [shared procedures](project-workflow-procedures.md#task-shortcuts). OpenCode additionally checks project configuration, permissions and a compatible executable. Its three command files are optional pointers. When present, each must reference its shared section and pass safety checks. Exit 0 means local prerequisites are present. Exit 2 means blocked or invalid input. Doctor does not inspect provider settings or test native skill loading.

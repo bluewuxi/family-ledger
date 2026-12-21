@@ -1,3 +1,5 @@
+import { guardFiles, templatePath } from './coding-environment/guard-registration';
+import { verifyWriteGuard } from './coding-environment/write-guard-fixture';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -24,7 +26,7 @@ async function main() { try {
   const policy = JSON.parse(readFileSync('scripts/verification/docs-policy.json', 'utf8'));
   assert(policy.maintained.includes(procedures));
   assert(!policy.maintained.some((path: string) => path.startsWith('.opencode/commands/')));
-  for (const path of ['.opencode/opencode.jsonc', '.agents/skills/ledger-workflow/SKILL.md', procedures]) {
+  for (const path of [...guardFiles, templatePath, '.opencode/opencode.jsonc', '.agents/skills/ledger-workflow/SKILL.md', procedures]) {
     put(path, readFileSync(join(process.cwd(), path), 'utf8'));
   }
   assert.deepEqual(validateProjectConfiguration(root), [], 'Adapters are optional');
@@ -98,6 +100,7 @@ async function main() { try {
   put('scripts/work file.ts', 'baseline'); put('unrelated.ts', 'outside'); put('docs/contract.md', '# Contract');
   git(['init']); git(['config', 'user.email', 'fixture@example.invalid']); git(['config', 'user.name', 'Fixture']); git(['add', '.']); git(['commit', '-m', 'fixture']);
   put('scripts/work file.ts', 'staged'); git(['add', 'scripts/work file.ts']); put('scripts/work file.ts', 'worktree'); put('scripts/new.ts', 'new');
+  await verifyWriteGuard(root, git, put);
   const scope = { ownedPaths: ['scripts'], contracts: ['docs/contract.md'] };
   const initial = captureWorkspace(root, scope);
   assert.match(initial.head, /^[a-f0-9]{40,64}$/); assert(initial.files.some(f => f.path === 'scripts/new.ts' && f.contentHash));
@@ -167,7 +170,7 @@ async function main() { try {
       assert.deepEqual(plan.unmappedPaths, [], input);
     }
   }
-  for (const path of ['.opencode/commands/ledger-start.md', '.opencode/opencode.jsonc', 'scripts/coding-environment/workspace.ts', 'scripts/verify-coding-environment.ts']) {
+  for (const path of ['.codex/hooks.json', '.codex/hooks.example.json', '.opencode/commands/ledger-start.md', '.opencode/opencode.jsonc', 'scripts/coding-environment/workspace.ts', 'scripts/verify-coding-environment.ts']) {
     const plan = selectChecks({ checks: registry.checks, paths: [path] });
     assert(plan.checks.some(c => c.id === 'verify:coding-environment'), path);
     assert(plan.checks.some(c => c.id === 'verify:docs'), path);

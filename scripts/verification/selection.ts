@@ -16,7 +16,7 @@ export function selectChecks(input:SelectionInput):VerificationPlan {
       for(const c of input.checks.filter(c=>c.id==='verify:docs'))add(c,`Skill metadata and references: ${path}`);
       continue;
     }
-    if(path.startsWith('.opencode/')||path.startsWith('scripts/coding-environment/')||path==='scripts/verify-coding-environment.ts'||path==='opencode.json'||path==='opencode.jsonc') {
+    if(path==='.codex/hooks.json'||path==='.codex/hooks.example.json'||path.startsWith('.opencode/')||path.startsWith('scripts/coding-environment/')||path==='scripts/verify-coding-environment.ts'||path==='opencode.json'||path==='opencode.jsonc') {
       for(const c of input.checks.filter(c=>c.id==='verify:coding-environment'||c.id==='verify:docs'))add(c,`Coding environment: ${path}`);
       plan.baselineCommands=['corepack pnpm lint','corepack pnpm typecheck','corepack pnpm build'];
       continue;

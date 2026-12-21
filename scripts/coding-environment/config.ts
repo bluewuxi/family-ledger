@@ -1,9 +1,10 @@
 import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
+import { guardFiles, validateGuard } from './guard-registration';
 import { safeFile } from './paths';
 
 export const sensitivePatterns = ['.env*', '*/.env*', '.local/*', '**/auth.json', '**/credentials*', '**/secrets/*', '**/*.pem', '**/*.key'];
-export const policyPatterns = ['AGENTS.md', '*/AGENTS.md', '.agents/*', '.opencode/*', '.codex/*', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md'];
+export const policyPatterns = ['AGENTS.md', '*/AGENTS.md', '.agents/*', '.opencode/*', '.codex/*', ...guardFiles, 'scripts/coding-environment/guard-registration.ts', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md'];
 const procedures = 'docs/operations/project-workflow-procedures.md';
 export const requiredConfigurationFiles = ['.opencode/opencode.jsonc', '.agents/skills/ledger-workflow/SKILL.md', procedures];
 const unsafeContent = /!`|\$\(|\{env:|(?:api[_-]?key|password|token)\s*[:=]\s*["']?[^\s"'}]+/i;
@@ -11,6 +12,7 @@ const unsafeContent = /!`|\$\(|\{env:|(?:api[_-]?key|password|token)\s*[:=]\s*["
 // This deliberately validates our constrained subset, not the full upstream schema.
 export function validateProjectConfiguration(root: string): string[] {
   const errors: string[] = [];
+  if (!validateGuard(root)) errors.push('Invalid guard sources or unexpected activation');
   for (const path of requiredConfigurationFiles) {
     try {
       if (!lstatSync(safeFile(root, path)).isFile()) errors.push(`Expected a file: ${path}`);

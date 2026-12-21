@@ -2930,7 +2930,13 @@
         "scripts/verification/runner.ts",
         "scripts/verification/cli.ts",
         "scripts/coding-environment/cli.ts",
-        "scripts/coding-environment/records.ts"
+        "scripts/coding-environment/records.ts",
+        ".codex/hooks.example.json",
+        "scripts/coding-environment/guard-registration.ts",
+        "scripts/coding-environment/opencode-write-guard.ts",
+        "scripts/coding-environment/git-write-guard.mts",
+        "scripts/coding-environment/codex-pre-tool-use.mts",
+        "scripts/coding-environment/write-guard-fixture.ts"
       ],
       "requirements": [],
       "timeoutMs": 60000,
@@ -3470,9 +3476,9 @@
     "scripts/verification/docs-cli.ts": "d22dbdb70d1dae0c03d58aefde3ff6ce542cbff4886b4747b6075e9b34caa782",
     "scripts/verification/docs-policy.json": "ea4e39cd4f694f807fee358f0fd9bee42e5a2229bd914e5cf5cab7e5b3bf2850",
     "scripts/verification/docs.ts": "ba90fd1a18ab43556bf4b0e02cfccd92c71bf8596b3abbf031182cd8a739b20d",
-    "scripts/verification/registry.ts": "e7ea5b6a80b1e7ffd26fd40f87b128f35754e1e1e9b0ced83302589620bea876",
+    "scripts/verification/registry.ts": "2025e5982142446727b35429a4fbaae42f767a32693dc2d4f42ee852d9fe30f1",
     "scripts/verification/runner.ts": "57764862366fc93fd806974cf445bff440c746ac98d9a44f92911e594b8baa7d",
-    "scripts/verification/selection.ts": "fa7d184eb5db2a1415f28731973be74641d3787e61417512c1020a9b945d4e7c",
+    "scripts/verification/selection.ts": "22b7790ed7887f34044505f8cdcfaf14bbacc746215da6dcf8768efa60aee41e",
     "scripts/verify-account-access-context.ts": "7ac0a887ac63268e87edc2b4b9e000562c6e5a154a0a0cef0ff2d5f28cfd3b2d",
     "scripts/verify-account-access.ts": "f8b1622b69bb62a8c161d7f5489f86bcc7b612f0cd74e191c890eab3cfd41a1b",
     "scripts/verify-api-health.ts": "200640f3008ac0ee8e429a300cf49becba3c3958daf93b04ed5cde73e7a1e552",
@@ -3495,7 +3501,7 @@
     "scripts/verify-user-access.ts": "4059805ef3b54e1b3dfe2b0744121141173dcb100a3c444d23cd2157866fb045",
     "scripts/verify-verification-tooling.ts": "eefb8c0d51631ba74ad8c2f24aff240a67aa49c1ae8b07774795bd3c7735dc35",
     "tsconfig.deployment.json": "1d70e094ccfde264898bb0f91a51c90dc8c1c5ad29d7c2d53b47bd63ad0eb0c7",
-    "tsconfig.verification.json": "a338e236ee3de649e02378c8652f328f7737c1895a8a0fa37f02813603dac182",
+    "tsconfig.verification.json": "5aea24c6694ca272ac2d1f7bc0043599c65ef7201238e138d73f35dc7756a7a1",
     "package.json": "4a294ec2c59edf74cec8d954fd222c5ea28ea6357259db0f460fde8d3f480bdf",
     "apps/api/package.json": "0282f75bd8944ce8948b76a38c292e62bfada6e179a39a900754ad82d1006e05",
     "apps/jobs/package.json": "4834d1a6ef1e567eb244607e97356d7031c046e16068588fe926b3effaa89ba1",
@@ -3636,8 +3642,8 @@
     "scripts/fundrock-archive-fixtures.ts": "dfa474cd01a267b560e49243dc6057d832f8864696089cbf64649bea70f13a21",
     "apps/jobs/src/storage/marketDataSourceArchiveStorage.ts": "f2ca17b98164e3a01fbe86089c283b7a3f6877faf48dd1167c069f04914e19fe",
     "apps/jobs/src/services/fundRockDocumentService.ts": "08cea02aab7b0d59afa7120b188b6683b21fc971d20c9eaa7e8ee478c0a8df9d",
-    "scripts/verify-coding-environment.ts": "b473c7cb88fbbd726a5e04684811cb73cea9510187cdcc5c9198936cf7523a15",
-    "scripts/coding-environment/config.ts": "d675ffaa44f9acfccf694d862de8b09258d0ea907f7acf69e305d2d854437856",
+    "scripts/verify-coding-environment.ts": "d2a7efa3788d1c01f44f93629068d01fc8caf8261a1cbcb99b9b6a8cff880ae0",
+    "scripts/coding-environment/config.ts": "c78eebf00aa2c2beb782a8d7e00079cf73cba5985c8b095c28739d783194656a",
     "scripts/coding-environment/doctor.ts": "6dfdd6815125e21b7c86a9e12065c0dce09db361765a21873c2e585f4f8debf8",
     "scripts/coding-environment/arguments.ts": "fee5fe03c16ae637f357203041c87bc61deb091ec9fddff57e5dcd02c64806fc",
     "scripts/coding-environment/tools.ts": "bfb16291bbd7c5ca7b7ba78a2fa5350ff3ca34c49dca376a566508e329ff4b44",
@@ -3649,7 +3655,7 @@
     "scripts/verification/ci-policy.ts": "76665419a67a51486942c7a6c496b4192ee167513a23958713d8123633d8b853",
     "scripts/verification/ci-changes.ts": "475c401e38486ac09f7b1033e6ccc5a718f3acb330a2c705940a0bfed7633348",
     "scripts/verification/ci-cli.ts": "7a5bf15c497e903cfcfc2edfd44c38e5b28dc834f5d908d3f12aab6d2693452b",
-    "scripts/verify-input-evidence.ts": "86ceca881580f66da2367055a7bca7db637112088b68dc7551956ba24f1b09b5",
+    "scripts/verify-input-evidence.ts": "76ccd0824348b3165ae02699fd1c667bba44692aa5c6368d3ed91ee9200bf3a6",
     "scripts/verification/inputs.ts": "7e836b2db60d8961afb1eb0985b4b5db95340fe8e4b40756efa2ed1de6747f75",
     "scripts/verification/evidence.ts": "8e47bcebc43f05d1a662e2c77210c0ab958f3bbb3be2fd9aef9b21357536d234",
     "scripts/coding-environment/records.ts": "40198a724b6828be6d859138954fced2c119a841ed99dfa3cab8bcdcbf2b2296",
@@ -3703,7 +3709,13 @@
     ".github/workflows/deploy-fl-prod.yml": "471717e8225e4cb16ca473c0846b249a316eecfb704f6650a2f5e1897f57a620",
     "scripts/verification/features.ts": "b56c2e7107f4f5b4c4d61a58f64ba1ef981dff01c1d0193f5773fd787f3f530b",
     "scripts/verification/features.json": "a8a71e369af74d34cb77828659ca9050b300b0f0c0542e751b003d5e65048704",
-    "scripts/verification/context.ts": "d07da29812e828065cae3c186908ed1e3d4b7219376426b885175155db33b790"
+    "scripts/verification/context.ts": "d07da29812e828065cae3c186908ed1e3d4b7219376426b885175155db33b790",
+    ".codex/hooks.example.json": "3f353ff1d9f0168169071b7790a025fc220567521eed0ca139e6e221fcac296f",
+    "scripts/coding-environment/guard-registration.ts": "b4afb0159e19363b1669c89b5e3eed30b9418decd8ee77fbfd14b5f93f2b4470",
+    "scripts/coding-environment/opencode-write-guard.ts": "86e2da0a6c7c8c47993f405d08693f78469d424678e25b40cd6d699727d17d32",
+    "scripts/coding-environment/git-write-guard.mts": "792505ce79dabf88d28120ab8a55da3504ce038f21b59081e512fab11d10d9c9",
+    "scripts/coding-environment/codex-pre-tool-use.mts": "85cadde32093f974ac986357512962657afecca17edd1d3d04cfb93c9e2e1aec",
+    "scripts/coding-environment/write-guard-fixture.ts": "eaf98fa53a7cde81fcf9ad6e5e119dcef83239574908f80161be02730561a8ef"
   },
   "auditScopes": [
     "apps/api/src",
@@ -3733,7 +3745,8 @@
         "packages/shared/src",
         ".github",
         ".opencode",
-        ".agents"
+        ".agents",
+        ".codex"
       ]
     },
     "verify:coding-environment": {
@@ -3754,7 +3767,8 @@
         "packages/shared/src",
         ".github",
         ".opencode",
-        ".agents"
+        ".agents",
+        ".codex"
       ]
     }
   }

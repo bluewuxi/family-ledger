@@ -14,9 +14,10 @@ const root = mkdtempSync(join(tmpdir(), 'ledger input evidence '));
 const put = (path: string, value: string) => { mkdirSync(join(root, path, '..'), { recursive: true }); writeFileSync(join(root, path), value); };
 const git = (args: string[]) => execFileSync('git', ['-c', 'core.hooksPath=.no-hooks', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { cwd: root, windowsHide: true, env: { ...probeEnvironment(process.env), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' }, stdio: 'pipe' }).toString().trim();
 const check = { id: 'verify:one', packageScript: 'verify:one', command: 'tsx scripts/verify-one.ts', entryPoints: ['scripts/verify-one.ts'], steps: [{ tool: 'tsx' as const, args: ['scripts/verify-one.ts'] }], domains: [], contracts: ['docs/contract.md'], effect: 'local-fixture' as const, auditFiles: ['scripts/verify-one.ts'], requirements: [], timeoutMs: 1000, profiles: [] };
-const data: Registry = { version: 2, checks: [check], auditFiles: {}, auditScopes: [], checkInputs: { 'verify:one': { version: 1, files: ['package.json'], trees: ['scripts'] } } };
+const data: Registry = { version: 2, checks: [check], auditFiles: {}, auditScopes: [], checkInputs: { 'verify:one': { version: 1, files: ['package.json'], trees: ['scripts', '.codex'] } } };
 const registry = () => put('scripts/verification/registry-data.json', JSON.stringify(data));
 async function main() { try {
+  put('.codex/hooks.json', '{}');
   put('.gitignore', '.local/\n'); put('AGENTS.md', '# Rules'); put('scripts/AGENTS.md', '# Scripts'); put('docs/project-workflow.md', '# Workflow'); put('docs/contract.md', '# Contract');
   put('docs/operations/project-workflow-procedures.md', '# Procedures');
   put('package.json', JSON.stringify({ scripts: { 'verify:one': check.command } })); put('scripts/verify-one.ts', 'export {};');
@@ -24,7 +25,7 @@ async function main() { try {
   git(['init', '-b', 'test']); git(['config', 'user.email', 'fixture@example.invalid']); git(['config', 'user.name', 'Fixture']); git(['add', '.']); git(['commit', '-m', 'fixture']);
   const initial = captureCheckInputs(root, check.id); assert.equal(initial.mode, 'scoped'); assert.deepEqual(captureCheckInputs(root, check.id), initial);
   put('docs/plans/unrelated.md', '# Narrative'); assert.deepEqual(captureCheckInputs(root, check.id), initial);
-  for (const path of ['scripts/new.ts', 'scripts/nested/AGENTS.md', 'docs/contract.md', 'package.json', 'docs/operations/project-workflow-procedures.md']) {
+  for (const path of ['.codex/hooks.json', 'scripts/new.ts', 'scripts/nested/AGENTS.md', 'docs/contract.md', 'package.json', 'docs/operations/project-workflow-procedures.md']) {
     const old = existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
     put(path, old ? `${old}\n` : 'new'); assert.notDeepEqual(captureCheckInputs(root, check.id), initial, path);
     if (old !== undefined) put(path, old); else rmSync(join(root, path));
@@ -62,7 +63,7 @@ async function main() { try {
   data.version = 1; delete data.checkInputs; registry(); assert.equal(captureCheckInputs(root, check.id).mode, 'workspace');
   data.version = 2; data.checkInputs = { 'verify:one': { version: 1, files: [], trees: [] } }; registry();
   assert.throws(() => captureCheckInputs(root, check.id), 'Empty narrowed definitions cannot produce proof');
-  data.checkInputs = { 'verify:one': { version: 1, files: ['package.json'], trees: ['scripts'] } }; registry();
+  data.checkInputs = { 'verify:one': { version: 1, files: ['package.json'], trees: ['scripts', '.codex'] } }; registry();
   const noFlag = await runChecks(root, plan, { async run() { return { exitCode: 0, output: '' }; } });
   assert(!('inputEvidenceRef' in noFlag.results[0])); assert(!('workspaceFingerprint' in noFlag.results[0]));
   const missingTool = await runChecks(root, plan, { preflight() { throw new Error('missing'); }, async run() { assert.fail('No children on preflight failure'); } }, undefined, { task: 'task' });

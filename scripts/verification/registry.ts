@@ -76,6 +76,6 @@ export function validateRegistry(root:string,data:Registry = loadRegistry(root))
       for(const path of check.auditFiles) if(existsSync(join(root,path))&&data.auditFiles[path]!==fingerprint(root,path)) error('audit',path,`Stale effect review for ${check.id}.`);
     } else if(check.steps.length) error('effect',check.id,'Non-local records must not contain executable steps.');
   }
-  for(const scope of data.auditScopes) for(const path of filesBelow(root,scope).filter(p=>/\.(ts|tsx|json)$/.test(p))) if(!(path in data.auditFiles)) error('audit-scope',path,'New executable dependency requires effect review.');
+  for(const scope of data.auditScopes) for(const path of filesBelow(root,scope).filter(p=>/\.(ts|mts|tsx|json)$/.test(p))) if(!(path in data.auditFiles)) error('audit-scope',path,'New executable dependency requires effect review.');
   return errors;
 }

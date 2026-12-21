@@ -132,6 +132,31 @@
     },
     {
       "action": "edit",
+      "resource": "scripts/coding-environment/codex-pre-tool-use.mts",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "scripts/coding-environment/git-write-guard.mts",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "scripts/coding-environment/opencode-write-guard.ts",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "scripts/coding-environment/tools.ts",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "scripts/coding-environment/guard-registration.ts",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
       "resource": ".codex/*",
       "effect": "ask"
     },
