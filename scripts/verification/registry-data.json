@@ -3483,7 +3483,7 @@
     "scripts/verify-auth.ts": "2b8b1e6a778af632744bfa4f1f21077f4880ce3ea85e4a2fce0fdebc0ee90dda",
     "scripts/verify-backup.ts": "d67a5c10ece7b8633124bf373ff1372a6ad2a02dbe4adab5c4861c88b707495e",
     "scripts/verify-dashboard-calculation.ts": "137805f3128d29e41398c116c31bbf5778808550548f09b82f585dd304629d57",
-    "scripts/verify-deployment.ts": "28ff7e5db8100a487608285b0360904f76b1c81a73e2768b40977023274c3ec9",
+    "scripts/verify-deployment.ts": "d6b3fff7dfaf62d2b30ad4c8a2c6e7967074e649fd82b869ec7818bb539dc7eb",
     "scripts/verify-dividend-cash-leg.ts": "26b4f44aa7189f59502c4129ecf2b8b20afceba5999fd440504e6cac7752a17a",
     "scripts/verify-docs-consistency.ts": "94727134096545c956eb7467da1fa44bdd27879b2db070b7d5295ddc5b49f177",
     "scripts/verify-holdings-calculation.ts": "e41b891f3658198809efc2548cbd3d16f8f9a7e80d04216d498294bbc0302cf4",

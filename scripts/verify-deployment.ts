@@ -109,8 +109,21 @@ assert.deepEqual(currentMigrationApproval.files, fullManifest);
 assert.match(currentMigrationApproval.commit, /^[a-f0-9]{40}$/);
 assert.equal(new Date(currentMigrationApproval.confirmedAt).toISOString(), currentMigrationApproval.confirmedAt);
 assert.equal(currentMigrationApproval.evidence, "#122");
-// Keep complete-manifest codec coverage independent of HEAD/time compression variance.
-const migrationApprovalFixture = { ...currentMigrationApproval, commit: "3886dbdcf033e333345eeaf74063379bdb74eebd", confirmedAt: "2026-11-07T00:00:00.000Z" };
+// Reproduce the verified #160 TEST record's Brotli input order. Always hash the
+// current Git tree, including future additions, and check coverage before encoding.
+const registeredOrder = [
+  1, 11, 6, 16, 12, 13, 14, 8, 9, 7, 19, 5, 4, 3, 2, 15, 17, 20, 21, 0, 23,
+  24, 22, 37, 26, 32, 27, 30, 31, 38, 34, 36, 29, 18, 39, 59, 35, 41, 42, 43,
+  28, 25, 10, 60, 45, 46, 51, 48, 49, 50, 52, 44, 55, 47, 57, 58, 54, 53, 56, 61, 40, 33
+];
+const entries = Object.entries(fullManifest);
+assert.deepEqual([...registeredOrder].sort((a, b) => a - b), registeredOrder.map((_, i) => i));
+const orderedFiles = Object.fromEntries([...registeredOrder.map(i => entries[i]), ...entries.slice(registeredOrder.length)]);
+assertManifest(orderedFiles, fullManifest, "Migration fixture coverage");
+const migrationApprovalFixture = {
+  files: orderedFiles, evidence: "#160", confirmedAt: "2026-12-23T01:57:47Z",
+  commit: "5c74f1ccc49dbfd6c8a5491c47a6c5cc09d41d81"
+};
 const encodedMigrationApproval = encodeState(migrationApprovalFixture);
 assert(Buffer.byteLength(encodedMigrationApproval) <= 4096, "Complete current migration approval must fit an SSM standard parameter");
 assert.deepEqual(decodeState(encodedMigrationApproval), migrationApprovalFixture);
