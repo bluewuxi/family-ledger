@@ -144,13 +144,26 @@ export function calendarStatus(venue: string, date: string, products: string[]) 
 }
 export type CalendarStatus = ReturnType<typeof calendarStatus>;
 
-/** Comparison only. Live writers always use requiredClose from resolveMarketCalendar. */
+
+export const historicalRuleVersion = "160-v1";
+export const kernelClosureDate = "2026-10-26";
+export const nasdaqFundClosureDate = "2026-11-26";
+
+const historicalListings: Record<string, Record<string, string>> = {
+  "2026-05-25": { US: "2026-05-22" },
+  "2026-06-19": { US: "2026-06-18", SZSE: "2026-06-18" },
+  "2026-07-03": { US: "2026-07-02" },
+  "2026-08-31": { LSE: "2026-08-28" },
+  "2026-09-07": { US: "2026-09-04" },
+  "2026-09-25": { SZSE: "2026-09-24" },
+  ...Object.fromEntries(["01","02","05","06","07"].map(day => ["2026-10-" + day, { SZSE: "2026-09-30" }])),
+  [nasdaqFundClosureDate]: { US: "2026-11-25" }
+};
+export const historicalClosureDates = [...Object.keys(historicalListings), kernelClosureDate].sort();
+
 export function historicalListingCandidate(target: CalendarTarget, date: string) {
   const [venue] = calendarVenues(target);
-  if (!venue || target.assetType === "mutual_fund" || !date.startsWith("2026-")) return null;
-  const days = venue === "NASDAQ" || venue === "NYSE_ARCA"
-    ? ["05-25","06-19","07-03","09-07","11-26"]
-    : venue === "SZSE" ? ["06-19","09-25","10-01","10-02","10-05","10-06","10-07"]
-    : venue === "LSE" ? ["08-31"] : [];
-  return days.includes(date.slice(5)) ? previousOpenForClosure(venue,date) : null;
+  if (!venue || target.assetType === "mutual_fund") return null;
+  const expected = historicalListings[date]?.[["NASDAQ","NYSE_ARCA"].includes(venue) ? "US" : venue];
+  return expected && previousOpenForClosure(venue, date) === expected ? expected : null;
 }

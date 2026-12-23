@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { combineAccountValuations, calculateHoldings, calculatePortfolioSnapshotValuation, withSnapshotEligibility, previewHistoricalClosures, prepareKernelNtaPlan,
+import { combineAccountValuations, calculateHoldings, compareSnapshotPolicy, prepareKernelNtaPlan,
   type KernelPriceAnchor, type NzxNtaRecord, type InvestmentAccount, type InvestmentTransaction, type Instrument,
   type PriceRecord, type ExchangeRateRecord, type PortfolioSnapshotValuation } from "../packages/shared/src/index";
 export type Row = Record<string, unknown>;
@@ -37,18 +37,25 @@ export function previewRepair(t: Export, records: NzxNtaRecord[], fetchedAt: str
  return {plan,referenceChanges,priceChanges,from,through,repairDates,snapshots,checkedDates:allDates.length,
  availabilityRegressions:snapshots.filter(s=>s.before.publicationStatus==="ready"&&s.after.publicationStatus!=="ready").map(s=>s.date)};
 }
-export function calculate(t:Export,date:string,prices:Row[], previewClosures = false):PortfolioSnapshotValuation {
+export function calculate(t:Export,date:string,prices:Row[]):PortfolioSnapshotValuation {
+ return auditCalculation(t,date,prices,"current").valuation;
+}
+export function auditCalculation(t:Export,date:string,prices:Row[],policy:"baseline"|"listed"|"current") {
  const accounts=t.investment_accounts.map(mapAccountRow),instruments=t.instruments.map(mapInstrumentRow),
  transactions=t.transactions.map(mapTransactionRow).filter(r=>r.tradeDate<=date),fxRates=t.exchange_rates.map(mapExchangeRateRow).filter(r=>r.rateDate<=date),
  mappedPrices=prices.map(mapPriceRow).filter(r=>r.priceDate<=date),holdings=calculateHoldings(transactions,accounts,instruments,{fxRates});
- return (previewClosures ? previewHistoricalClosures : withSnapshotEligibility)(calculatePortfolioSnapshotValuation({snapshotDate:date,holdings,accounts,prices:mappedPrices,fxRates}),{holdings,instruments,prices:mappedPrices,fxRates});
+ return compareSnapshotPolicy({snapshotDate:date,holdings,accounts,instruments,prices:mappedPrices,fxRates,
+   evidence:{anchors:t.kernel_price_anchors ?? [],states:t.kernel_nta_refresh_state ?? []}},policy);
+}
+export function canonicalWarnings(value: unknown): string {
+  if (!Array.isArray(value)) return JSON.stringify(value);
+  return JSON.stringify(value.map(row => JSON.stringify(row, Object.keys(row).sort())).sort());
 }
 export function compareStored(h:Row,accounts:Row[],v:PortfolioSnapshotValuation):string[]{
  const errors:string[]=[];
  const equal=(a:unknown,b:unknown)=>a==null||b==null?(a??null)===(b??null):new Decimal(String(a)).eq(String(b));
  const compare=(r:Row,expected:object,fields:Record<string,string>,label:string)=>{for(const [db,key] of Object.entries(fields))if(!equal(r[db],(expected as Row)[key]))errors.push(label+"."+db);
- const warnings=(x:unknown)=>JSON.stringify(Array.isArray(x)?x.map(w=>JSON.stringify(w)).sort():x);
- if(warnings(r.warnings)!==warnings((expected as Row).warnings))errors.push(label+".warnings");};
+ if(canonicalWarnings(r.warnings)!==canonicalWarnings((expected as Row).warnings))errors.push(label+".warnings");};
  const total=combineAccountValuations(v.snapshotDate,accounts.map(a=>({accountId:String(a.account_id),accountName:String(a.account_name),
  marketValueUsd:nullableString(a.market_value_usd),costUsd:nullableString(a.cost_usd),unrealizedGainUsd:nullableString(a.unrealized_gain_usd),
  dailyChangeUsd:nullableString(a.daily_change_usd),dailyChangePct:nullableString(a.daily_change_pct),warnings:a.warnings as PortfolioSnapshotValuation["warnings"]})),String(h.usd_to_nzd_rate),String(h.usd_to_cny_rate));

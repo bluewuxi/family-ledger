@@ -1,5 +1,7 @@
-import { calendarVersion, historicalListingCandidate, resolveMarketCalendar } from "./marketCalendar";
-import { MARKET_DATA_SOURCE_DEFINITIONS, selectLatestPriceRecordsByDistinctDates, type HoldingSummary, type Instrument, type PriceRecord, type PortfolioSnapshotValuation, type ExchangeRateRecord, type SnapshotWarning } from "./index";
+import { historicalNav, type ClosureDecision, type KernelClosureEvidence } from "./historicalNav";
+export type { ClosureDecision, KernelClosureEvidence } from "./historicalNav";
+import { closurePolicyStart, kernelClosureDate, nasdaqFundClosureDate, historicalRuleVersion, calendarVersion, historicalListingCandidate, resolveMarketCalendar } from "./marketCalendar";
+import { calculatePortfolioSnapshotValuation, MARKET_DATA_SOURCE_DEFINITIONS, selectLatestPriceRecordsByDistinctDates, type HoldingSummary, type Instrument, type PriceRecord, type PortfolioSnapshotValuation, type ExchangeRateRecord, type SnapshotWarning } from "./index";
 
 export function isFundRockPublishedNavInstrument(instrument: Pick<Instrument, "priceSource" | "priceSourceSymbol">): boolean {
   const source = MARKET_DATA_SOURCE_DEFINITIONS.find(row => row.key === "fundrock");
@@ -19,62 +21,108 @@ export class SnapshotPendingError extends Error {
 
 /** Apply the same publication gate to jobs, transaction plans, and manual repairs. */
 interface SnapshotInputs {
+  evidence?: KernelClosureEvidence;
   holdings: readonly HoldingSummary[]; instruments: readonly Instrument[]; prices: readonly PriceRecord[]; fxRates: readonly ExchangeRateRecord[];
 }
 
+type Calculation = Parameters<typeof calculatePortfolioSnapshotValuation>[0] & SnapshotInputs;
+
+export function calculateEligibleSnapshot(input: Calculation) {
+  return evaluateInputs(input.snapshotDate, input, "current", [], prices => calculatePortfolioSnapshotValuation({ ...input, prices }));
+}
+
+export function compareSnapshotPolicy(input: Calculation, policy: "baseline" | "listed" | "current") {
+  const decisions: ClosureDecision[] = [];
+  const valuation = evaluateInputs(input.snapshotDate, input, policy, decisions,
+    prices => calculatePortfolioSnapshotValuation({ ...input, prices }));
+  return { valuation, decisions };
+}
+
 export function withSnapshotEligibility(valuation: PortfolioSnapshotValuation, input: SnapshotInputs) {
-  return evaluateInputs(valuation, input, false);
+  return evaluateInputs(valuation.snapshotDate, input, "current", [], () => valuation);
 }
 
-export function previewHistoricalClosures(valuation: PortfolioSnapshotValuation, input: SnapshotInputs) {
-  return evaluateInputs(valuation, input, true);
-}
-
-function evaluateInputs(valuation: PortfolioSnapshotValuation, input: SnapshotInputs, preview: boolean): PortfolioSnapshotValuation {
+function evaluateInputs(snapshotDate: string, input: SnapshotInputs, policy: "baseline" | "listed" | "current",
+  decisions: ClosureDecision[], calculate: (prices: PriceRecord[]) => PortfolioSnapshotValuation): PortfolioSnapshotValuation {
+  const replaced = new Set<PriceRecord>();
   const currencies = new Set(["NZD", "CNY", ...input.holdings.map(row => row.currency)]);
   currencies.delete("USD");
   const notices: SnapshotWarning[] = [];
+  const evidenceBlockers: Record<string, string> = {};
   const missingPriceDates: Record<string, string> = {};
   const eligibility = evaluateSnapshotEligibility({
-    snapshotDate: valuation.snapshotDate,
+    snapshotDate,
     inputs: input.holdings.filter(row => row.assetType !== "cash" && !/^[-+]?0(?:\.0+)?$/.test(row.quantity)).map(row => {
       const instrument = input.instruments.find(item => item.id === row.instrumentId);
       const fundSource = Boolean(instrument?.assetType === "mutual_fund" && isFundRockPublishedNavInstrument(instrument));
       const applyNavPolicy = fundSource && Boolean(instrument?.priceUpdateEnabled);
-      const candidates = input.prices.filter(item => item.instrumentId === row.instrumentId && item.currency === row.currency && item.priceDate <= valuation.snapshotDate);
+      const candidates = input.prices.filter(item => item.instrumentId === row.instrumentId && item.currency === row.currency && item.priceDate <= snapshotDate);
       const venue = instrument?.priceSourceExchange ?? instrument?.exchange;
-      const priorSession = instrument ? resolveMarketCalendar(instrument, valuation.snapshotDate).requiredClose
-        ?? (preview ? historicalListingCandidate(instrument, valuation.snapshotDate) : null) : null;
+      const priorSession = instrument ? resolveMarketCalendar(instrument, snapshotDate).requiredClose
+        ?? (policy !== "baseline" ? historicalListingCandidate(instrument, snapshotDate) : null) : null;
       // A lower-priority unadjusted row cannot authorize a different valuation winner.
-      const governed = applyNavPolicy || Boolean(priorSession);
+      const governed = applyNavPolicy || Boolean(priorSession) || (policy === "current" && (
+        (snapshotDate === kernelClosureDate && instrument?.symbol === "KN_SP500") ||
+        (snapshotDate === nasdaqFundClosureDate && instrument?.symbol === "FS_NASDAQ_100")));
       const price = selectLatestPriceRecordsByDistinctDates(governed ? candidates : candidates.filter(item => !item.isAdjusted), 1)[0];
+      const nav = policy === "current" && instrument ? historicalNav(snapshotDate, instrument, input.instruments, candidates, price, input.evidence) : null;
+      if (nav) {
+        decisions.push(nav);
+        if (!nav.basis || !price) {
+          evidenceBlockers[row.instrumentId] = nav.blocker ?? "missing_nav_evidence";
+          return { instrumentId: row.instrumentId, priceDate: null, requiresDailyPrice: true };
+        }
+        // Exclude competing rows only for this calculation. Ordinary selection and stored rows stay intact.
+        for (const candidate of candidates) {
+          if (candidate.priceDate === nav.predecessor && candidate !== nav.basis) replaced.add(candidate);
+        }
+        notices.push({
+          code: "FUND_NAV_AS_OF", priceKind: "nav", priceDate: nav.basis.priceDate, priceSource: nav.basis.source!,
+          ordinarySource: price.source!, ordinaryPriceId: price.id, basisPriceId: nav.basis.id,
+          venue: nav.venue, snapshotDate, calendarVersion, ruleVersion: historicalRuleVersion,
+          accountId: row.accountId, accountName: row.accountName, instrumentId: row.instrumentId,
+          instrumentName: row.instrumentName, instrumentShortName: row.instrumentShortName, currency: row.currency
+        });
+        return { instrumentId: row.instrumentId, priceDate: nav.basis.priceDate, requiresDailyPrice: false };
+      }
+      if (priorSession && snapshotDate < closurePolicyStart && price?.priceDate === snapshotDate &&
+          (price.isAdjusted || price.isEstimated)) {
+        evidenceBlockers[row.instrumentId] = "invalid_exact_close";
+        decisions.push({ instrumentId: row.instrumentId, venue: venue!, predecessor: priorSession, winner: price, blocker: "invalid_exact_close" });
+        return { instrumentId: row.instrumentId, priceDate: null, requiresDailyPrice: true };
+      }
       const closed = Boolean(priorSession && price && price.priceDate === priorSession &&
         !price.isAdjusted && !price.isEstimated && price.sourceSymbol === instrument?.priceSourceSymbol &&
         price.source === (instrument?.priceSource === "eastmoney" ? "Eastmoney" : "Yahoo Finance"));
+      if (priorSession && price?.priceDate !== snapshotDate) {
+        decisions.push({ instrumentId: row.instrumentId, venue: venue!, predecessor: priorSession, winner: price,
+          ...(closed ? { basis: price } : { blocker: "missing_or_invalid_predecessor" }) });
+      }
       if (closed && priorSession && venue) notices.push({
-        code: "MARKET_CLOSED_AS_OF", priceDate: priorSession, snapshotDate: valuation.snapshotDate, venue,
-        calendarVersion, priceKind: "close", priceSource: price.source ?? undefined, accountId: row.accountId, accountName: row.accountName,
+        code: "MARKET_CLOSED_AS_OF", priceDate: priorSession, snapshotDate, venue,
+        calendarVersion, ...(snapshotDate < closurePolicyStart ? { ruleVersion: historicalRuleVersion } : {}), priceKind: "close", priceSource: price.source ?? undefined, accountId: row.accountId, accountName: row.accountName,
         instrumentId: row.instrumentId, instrumentName: row.instrumentName, instrumentShortName: row.instrumentShortName, currency: row.currency
       });
-      if (priorSession && !closed && price?.priceDate !== valuation.snapshotDate) missingPriceDates[row.instrumentId] = priorSession;
+      if (priorSession && !closed && price?.priceDate !== snapshotDate) missingPriceDates[row.instrumentId] = priorSession;
       const conflictingNav = applyNavPolicy && price?.source === "FundRock" && price.sourceSymbol != null &&
         price.sourceSymbol !== instrument?.priceSourceSymbol;
       const publishedNav = Boolean(applyNavPolicy && !conflictingNav && price?.source === "FundRock" && !price.isAdjusted && !price.isEstimated);
-      if (publishedNav && price && price.priceDate < valuation.snapshotDate) notices.push({
+      if (publishedNav && price && price.priceDate < snapshotDate) notices.push({
         code: "FUND_NAV_AS_OF", priceKind: "nav", priceSource: price.source ?? undefined, priceDate: price.priceDate, accountId: row.accountId, accountName: row.accountName,
         instrumentId: row.instrumentId, instrumentName: row.instrumentName, instrumentShortName: row.instrumentShortName, currency: row.currency
       });
       return { instrumentId: row.instrumentId, priceDate: conflictingNav || (governed && price?.isAdjusted) ? null : price?.priceDate ?? null, requiresDailyPrice: Boolean(!closed && !publishedNav && instrument?.priceUpdateEnabled && instrument.priceSource !== "manual" && instrument.priceSource !== "investnow_manual") };
     }),
-    fxInputs: [...currencies].map(currency => ({ currency, rateDate: input.fxRates.filter(rate => rate.fromCurrency === currency && rate.toCurrency === "USD" && rate.rateType === "valuation" && rate.rateDate <= valuation.snapshotDate).map(rate => rate.rateDate).sort().at(-1) ?? null }))
+    fxInputs: [...currencies].map(currency => ({ currency, rateDate: input.fxRates.filter(rate => rate.fromCurrency === currency && rate.toCurrency === "USD" && rate.rateType === "valuation" && rate.rateDate <= snapshotDate).map(rate => rate.rateDate).sort().at(-1) ?? null }))
   });
   // Provenance travels through the existing persisted warnings JSON for every writer.
-  valuation = { ...valuation,
-    warnings: [...valuation.warnings.filter(isOtherWarning), ...notices],
-    accounts: valuation.accounts.map(account => ({ ...account, warnings: [...account.warnings.filter(isOtherWarning), ...notices.filter(row => row.accountId === account.accountId)] }))
+  const raw = calculate(input.prices.filter(row => !replaced.has(row)));
+  const valuation = { ...raw,
+    warnings: [...raw.warnings.filter(isOtherWarning), ...notices],
+    accounts: raw.accounts.map(account => ({ ...account, warnings: [...account.warnings.filter(isOtherWarning), ...notices.filter(row => row.accountId === account.accountId)] }))
   };
-  if (eligibility.status === "ready" && valuation.marketValueUsd !== null) return { ...valuation, publicationStatus: "ready" };
-  return { ...valuation, publicationStatus: "pending", ...(Object.keys(missingPriceDates).length ? { missingPriceDates } : {}), missingInstrumentIds: eligibility.status === "pending" ? eligibility.missingInstrumentIds : [], missingFxCurrencies: eligibility.status === "pending" ? eligibility.missingFxCurrencies : [] };
+  if (eligibility.status === "ready" && valuation.marketValueUsd !== null && valuation.accounts.every(a => a.marketValueUsd !== null)) return { ...valuation, publicationStatus: "ready" };
+  return { ...valuation, publicationStatus: "pending", ...(Object.keys(evidenceBlockers).length ? { evidenceBlockers } : {}), ...(Object.keys(missingPriceDates).length ? { missingPriceDates } : {}), missingInstrumentIds: eligibility.status === "pending" ? eligibility.missingInstrumentIds : [], missingFxCurrencies: eligibility.status === "pending" ? eligibility.missingFxCurrencies : [] };
 }
 
 function isOtherWarning(row: SnapshotWarning) {

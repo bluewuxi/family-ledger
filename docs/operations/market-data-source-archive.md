@@ -41,6 +41,8 @@ Verify account values, family totals, dates, FX, warnings, and blockers against 
 
 ## Manual API backfill scope
 
+The [November 26 exception](../specs/2026-12-22-investment-market-calendars-design.md#stage-a-decision-for-issue-160) preserves this restriction. Only the separately identified FundRock row may supply the equal November 25 NAV for FS_NASDAQ_100. Retain the ordinary Adminis winner and both row IDs. Missing or conflicting corroboration blocks this exception. The read-only manifest includes a revision-bound historical comparison and adjacent controls. Publication remains a separate operation.
+
 On November 28 the user clarified that the manually obtained API excerpts repair specified historical NAV dates and do not require special eligibility for carrying Adminis NAVs into subsequent weekdays. The [compatibility proposal](../plans/2026-11-28-verified-fund-nav-eligibility.md) is withdrawn; implementing it is not a prerequisite to accepting those completed price repairs.
 
 Keep the imported dates, true provider, source evidence and conversion audit. Do not manufacture later dated prices, relabel the imports as FundRock, add Adminis to the FundRock weekday exception, filter the actual valuation winner away to force an older FundRock fallback, or introduce a new evidence-classification mechanism for this purpose.

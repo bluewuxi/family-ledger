@@ -1,3 +1,4 @@
+import { canonicalWarnings } from "./kernel-nta-repair-model";
 import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 rejectLegacyOperation();
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
@@ -7,8 +8,7 @@ import { config as loadDotenv } from "dotenv";
 import { readAllRows } from "../apps/api/src/repositories/readAllRows";
 import {
   calculateHoldings,
-  calculatePortfolioSnapshotValuation,
-  withSnapshotEligibility,
+  calculateEligibleSnapshot, type KernelClosureEvidence,
   getAppBusinessDate,
   type ExchangeRateRecord,
   type Instrument,
@@ -16,8 +16,7 @@ import {
   type InvestmentTransaction,
   type PortfolioSnapshotValuation,
   type PortfolioSnapshotValuationAccount,
-  type PriceRecord,
-  type SnapshotWarning
+  type PriceRecord
 } from "@family-ledger/shared";
 
 loadDotenv({ path: ".env.test", quiet: true });
@@ -81,6 +80,10 @@ async function main(): Promise<void> {
   const revisionRead = await supabase.rpc("get_ledger_write_revision");
   if (revisionRead.error || typeof revisionRead.data !== "string") throw new Error("Cannot read ledger revision.");
   snapshotRevision = revisionRead.data;
+  const anchors = await supabase.rpc("list_kernel_nta_anchors");
+  const states = await supabase.from("kernel_nta_refresh_state").select("instrument_id,nta_observations");
+  if (anchors.error || states.error || !Array.isArray(anchors.data) || !states.data) throw new Error("Missing Kernel evidence.");
+  const evidence = { anchors: anchors.data, states: states.data };
   const [accounts, instruments, transactions, prices, rates, snapshots] = await Promise.all([
     readTable<InvestmentAccount>(supabase, "investment_accounts", accountSelect, mapAccountRow),
     readTable<Instrument>(supabase, "instruments", instrumentSelect, mapInstrumentRow),
@@ -120,7 +123,7 @@ async function main(): Promise<void> {
       if (shouldFix) {
         await upsertSnapshot(
           supabase,
-          calculateExpectedValuation(snapshotDate, { accounts, instruments, transactions, prices, rates })
+          calculateExpectedValuation(snapshotDate, { accounts, instruments, transactions, prices, rates, evidence })
         );
       }
     }
@@ -128,6 +131,7 @@ async function main(): Promise<void> {
 
   for (const snapshot of snapshots.filter(row => !auditFrom || row.snapshot_date >= auditFrom)) {
     const valuation = calculateExpectedValuation(snapshot.snapshot_date, {
+      evidence,
       accounts,
       instruments,
       transactions,
@@ -265,6 +269,7 @@ function calculateExpectedValuation(
     accounts: InvestmentAccount[];
     instruments: Instrument[];
     transactions: InvestmentTransaction[];
+    evidence: KernelClosureEvidence;
     prices: PriceRecord[];
     rates: ExchangeRateRecord[];
   }
@@ -278,8 +283,7 @@ function calculateExpectedValuation(
 
   const prices = input.prices.filter((price) => price.priceDate <= snapshotDate);
   const fxRates = input.rates.filter((rate) => rate.rateDate <= snapshotDate);
-  return withSnapshotEligibility(calculatePortfolioSnapshotValuation({ snapshotDate, holdings, accounts: input.accounts, prices, fxRates }),
-    { holdings, instruments: input.instruments, prices, fxRates });
+  return calculateEligibleSnapshot({ snapshotDate, holdings, accounts: input.accounts, instruments: input.instruments, prices, fxRates, evidence: input.evidence });
 }
 
 function compareSnapshot(
@@ -454,26 +458,6 @@ function groupBy<T>(items: T[], getKey: (item: T) => string): Map<string, T[]> {
   return grouped;
 }
 
-function canonicalWarnings(value: unknown): string {
-  const warnings = Array.isArray(value) ? (value as SnapshotWarning[]) : [];
-  return JSON.stringify(
-    warnings
-      .map((warning) => ({
-        code: warning.code,
-        accountId: warning.accountId,
-        accountName: warning.accountName,
-        instrumentId: warning.instrumentId,
-        instrumentName: warning.instrumentName,
-        currency: warning.currency
-      }))
-      .sort((left, right) =>
-        `${left.code}:${left.accountId}:${left.instrumentId}:${left.currency}`.localeCompare(
-          `${right.code}:${right.accountId}:${right.instrumentId}:${right.currency}`
-        )
-      )
-  );
-}
-
 function displayValue(value: string | null): string {
   return value === null ? "null" : value;
 }
@@ -524,7 +508,7 @@ const instrumentSelect = [
   "provider",
   "price_source",
   "price_source_symbol",
-  "price_source_exchange",
+  "price_source_exchange", "active", "underlying_exchange", "price_publication_lag",
   "price_update_enabled",
   "price_update_priority",
   "source_url",
@@ -565,7 +549,7 @@ const priceSelect = [
   "id",
   "instrument_id",
   "price_date",
-  "close_price",
+  "close_price::text", "is_estimated",
   "currency",
   "provider",
   "source_symbol",
@@ -648,6 +632,7 @@ function mapInstrumentRow(row: Record<string, unknown>): Instrument {
     provider: nullableString(row.provider),
     priceSource: row.price_source as Instrument["priceSource"],
     priceSourceSymbol: nullableString(row.price_source_symbol),
+    active: Boolean(row.active), underlyingExchange: nullableString(row.underlying_exchange), pricePublicationLag: Number(row.price_publication_lag),
     priceSourceExchange: nullableString(row.price_source_exchange),
     priceUpdateEnabled: Boolean(row.price_update_enabled),
     priceUpdatePriority: Number(row.price_update_priority),
@@ -697,7 +682,7 @@ function mapPriceRow(row: Record<string, unknown>): PriceRecord {
     currency: row.currency as PriceRecord["currency"],
     source: nullableString(row.provider),
     sourceSymbol: nullableString(row.source_symbol),
-    isAdjusted: Boolean(row.is_adjusted),
+    isAdjusted: Boolean(row.is_adjusted), isEstimated: Boolean(row.is_estimated),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at)
   };

@@ -19,6 +19,12 @@ async function main() {
       repository:{...repository,listDuePriceGaps:async()=>({rows:[nav],hasMore:false})}});
     assert.equal(result.attempted,expected);
   }
+  const retained = {...gaps[0],targetDate:"2026-05-25",calendarTarget:{assetType:"etf",exchange:"NASDAQ",
+    priceSourceExchange:null,priceSource:"yahoo_finance",priceSourceSymbol:"TEST",priceUpdateEnabled:true}};
+  const historical = await recoverHistoricalPrices({throughDate:"2026-05-25",budgetMs:2000,providers:[],
+    repository:{...repository,listDuePriceGaps:async()=>({rows:[retained,{...retained,targetDate:"2026-05-22"}],hasMore:false}),
+      claimPriceAcquisition:async gap=>{assert.equal(gap.targetDate,"2026-05-22");return repository.claimPriceAcquisition(gap);}}});
+  assert.equal(historical.attempted,1);
   // MD-STATUS-001: a closed session never consumes the open date's retry slot.
   const afterHoliday = await recoverHistoricalPrices({throughDate:"2026-12-28", budgetMs:2000, limit:1, providers:[],
     repository:{...repository,listDuePriceGaps:async({offset,limit})=>({

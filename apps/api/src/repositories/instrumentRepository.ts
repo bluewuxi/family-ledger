@@ -1,3 +1,4 @@
+import { readAllRows } from "./readAllRows";
 import { ApiRequestError } from "../utils/apiError";
 import { isSelectedAccountRequest } from "../auth/accountAccessContext";
 import { logDependencyError } from "../utils/errorLogging";
@@ -56,13 +57,13 @@ export class InstrumentInUseError extends Error {
 
 export async function listInstruments(): Promise<Instrument[]> {
   const supabase = await getSupabaseAdmin();
-  const { data, error } = await supabase
+  const { data, error } = await readAllRows(supabase
     .from("instruments")
     .select(instrumentSelect)
     .order("market_region", { ascending: true })
     .order("exchange", { ascending: true })
     .order("symbol", { ascending: true })
-    .order("name", { ascending: true });
+    .order("name", { ascending: true }).order("id").returns<InstrumentRow[]>());
 
   if (error) {
     logDependencyError("instrumentRepository.listInstruments", error, []);

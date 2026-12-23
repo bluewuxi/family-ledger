@@ -1,4 +1,4 @@
-import { listedClosure, resolveMarketCalendar, getTimeZoneDateString } from "@family-ledger/shared";
+import { historicalListingCandidate, listedClosure, resolveMarketCalendar, getTimeZoneDateString } from "@family-ledger/shared";
 import type { CreateInstrumentPriceInput, CurrencyCode } from "@family-ledger/shared";
 import * as acquisitionRepository from "../repositories/priceAcquisitionRepository";
 import type { DuePriceGap, PriceAcquisitionLease } from "../repositories/priceAcquisitionRepository";
@@ -33,6 +33,7 @@ export async function recoverHistoricalPrices(input: {
     const page = await repository.listDuePriceGaps({throughDate:input.throughDate, asOf, offset, limit:pageSize});
     for (const gap of page.rows) {
       const rule = gap.calendarTarget && resolveMarketCalendar(gap.calendarTarget, gap.targetDate);
+      if (gap.calendarTarget && historicalListingCandidate(gap.calendarTarget, gap.targetDate)) continue;
       if (rule ? rule.requiredClose : listedClosure(gap.source, gap.sourceExchange, gap.targetDate)) continue;
       // Only defer redundant direct NAV work. The daily document and USF run independently.
       const publication = rule?.expectedPublication;

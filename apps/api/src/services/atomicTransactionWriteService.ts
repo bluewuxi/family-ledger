@@ -1,13 +1,13 @@
 import { logCaughtError } from "../utils/errorLogging";
 import { randomUUID } from "node:crypto";
 import {
-  calculateHoldings, calculatePortfolioSnapshotValuation, withSnapshotEligibility, validateTransactionTimeline,
+  calculateHoldings, calculateEligibleSnapshot, kernelClosureDate, validateTransactionTimeline,
   type CreateInvestmentTransactionInput, type InvestmentTransaction,
   type PortfolioSnapshotValuation, type PriceRecord
 } from "@family-ledger/shared";
 import { listAccounts } from "../repositories/accountRepository";
 import { listInstruments } from "../repositories/instrumentRepository";
-import { listPricesForTransactionWrite } from "../repositories/priceRepository";
+import { listPricesForTransactionWrite, loadKernelClosureEvidence } from "../repositories/priceRepository";
 import { listSnapshotDatesFrom } from "../repositories/portfolioSnapshotRepository";
 import { commitTransactionWrite, listTransactions } from "../repositories/transactionRepository";
 import { ApiRequestError } from "../utils/apiError";
@@ -74,7 +74,8 @@ export async function writeTransactionAtomically(input: {
       const fxRates = await listValuationRatesForHoldings({ valuationDate: snapshotDate, transactions: datedTransactions,
         holdings: preliminaryHoldings, extraCurrencies: ["NZD", "CNY"] });
       const holdings = calculateHoldings(datedTransactions, accounts, instruments, { fxRates });
-      snapshots.push(withSnapshotEligibility(calculatePortfolioSnapshotValuation({ snapshotDate, accounts, prices, fxRates, holdings }), { holdings, instruments, prices, fxRates }));
+      snapshots.push(calculateEligibleSnapshot({ snapshotDate, holdings, instruments, accounts, prices, fxRates,
+      evidence: snapshotDate === kernelClosureDate ? await loadKernelClosureEvidence() : undefined }));
     }
   } catch (error) {
     logCaughtError("atomicTransactionWriteService.writeTransactionAtomically", error);

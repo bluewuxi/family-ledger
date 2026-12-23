@@ -1,3 +1,4 @@
+import { historicalClosureDates } from "@family-ledger/shared";
 import type {
   ExchangeRateRecord,
   Instrument,
@@ -138,10 +139,10 @@ export async function listSnapshotAccounts(): Promise<InvestmentAccount[]> {
 
 export async function listSnapshotInstruments(): Promise<Instrument[]> {
   const supabase = await getSupabaseAdmin();
-  const { data, error } = await supabase
+  const { data, error } = await readAllRows(supabase
     .from("instruments")
     .select(instrumentSelect)
-    .returns<InstrumentRow[]>();
+    .order("id").returns<InstrumentRow[]>());
 
   if (error) {
     throw new Error("Failed to list snapshot instruments.");
@@ -171,6 +172,13 @@ export async function listSnapshotTransactions(snapshotDate: string): Promise<In
 export async function listSnapshotPrices(snapshotDate: string, instrumentIds: string[] = []): Promise<PriceRecord[]> {
   const supabase = await getSupabaseAdmin();
   const uniqueInstrumentIds = uniqueValues(instrumentIds);
+  if (historicalClosureDates.includes(snapshotDate) && uniqueInstrumentIds.length) {
+    const result = await readAllRows(supabase.from("instrument_prices")
+      .select("id,instrument_id,price_date,close_price::text,currency,provider,source_symbol,is_adjusted,is_estimated,created_at,updated_at")
+      .in("instrument_id", uniqueInstrumentIds).lte("price_date", snapshotDate).order("id").returns<PriceRow[]>());
+    if (result.error) throw new Error("Failed to load historical snapshot prices.");
+    return result.data.map(mapPriceRow);
+  }
   const { data, error } = await supabase.rpc("latest_instrument_prices_for_dates", {
     as_of_dates: [snapshotDate],
     instrument_ids: uniqueInstrumentIds.length > 0 ? uniqueInstrumentIds : null
@@ -401,4 +409,16 @@ export async function getSnapshotWriteRevision(): Promise<string> {
   const {data,error} = await db.rpc("get_ledger_write_revision");
   if (error || typeof data !== "string") throw new Error("Could not read snapshot revision.");
   return data;
+}
+
+export async function loadKernelClosureEvidence() {
+  const db = await getSupabaseAdmin();
+  const [anchors, states] = await Promise.all([
+    db.rpc("list_kernel_nta_anchors"),
+    db.from("kernel_nta_refresh_state").select("instrument_id,nta_observations")
+  ]);
+  if (anchors.error || states.error || !Array.isArray(anchors.data) || !states.data) {
+    throw new Error("Failed to load Kernel closure evidence.");
+  }
+  return { anchors: anchors.data, states: states.data };
 }

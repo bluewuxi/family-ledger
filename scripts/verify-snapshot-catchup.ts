@@ -72,6 +72,15 @@ async function main() {
   };
   await assert.rejects(maintainPortfolioSnapshots({eventTime:"2026-11-01T22:30:00Z"},pendingDependencies), error => (error as {code?:string}).code === "SNAPSHOT_PENDING");
   assert.deepEqual(pendingDates,["2026-11-01"],"a durable pending date cannot starve later complete dates");
+  const completed = new Set<string>();
+  const replay = { ...pendingDependencies,
+    listDates: async () => ["2026-10-26","2026-11-26"].filter(date=>!completed.has(date))
+      .map(snapshot_date=>({snapshot_date,repair_token:"2",pending_from:null})),
+    generate: async (date:string) => { completed.add(date); }
+  };
+  assert.equal(await maintainPortfolioSnapshots({eventTime:time},replay),2);
+  assert.equal(await maintainPortfolioSnapshots({eventTime:time},replay),0);
+  assert.equal(completed.size,2);
   fail=false;tick=0;written.length=0;
   assert.equal(await maintainPortfolioSnapshots({eventTime:"2026-11-01T22:30:00Z",budgetMs:1},dependencies),0);
   assert.equal(written.length,0);

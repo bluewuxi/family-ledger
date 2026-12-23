@@ -1,10 +1,10 @@
 import {
-  withSnapshotEligibility,
+  kernelClosureDate, type KernelClosureEvidence,
   resolveMarketCalendar,
   SnapshotPendingError,
   MARKET_DATA_SOURCE_DEFINITIONS,
   calculateHoldings,
-  calculatePortfolioSnapshotValuation,
+  calculateEligibleSnapshot,
   getAppBusinessDate,
   type ExchangeRateRecord,
   type Instrument,
@@ -20,6 +20,7 @@ import {
 } from "../repositories/jobRunRepository";
 import {
   getSnapshotWriteRevision,
+  loadKernelClosureEvidence,
   listSnapshotAccounts as defaultListSnapshotAccounts,
   listSnapshotExchangeRates as defaultListSnapshotExchangeRates,
   listSnapshotInstruments as defaultListSnapshotInstruments,
@@ -35,6 +36,7 @@ export const GENERATE_PORTFOLIO_SNAPSHOTS_JOB_NAME = "generate-portfolio-snapsho
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 interface SnapshotRepository {
+  loadKernelClosureEvidence?(): Promise<KernelClosureEvidence>;
   getSnapshotWriteRevision(): Promise<string>;
   listSnapshotAccounts(): Promise<InvestmentAccount[]>;
   listSnapshotInstruments(): Promise<Instrument[]>;
@@ -106,7 +108,8 @@ export async function generatePortfolioSnapshot(
       snapshotRepository.listSnapshotTransactions(options.snapshotDate)
     ]);
     const preliminaryHoldings = calculateHoldings(transactions, accounts, instruments);
-    const [prices, fxRates] = await Promise.all([
+    const [evidence, prices, fxRates] = await Promise.all([
+      options.snapshotDate === kernelClosureDate ? snapshotRepository.loadKernelClosureEvidence?.() : undefined,
       snapshotRepository.listSnapshotPrices(options.snapshotDate, getHeldInstrumentIds(preliminaryHoldings)),
       snapshotRepository.listSnapshotExchangeRates(
         options.snapshotDate,
@@ -115,13 +118,7 @@ export async function generatePortfolioSnapshot(
       )
     ]);
     const holdings = calculateHoldings(transactions, accounts, instruments, { fxRates });
-    const valuation = withSnapshotEligibility(calculatePortfolioSnapshotValuation({
-      snapshotDate: options.snapshotDate,
-      holdings,
-      accounts,
-      prices,
-      fxRates
-    }), { holdings, instruments, prices, fxRates });
+    const valuation = calculateEligibleSnapshot({ snapshotDate: options.snapshotDate, holdings, instruments, accounts, prices, fxRates, evidence });
     if (options.deadline !== undefined && Date.now() >= options.deadline) throw new Error("Snapshot maintenance budget exhausted; publication remains pending.");
     let upsertResult: UpsertPortfolioSnapshotResult;
     try { upsertResult = await snapshotRepository.upsertPortfolioSnapshot(valuation, revision); }
@@ -133,6 +130,7 @@ export async function generatePortfolioSnapshot(
       // Fixture repositories never enqueue work against a shared environment.
       if (!options.snapshotRepository) {
         for (const instrumentId of valuation.missingInstrumentIds ?? []) {
+          if (valuation.evidenceBlockers?.[instrumentId]) continue;
           const instrument = instruments.find(item => item.id === instrumentId);
           const source = MARKET_DATA_SOURCE_DEFINITIONS.find(item => item.priceSource === instrument?.priceSource && (!item.sourceSymbols || item.sourceSymbols.includes(instrument?.priceSourceSymbol ?? "")));
           const targetDate = valuation.missingPriceDates?.[instrumentId] ?? options.snapshotDate;
@@ -168,6 +166,7 @@ export async function generatePortfolioSnapshot(
 function defaultSnapshotRepository(): SnapshotRepository {
   return {
     getSnapshotWriteRevision,
+    loadKernelClosureEvidence,
     listSnapshotAccounts: defaultListSnapshotAccounts,
     listSnapshotInstruments: defaultListSnapshotInstruments,
     listSnapshotTransactions: defaultListSnapshotTransactions,

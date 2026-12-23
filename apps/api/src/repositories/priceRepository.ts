@@ -49,7 +49,7 @@ export async function listCurrencyHistoryPrices(instrumentIds: string[], from: s
 export async function listPricesForTransactionWrite(instrumentIds: string[], toDate: string): Promise<Array<PriceRecord & { sourceTransactionId: string | null }>> {
   if (instrumentIds.length === 0) return [];
   const supabase = await getSupabaseAdmin();
-  const { data, error } = await readAllRows(supabase.from("instrument_prices").select(priceSelect)
+  const { data, error } = await readAllRows(supabase.from("instrument_prices").select(priceSelect.replace("close_price", "close_price::text"))
     .in("instrument_id", uniqueValues(instrumentIds)).lte("price_date", toDate)
     .order("id").returns<PriceRow[]>());
   if (error) { logDependencyError("priceRepository.listPricesForTransactionWrite", error, []); throw new Error("Failed to load transaction valuation prices."); }
@@ -255,4 +255,16 @@ function toInstrumentPriceInsertRow(input: CreateInstrumentPriceInput) {
 
 function uniqueValues<T>(values: T[]): T[] {
   return [...new Set(values)];
+}
+
+export async function loadKernelClosureEvidence() {
+  const db = await getSupabaseAdmin();
+  const [anchors, states] = await Promise.all([
+    db.rpc("list_kernel_nta_anchors"),
+    db.from("kernel_nta_refresh_state").select("instrument_id,nta_observations")
+  ]);
+  if (anchors.error || states.error || !Array.isArray(anchors.data) || !states.data) {
+    throw new Error("Failed to load Kernel closure evidence.");
+  }
+  return { anchors: anchors.data, states: states.data };
 }

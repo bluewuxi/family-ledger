@@ -1631,6 +1631,10 @@ export interface SnapshotWarning {
   venue?: string;
   snapshotDate?: string;
   calendarVersion?: string;
+  ruleVersion?: string;
+  ordinarySource?: string;
+  ordinaryPriceId?: string;
+  basisPriceId?: string;
   priceKind?: "close" | "nav";
   priceSource?: string;
   /** Actual source valuation date. */
@@ -1692,6 +1696,7 @@ export interface PortfolioSnapshotValuationAccount {
 export interface PortfolioSnapshotValuation {
   publicationStatus?: "ready" | "pending";
   missingInstrumentIds?: string[];
+  evidenceBlockers?: Record<string, string>;
   missingPriceDates?: Record<string, string>;
   missingFxCurrencies?: string[];
   snapshotDate: string;

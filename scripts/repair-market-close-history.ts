@@ -1,3 +1,4 @@
+import { readAllRows } from "../apps/api/src/repositories/readAllRows";
 import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { createClient } from "@supabase/supabase-js";
@@ -7,8 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   calculateHoldings,
-  calculatePortfolioSnapshotValuation,
-  withSnapshotEligibility,
+  calculateEligibleSnapshot, type KernelClosureEvidence,
   type ExchangeRateRecord,
   type Instrument,
   type InstrumentPriceRecord,
@@ -42,6 +42,7 @@ export interface MarketCloseRepairPlan {
 }
 
 interface RepairDataSet {
+  evidence: KernelClosureEvidence;
   accounts: InvestmentAccount[];
   instruments: Instrument[];
   transactions: InvestmentTransaction[];
@@ -258,14 +259,17 @@ function calculateSnapshotValuation(
 
   const prices = data.prices.filter((price) => price.priceDate <= snapshotDate).map(toPriceRecord);
   const fxRates = data.rates.filter((rate) => rate.rateDate <= snapshotDate);
-  return withSnapshotEligibility(calculatePortfolioSnapshotValuation({ snapshotDate, holdings, accounts: data.accounts, prices, fxRates }),
-    { holdings, instruments: data.instruments, prices, fxRates });
+  return calculateEligibleSnapshot({ snapshotDate, holdings, accounts: data.accounts, instruments: data.instruments, prices, fxRates, evidence: data.evidence });
 }
 
 async function readRepairDataSet(supabase: ReturnType<typeof createClient>): Promise<RepairDataSet> {
   const revisionRead = await supabase.rpc("get_ledger_write_revision");
   if (revisionRead.error || typeof revisionRead.data !== "string") throw new Error("Cannot read ledger revision.");
   snapshotRevision = revisionRead.data;
+  const anchors = await supabase.rpc("list_kernel_nta_anchors");
+  const states = await supabase.from("kernel_nta_refresh_state").select("instrument_id,nta_observations");
+  if (anchors.error || states.error || !Array.isArray(anchors.data) || !states.data) throw new Error("Missing Kernel evidence.");
+  const evidence = { anchors: anchors.data, states: states.data };
   const [accounts, instruments, transactions, priceRows, rates, snapshots] = await Promise.all([
     readTable<InvestmentAccount>(supabase, "investment_accounts", accountSelect, mapAccountRow),
     readTable<Instrument>(supabase, "instruments", instrumentSelect, mapInstrumentRow),
@@ -290,7 +294,7 @@ async function readRepairDataSet(supabase: ReturnType<typeof createClient>): Pro
     };
   });
 
-  return { accounts, instruments, transactions, prices, rates, snapshots };
+  return { accounts, instruments, transactions, prices, rates, snapshots, evidence };
 }
 
 async function deleteInstrumentPricesByIds(supabase: ReturnType<typeof createClient>, ids: string[]): Promise<void> {
@@ -322,7 +326,7 @@ async function readTable<T>(
   select: string,
   mapRow: (row: Record<string, unknown>) => T
 ): Promise<T[]> {
-  const { data, error } = await supabase.from(table).select(select).returns<Record<string, unknown>[]>();
+  const { data, error } = await readAllRows(supabase.from(table).select(select).order("id").returns<Record<string, unknown>[]>());
 
   if (error) {
     throw new Error(`Failed to read ${table}: ${error.message}`);
@@ -332,11 +336,11 @@ async function readTable<T>(
 }
 
 async function readSnapshots(supabase: ReturnType<typeof createClient>): Promise<SnapshotRow[]> {
-  const { data, error } = await supabase
+  const { data, error } = await readAllRows(supabase
     .from("portfolio_snapshot_headers")
     .select("id, snapshot_date")
     .order("snapshot_date", { ascending: true })
-    .returns<SnapshotRow[]>();
+    .returns<SnapshotRow[]>());
 
   if (error) {
     throw new Error(`Failed to read portfolio_snapshot_headers: ${error.message}`);
@@ -370,7 +374,7 @@ function toPriceRecord(price: InstrumentPriceRecord): PriceRecord {
     currency: price.currency,
     source: price.provider,
     sourceSymbol: price.sourceSymbol,
-    isAdjusted: price.isAdjusted,
+    isAdjusted: price.isAdjusted, isEstimated: price.isEstimated,
     createdAt: price.createdAt,
     updatedAt: price.updatedAt
   };
@@ -446,7 +450,7 @@ const instrumentSelect = [
   "provider",
   "price_source",
   "price_source_symbol",
-  "price_source_exchange",
+  "price_source_exchange", "active", "underlying_exchange", "price_publication_lag",
   "price_update_enabled",
   "price_update_priority",
   "source_url",
@@ -487,7 +491,7 @@ const priceSelect = [
   "id",
   "instrument_id",
   "price_date",
-  "close_price",
+  "close_price::text", "is_estimated",
   "currency",
   "provider",
   "source_symbol",
@@ -542,6 +546,7 @@ function mapInstrumentRow(row: Record<string, unknown>): Instrument {
     provider: nullableString(row.provider),
     priceSource: row.price_source as Instrument["priceSource"],
     priceSourceSymbol: nullableString(row.price_source_symbol),
+    active: Boolean(row.active), underlyingExchange: nullableString(row.underlying_exchange), pricePublicationLag: Number(row.price_publication_lag),
     priceSourceExchange: nullableString(row.price_source_exchange),
     priceUpdateEnabled: Boolean(row.price_update_enabled),
     priceUpdatePriority: Number(row.price_update_priority),
@@ -591,7 +596,7 @@ function mapInstrumentPriceRow(row: Record<string, unknown>): InstrumentPriceRec
     currency: row.currency as InstrumentPriceRecord["currency"],
     provider: String(row.provider),
     sourceSymbol: nullableString(row.source_symbol),
-    isAdjusted: Boolean(row.is_adjusted),
+    isAdjusted: Boolean(row.is_adjusted), isEstimated: Boolean(row.is_estimated),
     fetchedAt: nullableString(row.fetched_at),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at)

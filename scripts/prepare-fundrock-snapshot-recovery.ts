@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { getAppBusinessDate } from "../packages/shared/src/index";
 import { testDatabaseSql } from "./education-reserve-test-db";
-import { prepareFundRockSnapshotAudit } from "./fundrock-snapshot-audit-model";
+import { prepareFundRockSnapshotAudit, previewMarketClosureImpact } from "./fundrock-snapshot-audit-model";
 import type { Export } from "./kernel-nta-repair-model";
 
 async function main() {
@@ -24,10 +24,10 @@ async function main() {
   const from = snapshot.ledger.transactions.map(row => String(row.trade_date)).sort()[0];
   if (!from || from > through) throw new Error("No completed ledger dates to audit.");
   const preview = prepareFundRockSnapshotAudit(snapshot.ledger, from, through);
-  const implementationFiles = Object.fromEntries(["scripts/fundrock-snapshot-audit-model.ts", "scripts/kernel-nta-repair-model.ts", "packages/shared/src/snapshotAvailability.ts", "packages/shared/src/index.ts"]
+  const implementationFiles = Object.fromEntries(["packages/shared/src/historicalNav.ts", "packages/shared/src/marketCalendar.ts", "scripts/fundrock-snapshot-audit-model.ts", "scripts/kernel-nta-repair-model.ts", "packages/shared/src/snapshotAvailability.ts", "packages/shared/src/index.ts"]
     .map(file => [file, createHash("sha256").update(readFileSync(file, "utf8").replaceAll("\r\n", "\n")).digest("hex")]));
   const manifest = { version: 1, mode: "read_only", environment: "test", head: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", windowsHide: true }).trim(),
-    fetchedAt, snapshot, preview, implementationFiles, actionsApplied: [] };
+    fetchedAt, snapshot, preview, historical: previewMarketClosureImpact(snapshot.ledger, snapshot.revision), implementationFiles, actionsApplied: [] };
   const body = JSON.stringify(manifest, null, 2);
   mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, body, { flag: "wx" });
   console.log(JSON.stringify({ output: path, sha256: createHash("sha256").update(body).digest("hex"), from, through,

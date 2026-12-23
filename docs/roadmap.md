@@ -2,7 +2,7 @@
 
 ## Fund calendars and request efficiency
 
-[Issue #160](plans/2026-12-22-investment-market-calendars.md) is in local implementation. The format-17 reader, forward migration, calendar diagnostics and historical comparison precede any rollout. The two environments each need independent fund preflight and mapping review. None of the thirteen historical dates has been released for repair here.
+[Issue #160](plans/2026-12-22-investment-market-calendars.md) has a TEST calendar rollout and local Stage A historical rules. TEST reconciliation and targeted publication of the 13 dates are complete. Stage F still requires protected restoration and one complete normal cycle. TEST price and snapshot writers remain held. December 22 is deferred. PROD remains separate.
 
 See the [AI-native workflow optimization roadmap](roadmaps/ai-native-workflow-optimization.md) for Phase 6 priorities. The [cross-layer baseline](evaluations/2026-12-15-ai-native-workflow-evaluation.md) and [mobile UI field evaluation](evaluations/2026-12-17-mobile-ui-workflow-evaluation.md) document the evidence so far. The mobile refinement and its follow-up repair count as one product case.
 

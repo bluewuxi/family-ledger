@@ -1,3 +1,4 @@
+import { canonicalWarnings } from "./kernel-nta-repair-model";
 import { previewFundConfiguration, previewMarketClosureImpact } from "./fundrock-snapshot-audit-model";
 import assert from "node:assert/strict";
 import { readAllRows } from "../apps/api/src/repositories/readAllRows";
@@ -5,7 +6,7 @@ import { loadCurrencyTrend, reconstructCurrencyTrend } from "../apps/api/src/ser
 import {
   calculateHoldings,
   calculatePortfolioSnapshotValuation,
-  withSnapshotEligibility, previewHistoricalClosures,
+  withSnapshotEligibility, compareSnapshotPolicy, calculateEligibleSnapshot,
   convertSnapshotAmount,
   type AccountType,
   type AssetType,
@@ -31,7 +32,7 @@ const inventoryRows = [
     exchange:"KERNEL",price_source_symbol:"USF.NZ",price_source_exchange:"NZX"}
 ];
 const preview = previewMarketClosureImpact({investment_accounts:[],transactions:[],exchange_rates:[],instrument_prices:[],
-  portfolio_snapshot_headers:[],portfolio_account_snapshots:[],kernel_price_anchors:[],instruments:inventoryRows});
+  portfolio_snapshot_headers:[],portfolio_account_snapshots:[],kernel_price_anchors:[],instruments:inventoryRows},"fixture");
 assert.deepEqual(preview.inventory, {pieCount:4,mutualCount:0,missing:[],duplicates:[],mismatched:[],unexpectedCount:0,matchesPreMigration:true});
 const replaced = (change: Record<string,unknown>) => previewFundConfiguration([...inventoryRows.slice(0,3),{...inventoryRows[3],...change}]);
 const duplicate = replaced({symbol:"FS_TOTAL_WORLD"});
@@ -53,7 +54,7 @@ assert.equal(converted.inventory.matchesPreMigration,false);
 assert.equal(converted.inventory.mutualCount,4);
 assert.deepEqual(converted.funds,preview.funds);
 assert.equal(new Set(preview.dates.map(row=>row.date)).size,13);
-assert.equal(preview.dates.filter(row=>row.evidenceRequired).length,2);
+assert.equal(preview.revision,"fixture");
 assert.deepEqual(preview.funds.map(f=>[f.symbol,f.candidateExchange,f.proposedLag]), [
   ["FS_TOTAL_WORLD","NYSE_ARCA",1], ["FS_US_500","NYSE_ARCA",1],
   ["FS_NASDAQ_100","NASDAQ",1], ["KN_SP500","NYSE_ARCA",2]
@@ -112,16 +113,154 @@ for (const [day, prior, venue] of [
   const target = {...listed, priceSourceExchange:venue, priceSource:(venue === "SZSE" || venue === "SSE" ? "eastmoney" : "yahoo_finance") as PriceSource};
   const record = {...close, priceDate:"2026-"+prior, source:target.priceSource==="eastmoney" ? "Eastmoney":"Yahoo Finance"};
   const input = {snapshotDate:"2026-"+day, accounts, instruments:[target], prices:[record], fxRates:rates, holdings:holdings.filter(h=>h.instrumentId===target.id)};
-  const valuation = calculatePortfolioSnapshotValuation(input);
-  assert.equal(withSnapshotEligibility(valuation,input).publicationStatus,"pending");
-  const preview = previewHistoricalClosures(valuation,input);
+  assert.equal(compareSnapshotPolicy(input,"baseline").valuation.publicationStatus,"pending");
+  const preview = calculateEligibleSnapshot(input);
   if (venue === "NZX" || venue === "SSE") assert.equal(preview.publicationStatus,"pending");
   else {
     assert.equal(preview.publicationStatus,"ready");
+    const sameDay = {...record,priceDate:input.snapshotDate,source:"manual"};
+    assert.equal(calculateEligibleSnapshot({...input,prices:[record,sameDay]}).warnings.some(w=>w.code==="MARKET_CLOSED_AS_OF"),false);
+    for (const change of [{isEstimated:true},{isAdjusted:true}]) {
+      const blocked = calculateEligibleSnapshot({...input,prices:[record,{...sameDay,...change}]});
+      assert.equal(blocked.publicationStatus,"pending");
+      assert.equal(blocked.evidenceBlockers?.[target.id],"invalid_exact_close");
+    }
     assert.equal(preview.warnings.find(w=>w.code==="MARKET_CLOSED_AS_OF")?.priceDate,record.priceDate);
-    assert.equal(previewHistoricalClosures(valuation,{...input,fxRates:[]}).publicationStatus,"pending");
+    assert.equal(calculateEligibleSnapshot({...input,fxRates:[]}).publicationStatus,"pending");
   }
 }
+const foundation = { ...instruments[1], active:true, symbol:"FS_NASDAQ_100", exchange:"INVESTNOW",
+  priceSource:"custom" as const, priceSourceSymbol:"FS_NASDAQ_100", priceUpdateEnabled:true, underlyingExchange:"NASDAQ" };
+const adminis = { ...prices[3], id:"adminis", priceDate:"2026-11-25", source:"Adminis (growth series)", sourceSymbol:"195714" };
+const fundrock = { ...adminis, id:"fundrock", source:"FundRock", sourceSymbol:foundation.symbol, closePrice:"40.0000000000" };
+const november = { accounts, snapshotDate:"2026-11-26", instruments:[foundation,listed],
+  holdings:holdings.filter(h=>h.assetType!=="cash"), fxRates:rates.slice(0,3),
+  prices:[{...close, priceDate:"2026-11-25"},adminis,fundrock] };
+const frozen = JSON.stringify(november);
+const result = calculateEligibleSnapshot(november);
+assert.equal(result.publicationStatus,"ready");
+assert.equal(result.marketValueUsd,"212.000000");
+assert.equal(result.accounts.find(a=>a.accountId==="account-b")?.marketValueUsd,"72.000000");
+assert.equal(compareSnapshotPolicy(november,"listed").valuation.publicationStatus,"pending");
+const notice = result.warnings.find(w=>w.code==="FUND_NAV_AS_OF")!;
+assert.deepEqual([notice.ordinaryPriceId,notice.basisPriceId,notice.priceSource,notice.priceDate,notice.venue,notice.ruleVersion],
+  ["adminis","fundrock","FundRock","2026-11-25","NASDAQ","160-v1"]);
+assert.deepEqual(result.accounts.find(a=>a.accountId==="account-b")?.warnings.find(w=>w.code==="FUND_NAV_AS_OF"),notice);
+assert.deepEqual(calculateEligibleSnapshot({...november,prices:[...november.prices].reverse()}),result);
+assert.equal(JSON.stringify(november),frozen);
+assert.equal(canonicalWarnings([notice]),canonicalWarnings([Object.fromEntries(Object.entries(notice).reverse())]));
+assert.notEqual(canonicalWarnings([notice]),canonicalWarnings([{...notice,basisPriceId:"other"}]));
+for (const rows of [[adminis],[adminis,adminis,fundrock],[adminis,fundrock,fundrock],
+  [adminis,{...fundrock,closePrice:"40.0000000001"}],[adminis,{...fundrock,isAdjusted:true}],
+  [adminis,{...fundrock,isEstimated:true}],[adminis,{...fundrock,sourceSymbol:"FS_US_500"}],
+  [adminis,{...fundrock,priceDate:"2026-11-24"}],[adminis,{...fundrock,currency:"USD" as const}],
+  [{...adminis,sourceSymbol:"195715"},fundrock],[adminis,fundrock,{...adminis,source:"manual"}]]) {
+  assert.equal(calculateEligibleSnapshot({...november,prices:[november.prices[0],...rows]}).publicationStatus,"pending");
+}
+for (const change of [{active:false},{priceUpdateEnabled:false},{underlyingExchange:"NYSE_ARCA"},{priceSourceSymbol:"FS_US_500"},{symbol:"OTHER"}]) {
+  assert.equal(calculateEligibleSnapshot({...november,instruments:[listed,{...foundation,...change}]}).publicationStatus,"pending");
+}
+assert.equal(calculateEligibleSnapshot({...november,prices:[adminis,fundrock]}).publicationStatus,"pending");
+assert.equal(calculateEligibleSnapshot({...november,fxRates:[]}).publicationStatus,"pending");
+const kernel = {...foundation, symbol:"KN_SP500",exchange:"KERNEL",priceSource:"kernel_estimate" as const,
+  priceSourceSymbol:"USF.NZ",priceSourceExchange:"NZX",underlyingExchange:"NYSE_ARCA"};
+const anchor = {...adminis,id:"anchor",source:"Kernel Anchor",sourceSymbol:kernel.symbol,priceDate:"2026-10-23"};
+const root = {instrument_id:kernel.id,id:"root",anchor_date:anchor.priceDate,kernel_unit_price:"40.0",derived_from_anchor_id:null,
+  proxy_symbol:"USF.NZ",proxy_currency:"NZD",created_at:"2026-10-27T09:00:00Z",proxy_value_type:"pending"};
+const prior = {announcement_id:482416,unit_nta:"15.01",published_at:"2026-10-27T00:00:00Z"};
+const paired = {...root,id:"pair",derived_from_anchor_id:"root",proxy_value_type:"nta",nta_mapping_version:2,
+  proxy_announcement_id:482416,proxy_price_date:anchor.priceDate,proxy_published_at:prior.published_at,proxy_close:"15.010"};
+const observations = {"v2:2026-10-23":prior,"v2:2026-10-27":{announcement_id:482489,unit_nta:"15.1",published_at:"2026-10-28T00:00:00Z"}};
+const evidence = {anchors:[root,paired],states:[{instrument_id:kernel.id,nta_observations:observations}]};
+const october = {...november,snapshotDate:"2026-10-26",instruments:[kernel],holdings:holdings.filter(h=>h.instrumentId===kernel.id),prices:[anchor],evidence};
+const actual = calculateEligibleSnapshot(october);
+assert.equal(actual.publicationStatus,"ready");
+assert.equal(actual.marketValueUsd,"72.000000");
+assert.equal(compareSnapshotPolicy(october,"listed").valuation.publicationStatus,"pending");
+assert.deepEqual(calculateEligibleSnapshot(october),actual);
+assert.equal(actual.warnings.find(w=>w.priceKind==="nav")?.priceSource,"Kernel Anchor");
+for (const anchors of [[],[root],[paired],[root,{...paired,proxy_announcement_id:482490}],
+  [root,paired,{...root,id:"new",created_at:"2026-10-28T00:00:00Z"}],[{...root,kernel_unit_price:"40.0000000001"},paired]]) {
+  assert.equal(calculateEligibleSnapshot({...october,evidence:{...evidence,anchors}}).publicationStatus,"pending");
+}
+for (const nta_observations of [{},{"v2:2026-10-23":prior},{...observations,"v2:2026-10-26":prior},
+  {...observations,"v2:2026-10-27":{...prior,announcement_id:482490}}]) {
+  assert.equal(calculateEligibleSnapshot({...october,evidence:{...evidence,states:[{instrument_id:kernel.id,nta_observations}]}}).publicationStatus,"pending");
+}
+for (const change of [{isEstimated:true},{isAdjusted:true},{source:"manual"},{sourceSymbol:"OTHER"},{priceDate:"2026-10-22"}]) {
+  assert.equal(calculateEligibleSnapshot({...october,prices:[{...anchor,...change}]}).publicationStatus,"pending");
+}
+for (const snapshotDate of ["2026-10-27","2026-12-22"]) assert.equal(calculateEligibleSnapshot({...october,snapshotDate}).publicationStatus,"pending");
+for (const snapshotDate of ["2026-10-02",october.snapshotDate]) {
+  const manual = {...anchor,id:"manual",source:"manual",priceDate:snapshotDate,closePrice:"41"};
+  const valued = calculateEligibleSnapshot({...october,snapshotDate,prices:[anchor,manual]});
+  assert.equal(valued.marketValueUsd,"73.800000");
+  assert.equal(valued.publicationStatus,"ready");
+  assert.equal(valued.warnings.some(w=>w.priceKind==="nav"),false);
+}
+
+for (const sample of [november,october]) {
+  const nav = sample.prices.at(-1)!;
+  for (const extra of [{...nav,id:"third",source:"Z",closePrice:"99"},
+    {...nav,id:"estimated",priceDate:sample.snapshotDate,isEstimated:true}]) {
+    assert.equal(calculateEligibleSnapshot({...sample,prices:[...sample.prices,extra]}).publicationStatus,"pending");
+  }
+}
+const wrongDay = {...prior,published_at:"2026-10-25T20:00:00Z"};
+assert.equal(calculateEligibleSnapshot({...october,evidence:{anchors:[root,{...paired,proxy_published_at:wrongDay.published_at}],
+  states:[{instrument_id:kernel.id,nta_observations:{...observations,"v2:2026-10-23":wrongDay}}]}}).publicationStatus,"pending");
+
+// A single immutable export exercises simultaneous closures, ordinary exact inputs and both funds.
+const subjects = [listed,{...listed,id:"sz",priceSource:"eastmoney",priceSourceExchange:"SZSE"},
+  {...listed,id:"uk",priceSourceExchange:"LSE"},foundation,{...kernel,id:"kn"}];
+const records = new Map<string,Record<string,unknown>>();
+for (const target of subjects) {
+  for (const {date} of preview.dates) {
+    const day = date.slice(5);
+    const priorDay = target.id==="sz" ? ({"06-19":"06-18","09-25":"09-24"}[day] ?? (day.startsWith("10-") && day<="10-07" ? "09-30":null))
+      : target.id==="uk" ? (day==="08-31" ? "08-28":null)
+      : target===listed ? {"05-25":"05-22","06-19":"06-18","07-03":"07-02","09-07":"09-04","11-26":"11-25"}[day] : null;
+    const special = target.id==="kn" && day==="10-26" ? [anchor] : target===foundation && day==="11-26" ? [adminis,fundrock] : null;
+    const rows = special ?? [{priceDate:priorDay ? "2026-"+priorDay : date,closePrice:target.id==="kn" && day==="10-02" ? "41":"40",
+      source:target.assetType==="mutual_fund" ? "manual" : target.id==="sz" ? "Eastmoney":"Yahoo Finance",sourceSymbol:target.priceSourceSymbol}];
+    for (const row of rows) {
+      const id = [target.id,row.priceDate,row.source].join("-");
+      records.set(id,{id,instrument_id:target.id,currency:target.currency,price_date:row.priceDate,provider:row.source,
+        source_symbol:row.sourceSymbol,close_price:row.closePrice,is_adjusted:false,is_estimated:false});
+    }
+  }
+}
+const ledger = {
+  investment_accounts:accounts, instruments:subjects.map(i=>({id:i.id,symbol:i.symbol,active:true,asset_type:i.assetType,
+    exchange:i.exchange,currency:i.currency,price_source:i.priceSource,price_source_exchange:i.priceSourceExchange,
+    price_source_symbol:i.priceSourceSymbol,underlying_exchange:i.underlyingExchange,price_update_enabled:true})),
+  transactions:subjects.map(i=>({id:i.id,account_id:i.currency==="USD"?"account-a":"account-b",instrument_id:i.id,
+    transaction_type:"buy",created_at:"2026-05-20T00:00:00Z",trade_date:"2026-05-20",quantity:"1",price:"30",gross_amount:"30",fee:"0",tax:"0",currency:i.currency})),
+  exchange_rates:rates.slice(0,3).map(r=>({id:r.id,rate_date:r.rateDate,rate:r.rate,from_currency:r.fromCurrency,to_currency:"USD",rate_type:"valuation"})),
+  instrument_prices:[...records.values()], kernel_price_anchors:evidence.anchors.map(a=>({...a,instrument_id:"kn"})),
+  kernel_nta_refresh_state:[{instrument_id:"kn",nta_observations:observations}],
+  portfolio_snapshot_headers:[],portfolio_account_snapshots:[]
+};
+const originalExport = JSON.stringify(ledger);
+const audit = previewMarketClosureImpact(ledger,"123");
+assert.equal(audit.dates.filter(d=>d.listed.publicationStatus==="ready").length,11);
+assert.deepEqual(audit.dates.filter(d=>d.proposed.publicationStatus!=="ready").map(d=>d.date),[]);
+assert.equal(audit.dates.find(d=>d.date==="2026-06-19")?.decisions.length,2);
+assert.equal(audit.dates.find(d=>d.date==="2026-10-02")?.proposed.marketValueUsd,"168.600000");
+assert.deepEqual(previewMarketClosureImpact(ledger,"123"),audit);
+assert.equal(JSON.stringify(ledger),originalExport);
+const daily = audit.dates.find(d=>d.date==="2026-10-02")!;
+const stored = daily.proposed.accounts.map(a=>({snapshot_date:daily.date,account_id:a.accountId,account_name:a.accountName,
+  market_value_usd:a.accountId==="account-b"?"48.000001":a.marketValueUsd,cost_usd:a.costUsd,
+  unrealized_gain_usd:a.unrealizedGainUsd,daily_change_usd:a.dailyChangeUsd,daily_change_pct:a.dailyChangePct,warnings:a.warnings}));
+const compare = (available:boolean, rows=stored) => previewMarketClosureImpact({...ledger,portfolio_account_snapshots:rows,
+  portfolio_snapshot_headers:[{snapshot_date:daily.date,is_available:available,usd_to_nzd_rate:daily.proposed.usdToNzdRate,
+    usd_to_cny_rate:daily.proposed.usdToCnyRate}]},"123").dates.find(d=>d.date===daily.date)!;
+assert.equal(compare(true).familyDelta.marketValueUsd,"0.599999");
+assert.equal(compare(false).familyDelta.marketValueUsd,null);
+assert.equal(compare(true,[...stored,stored[0]]).familyDelta.marketValueUsd,null);
+assert.equal(calculateEligibleSnapshot({...october,evidence:undefined}).evidenceBlockers?.[kernel.id],"usf_sequence_changed");
+
 const exact = { ...close, priceDate: holiday };
 const adjustedWinner = { ...exact, id: "adjusted", source: "manual", isAdjusted: true };
 const mixed = {snapshotDate: holiday, accounts, instruments: [listed], prices: [exact, adjustedWinner],
@@ -137,7 +276,7 @@ assert.equal(pendingMixed.publicationStatus,"pending");
 const holidayValue = checkClosure(holiday, close);
 assert.equal(holidayValue.publicationStatus, "ready");
 assert.equal(holidayValue.warnings.find(w=>w.code==="MARKET_CLOSED_AS_OF")?.priceDate, "2026-12-24");
-assert.equal(checkClosure("2026-11-26", {...close, priceDate:"2026-11-25"}).publicationStatus,"pending");
+assert.equal(checkClosure("2026-11-26", {...close, priceDate:"2026-11-25"}).publicationStatus,"ready");
 assert.equal(checkClosure(holiday, {...close, priceDate:"2026-12-23"}).missingPriceDates?.[listed.id],close.priceDate);
 assert.equal(checkClosure(holiday, {...close, isAdjusted:true}).publicationStatus,"pending");
 assert.equal(checkClosure(holiday, {...close, source:"manual"}).publicationStatus,"pending");
@@ -633,7 +772,7 @@ function price(
     currency,
     source,
     sourceSymbol: null,
-    isAdjusted: false,
+    isAdjusted: false, isEstimated: false,
     createdAt: `${priceDate}T00:00:00.000Z`,
     updatedAt: `${priceDate}T00:00:00.000Z`
   };

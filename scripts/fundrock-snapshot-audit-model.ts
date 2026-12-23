@@ -1,5 +1,6 @@
-import { calculate, compareStored, mapPriceRow, type Export, type Row } from "./kernel-nta-repair-model";
-import { MARKET_DATA_SOURCE_DEFINITIONS, selectLatestPriceRecordsByDistinctDates, type PortfolioSnapshotValuation, type SnapshotWarning } from "../packages/shared/src/index";
+import Decimal from "decimal.js";
+import { auditCalculation, calculate, compareStored, type Export, type Row } from "./kernel-nta-repair-model";
+import { MARKET_DATA_SOURCE_DEFINITIONS, historicalClosureDates, historicalRuleVersion, type PortfolioSnapshotValuation, type SnapshotWarning } from "../packages/shared/src/index";
 
 interface AuditedSnapshotDate {
   date: string; status: string; persistedAvailable: boolean;
@@ -87,28 +88,47 @@ export function previewFundConfiguration(instruments: Row[]) {
   return { funds, inventory: { pieCount, mutualCount, missing, duplicates, mismatched, unexpectedCount, matchesPreMigration } };
 }
 
-/** Never submit these comparisons to a writer. The two NAV questions need separate evidence. */
-export function previewMarketClosureImpact(ledger: Export) {
-  const dates = ["05-25","06-19","07-03","08-31","09-07","09-25","10-01","10-02","10-05","10-06","10-07","10-26","11-26"];
+
+const Amount = Decimal.clone({ precision: 50 });
+function differences(stored: Row | undefined, value: PortfolioSnapshotValuation | PortfolioSnapshotValuation["accounts"][number]) {
+  const delta = (old: unknown, current: string | null) => old == null || current == null ? null :
+    new Amount(current).minus(String(old)).toFixed(6);
+  return {
+    marketValueUsd: delta(stored?.market_value_usd, value.marketValueUsd),
+    costUsd: delta(stored?.cost_usd, value.costUsd),
+    unrealizedGainUsd: delta(stored?.unrealized_gain_usd, value.unrealizedGainUsd),
+    dailyChangeUsd: delta(stored?.daily_change_usd, value.dailyChangeUsd)
+  };
+}
+
+/** Pure comparison against one exported revision. Missing stored values are never zero. */
+export function previewMarketClosureImpact(ledger: Export, revision: string) {
   const { funds, inventory } = previewFundConfiguration(ledger.instruments);
-  return { funds, inventory, dates: dates.map(day => {
-    const date = "2026-" + day;
-    const before = calculate(ledger,date,ledger.instrument_prices);
-    const proposed = calculate(ledger,date,ledger.instrument_prices,true);
+  const controls = new Set<string>();
+  const dates = historicalClosureDates.map(date => {
+    const day = new Date(date + "T00:00:00Z");
+    for (const offset of [-1,1]) controls.add(new Date(day.getTime() + offset * 86400000).toISOString().slice(0,10));
+    for (const offset of [0,1]) controls.add(new Date(Date.UTC(2026,day.getUTCMonth()+offset,0)).toISOString().slice(0,10));
+    const before = auditCalculation(ledger,date,ledger.instrument_prices,"baseline").valuation;
+    const listed = auditCalculation(ledger,date,ledger.instrument_prices,"listed").valuation;
+    const { valuation: proposed, decisions } = auditCalculation(ledger,date,ledger.instrument_prices,"current");
     const header = ledger.portfolio_snapshot_headers.find(h => h.snapshot_date === date);
     const accounts = ledger.portfolio_account_snapshots.filter(r => r.snapshot_date === date);
-    const exceptionalSymbol = day === "10-26" ? "KN_SP500" : day === "11-26" ? "FS_NASDAQ_100" : null;
-    const evidence = funds.filter(f => f.symbol === exceptionalSymbol).map(fund => {
-      const prices = ledger.instrument_prices.filter(p => p.instrument_id === fund.id && p.currency === "NZD" &&
-        String(p.price_date) <= date).map(mapPriceRow);
-      const [winner] = selectLatestPriceRecordsByDistinctDates(prices,1);
-      const anchors = day === "10-26" ? ledger.kernel_price_anchors.filter(a =>
-        a.instrument_id === fund.id && !a.derived_from_anchor_id && String(a.anchor_date) <= date)
-        .sort((a,b) => String(b.anchor_date).localeCompare(String(a.anchor_date)) || String(b.created_at).localeCompare(String(a.created_at))) : [];
-      return { id:fund.id, winner:winner ?? null, exact:winner?.priceDate === date, latestActual:anchors[0] ?? null,
-        requiresIndependentSourceReview:true };
-    });
-    return { date, before, proposed, evidence, storedMismatches: header ? compareStored(header, accounts, proposed) : null,
-      evidenceRequired: day === "10-26" ? "USF_AND_ACTUAL_ANCHOR" : day === "11-26" ? "NAV_WINNER" : null };
-  }) };
+    const accountDeltas = proposed.accounts.map(a => ({ accountId: a.accountId,
+      ...differences(accounts.find(r => r.account_id === a.accountId), a) }));
+    const comparable = header?.is_available === true && proposed.publicationStatus === "ready" &&
+      accounts.length === proposed.accounts.length && proposed.accounts.every(a => accounts.filter(r => r.account_id === a.accountId).length === 1);
+    const sum = (field: keyof ReturnType<typeof differences>) => comparable && accountDeltas.length && accountDeltas.every(a => a[field] != null)
+      ? Amount.sum(...accountDeltas.map(a => a[field]!)).toFixed(6) : null;
+    return { date, before, listed, proposed, decisions, header: header ?? null, accounts, accountDeltas,
+      familyDelta: { marketValueUsd: sum("marketValueUsd"), costUsd: sum("costUsd"),
+        unrealizedGainUsd: sum("unrealizedGainUsd"), dailyChangeUsd: sum("dailyChangeUsd") },
+      storedMismatches: header ? compareStored(header, accounts, proposed) : null };
+  });
+  return { revision, ruleVersion: historicalRuleVersion, funds, inventory, dates,
+    controls: [...controls].sort().filter(date => !historicalClosureDates.includes(date)).map(date => ({
+      date, stored: ledger.portfolio_snapshot_headers.find(h => h.snapshot_date === date) ?? null,
+      accounts: ledger.portfolio_account_snapshots.filter(r => r.snapshot_date === date),
+      proposed: calculate(ledger,date,ledger.instrument_prices)
+    })) };
 }

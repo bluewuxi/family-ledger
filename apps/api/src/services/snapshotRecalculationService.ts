@@ -1,7 +1,8 @@
-import { calculateHoldings, calculatePortfolioSnapshotValuation, withSnapshotEligibility } from "@family-ledger/shared";
+import { calculateHoldings, calculateEligibleSnapshot, kernelClosureDate } from "@family-ledger/shared";
 import { listAccounts } from "../repositories/accountRepository";
 import { listInstruments } from "../repositories/instrumentRepository";
-import { listLatestPricesForDates } from "../repositories/priceRepository";
+import { historicalClosureDates } from "@family-ledger/shared";
+import { listLatestPricesForDates, listPricesForTransactionWrite, loadKernelClosureEvidence } from "../repositories/priceRepository";
 import { getSnapshotWriteRevision, listSnapshotDatesFrom, upsertPortfolioSnapshot } from "../repositories/portfolioSnapshotRepository";
 import { listTransactionsUntil } from "../repositories/transactionRepository";
 import { listValuationRatesForHoldings } from "./valuationMarketDataService";
@@ -23,7 +24,7 @@ export async function recalculateSnapshotsFrom(fromDate: string): Promise<void> 
       .filter((holding) => holding.assetType !== "cash")
       .map((holding) => holding.instrumentId);
     const [prices, fxRates] = await Promise.all([
-      listLatestPricesForDates([snapshotDate], heldInstrumentIds),
+      historicalClosureDates.includes(snapshotDate) ? listPricesForTransactionWrite(heldInstrumentIds, snapshotDate) : listLatestPricesForDates([snapshotDate], heldInstrumentIds),
       listValuationRatesForHoldings({
         valuationDate: snapshotDate,
         transactions: snapshotTransactions,
@@ -32,13 +33,8 @@ export async function recalculateSnapshotsFrom(fromDate: string): Promise<void> 
       })
     ]);
     const holdings = calculateHoldings(snapshotTransactions, accounts, instruments, { fxRates });
-    const valuation = withSnapshotEligibility(calculatePortfolioSnapshotValuation({
-      snapshotDate,
-      holdings,
-      accounts,
-      prices,
-      fxRates
-    }), { holdings, instruments, prices, fxRates });
+    const valuation = calculateEligibleSnapshot({ snapshotDate, holdings, instruments, accounts, prices, fxRates,
+      evidence: snapshotDate === kernelClosureDate ? await loadKernelClosureEvidence() : undefined });
 
     try { await upsertPortfolioSnapshot(valuation,revision); break; }
     catch(error) { if(attempt < 2 && (error as {code?:string}).code === "40001") continue; throw error; }

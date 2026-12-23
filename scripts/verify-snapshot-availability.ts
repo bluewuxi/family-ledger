@@ -1,4 +1,4 @@
-import { calendarStatus, previousOpenForClosure, resolveMarketCalendar } from "../packages/shared/src/marketCalendar";
+import { historicalListingCandidate, historicalClosureDates, calendarStatus, previousOpenForClosure, resolveMarketCalendar } from "../packages/shared/src/marketCalendar";
 import assert from "node:assert/strict";
 import { evaluateSnapshotEligibility, resolveSnapshotAtOrBefore } from "../packages/shared/src/snapshotAvailability";
 
@@ -52,4 +52,11 @@ for (const [remaining, urgency] of [[61,"review"],[60,"due"],[31,"due"],[30,"urg
   assert.equal(calendarStatus("SSE",day,[]).urgency,urgency);
 }
 assert.equal(calendarStatus("SSE","2026-11-01",[]).annualUpdate,true);
+assert.equal(historicalClosureDates.length,13);
+const nasdaq = {assetType:"etf",priceSource:"yahoo_finance",exchange:"NASDAQ",priceSourceExchange:null,priceSourceSymbol:"SYM",priceUpdateEnabled:true};
+for (const day of ["2026-01-19","2026-05-26","2026-12-22","2025-11-26","2027-11-26"]) {
+  assert.equal(historicalListingCandidate(nasdaq,day),null);
+}
+assert.equal(historicalListingCandidate(nasdaq,"2026-06-19"),"2026-06-18");
+assert.equal(historicalListingCandidate({...nasdaq,exchange:"LSE"},"2026-06-19"),null);
 console.log("Snapshot availability fixtures passed.");
