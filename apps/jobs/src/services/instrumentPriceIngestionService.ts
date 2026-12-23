@@ -1,3 +1,5 @@
+import { resolveMarketCalendar, selectLatestPriceRecordsByDistinctDates } from "@family-ledger/shared";
+import { listSnapshotPrices } from "../repositories/portfolioSnapshotRepository";
 import { applyKernelNtaPlan } from "./kernelNtaRefreshService";
 import Decimal from "decimal.js";
 import type {
@@ -50,6 +52,7 @@ export function parsePriceProviderScope(value: unknown): PriceProviderScope {
 const INSTRUMENT_PRICE_DATA_KIND: DataKind = "instrument_prices";
 
 interface InstrumentPriceRepository {
+  listSnapshotPrices?: typeof listSnapshotPrices;
   listExistingFundRockPrices?(inputs: CreateInstrumentPriceInput[]): Promise<InstrumentPriceRecord[]>;
   listPriceEnabledInstrumentsBySource(input: {
     priceSource: PriceSource;
@@ -130,6 +133,7 @@ export interface InstrumentPriceIngestionResult {
 }
 
 export interface IngestLatestInstrumentPricesOptions {
+  scheduledThrough?: string;
   providerScope?: PriceProviderScope;
   fetchedAt?: string;
   now?: () => Date;
@@ -150,6 +154,7 @@ export async function ingestLatestInstrumentPrices(
   const providerConfigs = (options.providerConfigs ?? defaultInstrumentPriceProviderConfigs()).filter(config =>
     scope === "all" || (config.provider.name === "FundRock") === (scope === "fundrock"));
   const instrumentPriceRepository = options.instrumentPriceRepository ?? {
+    listSnapshotPrices,
     listPriceEnabledInstrumentsBySource: defaultListPriceEnabledInstrumentsBySource,
     insertInstrumentPriceIfNotExists: defaultInsertInstrumentPriceIfNotExists,
     listExistingFundRockPrices
@@ -176,6 +181,7 @@ export async function ingestLatestInstrumentPrices(
 
   for (const providerConfig of providerConfigs) {
     const runResult = await runProvider({
+      scheduledThrough: options.triggerSource === "manual" ? undefined : options.scheduledThrough,
       providerConfig,
       jobRunId: jobRun.id,
       fetchedAt,
@@ -363,6 +369,7 @@ type ProviderRunOutcome =
   | { status: "failed"; failure: InstrumentPriceProviderRunFailure; result?: InstrumentPriceProviderRunResult };
 
 async function runProvider(input: {
+  scheduledThrough?: string;
   providerConfig: InstrumentPriceProviderConfig;
   jobRunId: string;
   fetchedAt: string;
@@ -383,14 +390,41 @@ async function runProvider(input: {
       dataKind: INSTRUMENT_PRICE_DATA_KIND,
       providerStartedAt: providerConfig.provider.name === "FundRock" ? now().toISOString() : fetchedAt
     });
-    const instruments = await instrumentPriceRepository.listPriceEnabledInstrumentsBySource({
+    let instruments = await instrumentPriceRepository.listPriceEnabledInstrumentsBySource({
       priceSource: providerConfig.priceSource,
       sourceSymbols: providerConfig.sourceSymbols
     });
+    const listed = ["yahoo_finance","eastmoney"].includes(providerConfig.priceSource);
+    if (listed && input.scheduledThrough && instrumentPriceRepository.listSnapshotPrices) {
+      const through = input.scheduledThrough;
+      const prior = new Map<string,string>();
+      for (const row of instruments) {
+        const required = resolveMarketCalendar({...row, assetType: row.assetType ?? "", priceUpdateEnabled:true}, through).requiredClose;
+        if (required) prior.set(row.id, required);
+      }
+      if (prior.size) {
+        const prices = await instrumentPriceRepository.listSnapshotPrices(through, [...prior.keys()]);
+        instruments = instruments.filter(row => {
+          if (!prior.has(row.id)) return true;
+          const [winner] = selectLatestPriceRecordsByDistinctDates(prices.filter(p => p.instrumentId === row.id && p.currency === row.currency), 1);
+          return !winner || winner.priceDate !== prior.get(row.id) || winner.isAdjusted || winner.isEstimated ||
+            winner.sourceSymbol !== row.priceSourceSymbol || winner.source !== providerConfig.provider.name;
+        });
+      }
+    }
+    const groups = new Map<string, PriceEnabledInstrument[]>();
+    for (const instrument of instruments) {
+      const key = listed ? JSON.stringify([instrument.priceSourceSymbol, instrument.priceSourceExchange ?? instrument.exchange,
+        instrument.currency]) : instrument.id;
+      const members = groups.get(key) ?? [];
+      members.push(instrument);
+      groups.set(key, members);
+    }
+    const requests = Array.from(groups.values(), group => group[0]);
     const providerResult: InstrumentPriceProviderResult = instruments.length === 0
       ? { provider: providerConfig.provider.name, fetchedAt, prices: [] }
       : await providerConfig.provider.fetchLatestPrices({
-          instruments: toProviderInstruments(instruments, providerConfig.providerInstrumentNames),
+          instruments: toProviderInstruments(requests, providerConfig.providerInstrumentNames),
           fetchedAt: providerConfig.provider.name === "FundRock" ? now().toISOString() : fetchedAt,
           sourceContext: { jobRunId: input.jobRunId, providerRunId: dataProviderRun.id }
         });
@@ -406,20 +440,31 @@ async function runProvider(input: {
         recordsSkipped: 0, recordsSkippedByClosePolicy: 0, instrumentPrices: [] } };
     }
     const failedIds = new Set(providerResult.items?.filter(item => item.status !== "success").map(item => item.key) ?? []);
-    const failedSymbols = instruments.filter(instrument => failedIds.has(instrument.id)).map(instrument => instrument.priceSourceSymbol);
-    persistence.push(...instruments.filter(instrument => failedIds.has(instrument.id)).map(instrument => ({ instrumentId: instrument.id, status: "failed" as const })));
-    const priceInputs = toInstrumentPriceInputs(
-      instruments,
-      providerResult.prices,
-      providerConfig.provider.name,
-      providerResult.fetchedAt,
-      [...(providerResult.skippedSourceSymbols ?? []), ...failedSymbols]
-    );
-    const recordsSkippedByClosePolicy = countUnconfirmedMarketClosePrices(
-      instruments,
-      providerResult.prices,
-      providerResult.fetchedAt
-    );
+    const priceInputs: CreateInstrumentPriceInput[] = [];
+    let recordsSkippedByClosePolicy = 0;
+    if (providerResult.items) {
+      // Match outcomes by request identity even when two exchanges reuse the same symbol.
+      for (const members of groups.values()) {
+        const item = providerResult.items.find(row => row.key === members[0].id);
+        if (item?.status !== "success") {
+          for (const member of members) failedIds.add(member.id);
+          continue;
+        }
+        for (const member of members) {
+          priceInputs.push(...toInstrumentPriceInputs([member], [item.value], providerResult.provider, providerResult.fetchedAt));
+          recordsSkippedByClosePolicy += countUnconfirmedMarketClosePrices([member], [item.value], providerResult.fetchedAt);
+        }
+      }
+    } else {
+      if (new Set(instruments.map(i => i.priceSourceSymbol)).size !== instruments.length) {
+        throw new Error("Ambiguous prices require per-instrument outcomes.");
+      }
+      const failed = instruments.filter(i => failedIds.has(i.id)).map(i => i.priceSourceSymbol);
+      priceInputs.push(...toInstrumentPriceInputs(instruments, providerResult.prices, providerConfig.provider.name,
+        providerResult.fetchedAt, [...(providerResult.skippedSourceSymbols ?? []), ...failed]));
+      recordsSkippedByClosePolicy = countUnconfirmedMarketClosePrices(instruments, providerResult.prices, providerResult.fetchedAt);
+    }
+    persistence.push(...instruments.filter(i => failedIds.has(i.id)).map(i => ({ instrumentId: i.id, status: "failed" as const })));
     const instrumentPrices: InstrumentPriceRecord[] = [];
     let recordsInserted = 0;
     let recordsSkipped = recordsSkippedByClosePolicy + (providerResult.skippedSourceSymbols?.length ?? 0);
@@ -460,7 +505,7 @@ async function runProvider(input: {
       }
     }
 
-    const incomplete = failedSymbols.length > 0 || persistence.some(row => row.status === "unknown" || row.status === "deferred_or_different");
+    const incomplete = failedIds.size > 0 || persistence.some(row => row.status === "unknown" || row.status === "deferred_or_different");
     if (observation) { await observation.complete(persistence); observationFinished = true; }
     const errorMessage = incomplete ? `Some instrument prices could not be acquired or persisted.${observation ? ` (diagnostic ${observation.diagnosticId}).` : ""}` : null;
     const finishedProviderRun = await jobRunRepository.finishDataProviderRun(dataProviderRun.id, {

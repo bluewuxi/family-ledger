@@ -61,7 +61,7 @@ async function main(): Promise<void> {
       create table public.investment_accounts(id uuid primary key);
       insert into public.investment_accounts values ('00000000-0000-0000-0000-000000000001');
       create table public.instruments(id uuid primary key, symbol text, name text, short_name text, asset_type text);
-      insert into public.instruments values ('00000000-0000-0000-0000-000000000002','FUND','Fund','Fund','pie_fund'),
+      insert into public.instruments values ('00000000-0000-0000-0000-000000000002','FUND','Fund','Fund','mutual_fund'),
         ('00000000-0000-0000-0000-000000000003','CASH_NZD','Cash','Cash','cash');
       create table public.transactions (
         id uuid primary key default gen_random_uuid(), account_id uuid references public.investment_accounts(id),
@@ -121,7 +121,7 @@ async function main(): Promise<void> {
     const created = JSON.parse(commit("create", parent, cash, price, snapshots));
     assert.equal(new Date(created.created_at).toISOString(), parent.created_at, "Commit preserves the timestamp used for same-day timeline validation");
     assert.equal(created.id, transactionId);
-    assert.equal(created.instruments.asset_type, "pie_fund");
+    assert.equal(created.instruments.asset_type, "mutual_fund");
     assert.equal(sql("select count(*) from public.transactions; select count(*) from public.instrument_prices;"), "2\n1");
     const saved = state();
     assert.throws(() => commit("update", { ...parent, quantity: "2" }, cash, price, [invalidSnapshot]), /DETAIL:.*snapshot/s);

@@ -42,12 +42,13 @@ export function createUpdatePricesHandler(
     try {
       const acquisition = await Promise.allSettled([dependencies.ingestLatestInstrumentPrices({
         providerScope,
+        scheduledThrough: event.time && event.triggerSource !== "manual" ? completedSnapshotDate(eventTime) : undefined,
         triggerSource: event.triggerSource,
         triggeredByUserId: event.triggeredByUserId,
         triggerRequestId: event.triggerRequestId
       })]);
       if (providerScope !== "fundrock" && event.triggerSource === "manual") await dependencies.retryHistoricalPriceGaps?.();
-      const coverage = providerScope === "fundrock" ? undefined : await dependencies.recoverHistoricalPrices?.({ throughDate: completedSnapshotDate(eventTime),
+      const coverage = providerScope === "fundrock" ? undefined : await dependencies.recoverHistoricalPrices?.({ manual: event.triggerSource === "manual", throughDate: completedSnapshotDate(eventTime),
         budgetMs: Math.max(0, Math.min(30000, (context?.getRemainingTimeInMillis() ?? 40000) - 10000)) });
       if (coverage) console.log("Historical price recovery coverage.", coverage);
       if (acquisition[0].status === "rejected") throw acquisition[0].reason;

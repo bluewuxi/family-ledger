@@ -15,8 +15,7 @@ export default {
   "assetType": {
     "stock": "Stock",
     "etf": "ETF",
-    "pieFund": "PIE fund",
-    "mutualFund": "Mutual fund",
+    "mutualFund": "Off-exchange fund",
     "cash": "Cash",
     "bond": "Bond",
     "other": "Other"

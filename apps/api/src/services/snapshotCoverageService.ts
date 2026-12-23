@@ -1,8 +1,8 @@
-import { getAppBusinessDate, listedClosure, marketCalendars, type SnapshotCoverage } from "@family-ledger/shared";
+import { getAppBusinessDate, resolveMarketCalendar, calendarStatus, type SnapshotCoverage } from "@family-ledger/shared";
 import { readCoverageInputs } from "../repositories/snapshotCoverageRepository";
 import { getSnapshotWriteRevision } from "../repositories/portfolioSnapshotRepository";
 
-export function summarizeCoverage(through: string, data: Awaited<ReturnType<typeof readCoverageInputs>>): SnapshotCoverage {
+export function summarizeCoverage(through: string, data: Awaited<ReturnType<typeof readCoverageInputs>>, businessDate = through): SnapshotCoverage {
   const available = new Set(data.headers.filter(h=>h.is_available).map(h=>h.snapshot_date));
   const pending = new Set(data.pending.map(p=>p.snapshot_date));
   const coverage: SnapshotCoverage = {through, available:0, pending:0, missing:0, latestAvailable:null, earliestGap:null,
@@ -20,18 +20,28 @@ export function summarizeCoverage(through: string, data: Awaited<ReturnType<type
       }
     }
   }
-  const venues = new Set<string>();
-  const targets = new Map(data.targets.map(t=>[t.id,t]));
-  for (const t of data.targets) {
-    if (!t.price_update_enabled || !["yahoo_finance","eastmoney"].includes(t.price_source)) continue;
-    const venue = t.price_source_exchange ?? t.exchange;
-    const calendar = venue ? marketCalendars.get(venue) : null;
-    if (!calendar || Date.parse(calendar.through) - Date.parse(through) < 61*86400000) venues.add(venue ?? t.price_source);
-  }
-  coverage.calendarsDue = [...venues].sort();
+  coverage.publications = [];
+  const products = new Map<string, string[]>();
+  const targets = new Map(data.targets.map(t => {
+    const target = { assetType: t.asset_type, exchange: t.exchange, priceSource: t.price_source,
+      priceSourceSymbol: t.price_source_symbol, priceSourceExchange: t.price_source_exchange,
+      priceUpdateEnabled: t.price_update_enabled, underlyingExchange: t.underlying_exchange,
+      pricePublicationLag: t.price_publication_lag };
+    const rule = resolveMarketCalendar(target, through);
+    if (rule.expectedPublication) coverage.publications?.push({ name:t.name, lag:t.price_publication_lag, ...rule.expectedPublication });
+    const fallback = target.priceSourceExchange ?? target.exchange ?? target.priceSource;
+    const automatic = target.priceUpdateEnabled && ["yahoo_finance","eastmoney","custom","kernel_estimate"].includes(target.priceSource);
+    for (const venue of rule.venues.length ? rule.venues : automatic ? ["? " + fallback] : []) {
+      products.set(venue, [...(products.get(venue) ?? []), t.name]);
+    }
+    return [t.id, target] as const;
+  }));
+  coverage.calendars = Array.from(products, ([venue, names]) => calendarStatus(venue, businessDate, names.sort()))
+    .sort((a,b) => (a.remaining ?? -Infinity) - (b.remaining ?? -Infinity));
+  coverage.calendarsDue = coverage.calendars.filter(c => c.urgency !== "current").map(c => c.venue).sort();
   for (const row of data.gaps) {
     const t = targets.get(row.instrument_id);
-    if (t?.price_update_enabled && t.price_source === row.source && listedClosure(row.source,t.price_source_exchange ?? t.exchange,row.target_date)) coverage.expectedClosures++;
+    if (t && t.priceSource === row.source && resolveMarketCalendar(t,row.target_date).requiredClose) coverage.expectedClosures++;
     else if (row.reason === "USER_CONFIRMED_MARKET_CLOSURE") coverage.labeledClosures++;
     else coverage.otherRequests++;
   }
@@ -39,9 +49,10 @@ export function summarizeCoverage(through: string, data: Awaited<ReturnType<type
 }
 
 export async function getSnapshotCoverage() {
-  const through = new Date(Date.parse(getAppBusinessDate())-86400000).toISOString().slice(0,10);
+  const businessDate = getAppBusinessDate();
+  const through = new Date(Date.parse(businessDate)-86400000).toISOString().slice(0,10);
   const revision = await getSnapshotWriteRevision();
   const inputs = await readCoverageInputs(through);
   if (revision !== await getSnapshotWriteRevision()) return null;
-  return summarizeCoverage(through, inputs);
+  return summarizeCoverage(through, inputs, businessDate);
 }

@@ -1,3 +1,4 @@
+import { calendarStatus, previousOpenForClosure, resolveMarketCalendar } from "../packages/shared/src/marketCalendar";
 import assert from "node:assert/strict";
 import { evaluateSnapshotEligibility, resolveSnapshotAtOrBefore } from "../packages/shared/src/snapshotAvailability";
 
@@ -18,6 +19,7 @@ assert.equal(carried.value?.amount, "100");
 assert.equal(resolveSnapshotAtOrBefore(history, "2026-10-29").value, null);
 assert.equal(resolveSnapshotAtOrBefore(history, "2026-11-03").isFallback, false);
 assert.equal(resolveSnapshotAtOrBefore([{ snapshotDate: "2026-11-03", valid: false }], "2026-11-03", row => row.valid).value, null);
+assert.equal(previousOpenForClosure("SSE", "2026-10-07"), "2026-09-30");
 // MD-CALENDAR-001: session dates are local to the venue, including adjacent closures.
 assert.equal(previousOpenForClosure("NASDAQ", "2026-12-24"), null);
 assert.equal(previousOpenForClosure("LSE", "2026-12-28"), "2026-12-24");
@@ -25,5 +27,29 @@ assert.equal(previousOpenForClosure("NASDAQ", "2027-01-01"), "2026-12-31");
 assert.equal(previousOpenForClosure("SZSE", "2026-10-07"), "2026-09-30");
 assert.equal(previousOpenForClosure("HKEX", "2026-12-25"), null);
 assert.equal(previousOpenForClosure("NASDAQ", "2030-12-25"), null);
+assert.equal(previousOpenForClosure("NZX","2026-10-26"), "2026-10-23");
+for (const symbol of ["FS_US_500","FS_NASDAQ_100","FS_TOTAL_WORLD","USF.NZ","NEW"]) {
+  const kernel = symbol === "USF.NZ";
+  const underlyingExchange = symbol === "FS_NASDAQ_100" || symbol === "NEW" ? "NASDAQ" : "NYSE_ARCA";
+  const target = { assetType:"mutual_fund", exchange:kernel ? "KERNEL" : "INVESTNOW",
+    priceSourceExchange:kernel ? "NZX" : "INVESTNOW", priceSource:kernel ? "kernel_estimate" : "custom",
+    priceSourceSymbol:symbol, priceUpdateEnabled:true, underlyingExchange, pricePublicationLag:kernel ? 2 : 1 };
+  const rule = resolveMarketCalendar(target,"2026-12-21");
+  assert.deepEqual(rule.expectedPublication, {date:kernel ? "2026-12-23" : "2026-12-22",time:"19:00",zone:"Pacific/Auckland"});
+  assert.deepEqual(resolveMarketCalendar(target,"2026-11-26").closures,[underlyingExchange]);
+  assert.deepEqual(resolveMarketCalendar(target,"2026-10-26").closures,["NZX"]);
+  assert.deepEqual(resolveMarketCalendar(target,"2026-12-25").closures,["NZX",underlyingExchange]);
+  assert.equal(resolveMarketCalendar(target,"2026-12-25").requiredClose,null);
+  assert.equal(resolveMarketCalendar(target,"2026-10-23").expectedPublication?.date,kernel ? "2026-10-28" : "2026-10-27");
+  assert.equal(resolveMarketCalendar(target,"2026-12-31").expectedPublication?.date,kernel ? "2027-01-06" : "2027-01-05");
+  assert.equal(resolveMarketCalendar({...target,pricePublicationLag:0},"2026-12-21").expectedPublication?.date,"2026-12-21");
+  assert.equal(resolveMarketCalendar({...target,priceUpdateEnabled:false},"2026-12-21").expectedPublication,null);
+  assert.equal(resolveMarketCalendar({...target,underlyingExchange:"SSE"},"2026-12-31").expectedPublication,null);
+  for (const underlyingExchange of [null,"NZX"]) assert.deepEqual(resolveMarketCalendar({...target,underlyingExchange},"2026-12-21").venues,["NZX"]);
+}
+for (const [remaining, urgency] of [[61,"review"],[60,"due"],[31,"due"],[30,"urgent"],[8,"urgent"],[7,"critical"],[0,"critical"],[-1,"gap"]] as const) {
+  const day = new Date(Date.UTC(2026,11,31-remaining)).toISOString().slice(0,10);
+  assert.equal(calendarStatus("SSE",day,[]).urgency,urgency);
+}
+assert.equal(calendarStatus("SSE","2026-11-01",[]).annualUpdate,true);
 console.log("Snapshot availability fixtures passed.");
-import { previousOpenForClosure } from "../packages/shared/src/marketCalendar";

@@ -1,4 +1,4 @@
-import { isFundRockPublishedNavInstrument, type CreateInstrumentPriceInput, type CurrencyCode, type PriceSource } from "@family-ledger/shared";
+import { isFundRockPublishedNavInstrument, type CalendarTarget, type CreateInstrumentPriceInput, type CurrencyCode, type PriceSource } from "@family-ledger/shared";
 import { getSupabaseAdmin } from "../db/supabaseServer";
 
 export interface PriceAcquisitionIdentity {
@@ -13,6 +13,7 @@ export interface PriceAcquisitionLease extends PriceAcquisitionIdentity {
   attempts: number;
 }
 export interface DuePriceGap extends PriceAcquisitionIdentity {
+  calendarTarget?: CalendarTarget;
   targetDate: string;
   sourceSymbol: string;
   currency: CurrencyCode;
@@ -52,14 +53,14 @@ export async function completePriceAcquisition(input: {
 export async function listDuePriceGaps(input: { throughDate: string; asOf: string; offset: number; limit: number }) {
   const db = await getSupabaseAdmin();
   const { data, error } = await db.from("price_acquisition_state")
-    .select("source,instrument_id,target_date,instruments!inner(price_source,price_source_symbol,currency,price_source_exchange,exchange)")
+    .select("source,instrument_id,target_date,instruments!inner(asset_type,underlying_exchange,price_publication_lag,price_source,price_source_symbol,currency,price_source_exchange,exchange)")
     .eq("query_kind", "daily_history").lte("target_date", input.throughDate).in("status", ["pending","retry"])
     .lte("next_attempt_at", input.asOf).or("lease_expires_at.is.null,lease_expires_at.lte." + input.asOf)
     .eq("instruments.price_update_enabled", true).not("instruments.price_source_symbol", "is", null)
     .order("next_attempt_at").order("last_attempt_at", {nullsFirst:true}).order("target_date").order("source").order("instrument_id")
     .range(input.offset, input.offset + input.limit - 1).returns<Array<{
       source: string; instrument_id: string; target_date: string;
-      instruments: {price_source: PriceSource; price_source_symbol: string; currency: CurrencyCode; price_source_exchange: string | null; exchange: string | null};
+      instruments: {asset_type:string; underlying_exchange:string|null; price_publication_lag:number; price_source: PriceSource; price_source_symbol: string; currency: CurrencyCode; price_source_exchange: string | null; exchange: string | null};
     }>>();
   if (error) throw new Error("Failed to list due price gaps.");
   const rows: DuePriceGap[] = [];
@@ -68,6 +69,9 @@ export async function listDuePriceGaps(input: { throughDate: string; asOf: strin
     const fund = isFundRockPublishedNavInstrument({priceSource:target.price_source, priceSourceSymbol:target.price_source_symbol});
     if (row.source !== (fund ? "fundrock" : target.price_source)) continue;
     rows.push({source:row.source, instrumentId:row.instrument_id, queryKind:"daily_history", targetDate:row.target_date,
+      calendarTarget: { assetType: target.asset_type, exchange: target.exchange, priceSource: target.price_source,
+        priceSourceSymbol: target.price_source_symbol, priceSourceExchange: target.price_source_exchange,
+        priceUpdateEnabled: true, pricePublicationLag: target.price_publication_lag, underlyingExchange: target.underlying_exchange },
       sourceSymbol:target.price_source_symbol, currency:target.currency, sourceExchange:target.price_source_exchange ?? target.exchange});
   }
   return {rows, hasMore:data?.length === input.limit};

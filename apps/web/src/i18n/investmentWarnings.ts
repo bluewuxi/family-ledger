@@ -15,7 +15,7 @@ export function translateSnapshotWarning(warning: SnapshotWarning, language: UiL
     instrument: warning.instrumentShortName, venue: warning.venue ?? "--",
     date: formatCalendarDate(warning.priceDate ?? null, "--", language),
     day: formatCalendarDate(warning.snapshotDate ?? null, "--", language)
-  });
+  }) + (warning.priceSource ? " · " + warning.priceSource : "");
   const notice = warning.code === "FUND_NAV_AS_OF"
     ? copy("fundNavAsOf", language, { instrument: `${warning.instrumentShortName} (${warning.currency})`, date: formatCalendarDate(warning.priceDate ?? null, "--", language) })
     : translateDashboardWarning({ ...warning, code: warning.code }, language);

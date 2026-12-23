@@ -33,13 +33,24 @@ async function main() {
     const migrations = readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort();
     for(const migration of migrations) {
 
+      if (migration.endsWith("_fund_calendars.sql")) {
+        const migrationSql = readFileSync(join("supabase/migrations", migration), "utf8");
+        const count = sql("select count(*) from instruments where asset_type='pie_fund'");
+        assert(Number(count) > 0);
+        assert.throws(() => sql("begin; update instruments set asset_type='mutual_fund' where asset_type='pie_fund';" + migrationSql), /Reconcile existing mutual funds/);
+        sql("begin;" + migrationSql + " rollback;");
+        assert.equal(sql("select count(*) from instruments where asset_type='pie_fund'"), count);
+      }
       sql("begin;\n" + readFileSync(join('supabase/migrations',migration),'utf8') + "\ncommit;");
     }
 
+    assert.throws(() => sql("update instruments set asset_type='pie_fund'"), /instruments_asset_type_check/);
+    assert.throws(() => sql("update instruments set price_publication_lag=-1"), /check constraint/);
     sql('create database restore_target template postgres');
     const targetArgs = args.map((v,i)=>i>0 && args[i-1]==='-d' ? 'restore_target' : v);
     const targetSql = (input: string) => execFileSync(exe('psql'),targetArgs,{input,encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe']}).trim();
     const id = (n: number) => '00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+    sql("update instruments set price_publication_lag=2, underlying_exchange='NASDAQ' where asset_type='mutual_fund'");
     sql(`insert into app_users(id,email) values('${id(1)}','fixture@example.invalid');
       insert into profiles(id,email) values('${id(1)}','fixture@example.invalid');
       insert into user_roles(user_id,role) values('${id(1)}','admin');

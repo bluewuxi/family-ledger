@@ -15,12 +15,14 @@ import { verifyStableScheduleReferences, type ScheduleReferenceChange } from "./
 export async function verifyDatabaseBindingCompletion(): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "fl-binding-"));
   try {
-    const handoff: DatabaseHandoff = { projectRef: "newproject", apiUrl: "https://newproject.supabase.co", host: "aws-1-ap-southeast-2.pooler.supabase.com", user: "postgres.newproject", database: "postgres", port: 5432, backup: { identity: "fixture", capturedAt: "2026-12-04T00:00:00Z", sha256: "a".repeat(64), format: 16 }, schemaEvidence: "fixture-schema", restoreEvidence: "fixture-restore", identityEvidence: "fixture-identity", leaseEvidence: "fixture-leases", dependencies: { auth: "pending", tradingSecrets: "pending", attachments: "pending", versions: "pending" } };
+    const handoff: DatabaseHandoff = { projectRef: "newproject", apiUrl: "https://newproject.supabase.co", host: "aws-1-ap-southeast-2.pooler.supabase.com", user: "postgres.newproject", database: "postgres", port: 5432, backup: { identity: "fixture", capturedAt: "2026-12-04T00:00:00Z", sha256: "a".repeat(64), format: 17 }, schemaEvidence: "fixture-schema", restoreEvidence: "fixture-restore", identityEvidence: "fixture-identity", leaseEvidence: "fixture-leases", dependencies: { auth: "pending", tradingSecrets: "pending", attachments: "pending", versions: "pending" } };
     const stacks = [fixtureStack("fl-test"), fixtureStack("fl-test-delivery")];
     stacks[1].outputs.ProvisioningRoleArn = "arn:aws:iam::000000000000:role/fl-test-provisioning-role";
     stacks[1].outputs.ArtifactBucket = "fl-test-artifacts-000000000000-ap-southeast-2";
     const expectations: BoundExpectations = { ...fixtureExpectations, ownedStacks: stacks.map(s => ({ name: s.name, id: s.id, attempt: "fixture-attempt" })), originalProjectRef: "oldproject", handoff };
     const target = { ...fixtureTarget, database: { state: "bound", projectRef: handoff.projectRef, readinessEvidence: handoff.restoreEvidence } } as const;
+    await assert.rejects(() => verifyBoundTarget(target, { ...expectations,
+      handoff: { ...handoff, backup: { ...handoff.backup, format: 18 } } }, fixtureProbe(stacks), "database-binding"), /restore, schema/);
     const proof = await verifyBoundTarget(target, expectations, fixtureProbe(stacks), "database-binding");
     const values = { DatabaseBindingState: "bound", ExpectedSupabaseProjectRef: handoff.projectRef, DatabaseReadinessEvidence: handoff.restoreEvidence, EnableRuntime: "false", EnableScheduledJobs: "false" };
     const profile = JSON.parse(await readFile("infra/aws/parameters.test.json", "utf8")) as Record<string,string>;

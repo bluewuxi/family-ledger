@@ -1,4 +1,9 @@
 export default {
+  "underlying": "底层交易所",
+  "noUnderlying": "无",
+  "publicationLag": "价格发布延迟（工作日）",
+  "calendar": "适用日历",
+  "unmapped": "未匹配自动日历",
   "create": "新增投资标的",
   "editInstrument": "编辑投资标的",
   "details": "投资标的详情",

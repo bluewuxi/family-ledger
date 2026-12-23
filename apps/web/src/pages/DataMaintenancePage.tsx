@@ -521,6 +521,16 @@ function MaintenanceContent({ selectedScope, isAdmin }: { selectedScope: boolean
           <p>{t("coverageDates",{latest:calendarDate(coverage.latestAvailable),gap:calendarDate(coverage.earliestGap)})}</p>
           <p>{coverage.event ? t("snapshotAttempt",{time:formatDateTime(coverage.event.time),attempts:coverage.event.attempts,
             status:formatStatus(coverage.event.status as JobRunStatus),processed:coverage.event.status==="succeeded"?coverage.event.processed:"—"}) : t("snapshotNoEvent")}</p>
+          {coverage.publications?.map((item,index) => <p key={index}>{t("navSchedule", {
+            name:item.name, lag:item.lag, day:calendarDate(coverage.through), date:calendarDate(item.date), time:item.time
+          })}</p>)}
+          {coverage.calendars?.map(item => <details key={item.venue}>
+            <summary>{item.venue} · <strong>{t(`calendarStatus.${item.urgency}` as const)}</strong>
+              {item.annualUpdate && <> · {t("calendarStatus.update")}</>}
+              {item.through && <> · {t("calendarInfo", {date:calendarDate(item.through), days:item.remaining ?? "—", reviewed:calendarDate(item.reviewed ?? null)})}</>}
+            </summary>
+            <p>{item.products.join(", ")} · <a href={item.source} target="_blank" rel="noreferrer">{item.version}</a></p>
+          </details>)}
           {coverage.calendarsDue.length > 0 && <p>{t("calendarDue",{venues:coverage.calendarsDue.join(", ")})}</p>}
           <p className="field-hint">{t("closureRequests",{total:coverage.expectedClosures,labeled:coverage.labeledClosures,other:coverage.otherRequests})}</p>
         </div> : <p role="status">{t("snapshotUnknown")}</p>)}

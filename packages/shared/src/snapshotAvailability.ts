@@ -1,4 +1,4 @@
-import { calendarVersion, listedClosure } from "./marketCalendar";
+import { calendarVersion, historicalListingCandidate, resolveMarketCalendar } from "./marketCalendar";
 import { MARKET_DATA_SOURCE_DEFINITIONS, selectLatestPriceRecordsByDistinctDates, type HoldingSummary, type Instrument, type PriceRecord, type PortfolioSnapshotValuation, type ExchangeRateRecord, type SnapshotWarning } from "./index";
 
 export function isFundRockPublishedNavInstrument(instrument: Pick<Instrument, "priceSource" | "priceSourceSymbol">): boolean {
@@ -18,9 +18,19 @@ export class SnapshotPendingError extends Error {
 }
 
 /** Apply the same publication gate to jobs, transaction plans, and manual repairs. */
-export function withSnapshotEligibility(valuation: PortfolioSnapshotValuation, input: {
+interface SnapshotInputs {
   holdings: readonly HoldingSummary[]; instruments: readonly Instrument[]; prices: readonly PriceRecord[]; fxRates: readonly ExchangeRateRecord[];
-}): PortfolioSnapshotValuation {
+}
+
+export function withSnapshotEligibility(valuation: PortfolioSnapshotValuation, input: SnapshotInputs) {
+  return evaluateInputs(valuation, input, false);
+}
+
+export function previewHistoricalClosures(valuation: PortfolioSnapshotValuation, input: SnapshotInputs) {
+  return evaluateInputs(valuation, input, true);
+}
+
+function evaluateInputs(valuation: PortfolioSnapshotValuation, input: SnapshotInputs, preview: boolean): PortfolioSnapshotValuation {
   const currencies = new Set(["NZD", "CNY", ...input.holdings.map(row => row.currency)]);
   currencies.delete("USD");
   const notices: SnapshotWarning[] = [];
@@ -29,12 +39,12 @@ export function withSnapshotEligibility(valuation: PortfolioSnapshotValuation, i
     snapshotDate: valuation.snapshotDate,
     inputs: input.holdings.filter(row => row.assetType !== "cash" && !/^[-+]?0(?:\.0+)?$/.test(row.quantity)).map(row => {
       const instrument = input.instruments.find(item => item.id === row.instrumentId);
-      const fundSource = Boolean(instrument && isFundRockPublishedNavInstrument(instrument));
+      const fundSource = Boolean(instrument?.assetType === "mutual_fund" && isFundRockPublishedNavInstrument(instrument));
       const applyNavPolicy = fundSource && Boolean(instrument?.priceUpdateEnabled);
       const candidates = input.prices.filter(item => item.instrumentId === row.instrumentId && item.currency === row.currency && item.priceDate <= valuation.snapshotDate);
       const venue = instrument?.priceSourceExchange ?? instrument?.exchange;
-      const priorSession = instrument?.priceUpdateEnabled && venue && instrument.priceSourceSymbol
-        ? listedClosure(instrument.priceSource, venue, valuation.snapshotDate) : null;
+      const priorSession = instrument ? resolveMarketCalendar(instrument, valuation.snapshotDate).requiredClose
+        ?? (preview ? historicalListingCandidate(instrument, valuation.snapshotDate) : null) : null;
       // A lower-priority unadjusted row cannot authorize a different valuation winner.
       const governed = applyNavPolicy || Boolean(priorSession);
       const price = selectLatestPriceRecordsByDistinctDates(governed ? candidates : candidates.filter(item => !item.isAdjusted), 1)[0];
@@ -43,16 +53,18 @@ export function withSnapshotEligibility(valuation: PortfolioSnapshotValuation, i
         price.source === (instrument?.priceSource === "eastmoney" ? "Eastmoney" : "Yahoo Finance"));
       if (closed && priorSession && venue) notices.push({
         code: "MARKET_CLOSED_AS_OF", priceDate: priorSession, snapshotDate: valuation.snapshotDate, venue,
-        calendarVersion, priceKind: "close", accountId: row.accountId, accountName: row.accountName,
+        calendarVersion, priceKind: "close", priceSource: price.source ?? undefined, accountId: row.accountId, accountName: row.accountName,
         instrumentId: row.instrumentId, instrumentName: row.instrumentName, instrumentShortName: row.instrumentShortName, currency: row.currency
       });
       if (priorSession && !closed && price?.priceDate !== valuation.snapshotDate) missingPriceDates[row.instrumentId] = priorSession;
-      const publishedNav = Boolean(applyNavPolicy && price?.source === "FundRock" && !price.isAdjusted && !price.isEstimated);
+      const conflictingNav = applyNavPolicy && price?.source === "FundRock" && price.sourceSymbol != null &&
+        price.sourceSymbol !== instrument?.priceSourceSymbol;
+      const publishedNav = Boolean(applyNavPolicy && !conflictingNav && price?.source === "FundRock" && !price.isAdjusted && !price.isEstimated);
       if (publishedNav && price && price.priceDate < valuation.snapshotDate) notices.push({
-        code: "FUND_NAV_AS_OF", priceDate: price.priceDate, accountId: row.accountId, accountName: row.accountName,
+        code: "FUND_NAV_AS_OF", priceKind: "nav", priceSource: price.source ?? undefined, priceDate: price.priceDate, accountId: row.accountId, accountName: row.accountName,
         instrumentId: row.instrumentId, instrumentName: row.instrumentName, instrumentShortName: row.instrumentShortName, currency: row.currency
       });
-      return { instrumentId: row.instrumentId, priceDate: governed && price?.isAdjusted ? null : price?.priceDate ?? null, requiresDailyPrice: Boolean(!closed && !publishedNav && instrument?.priceUpdateEnabled && instrument.priceSource !== "manual" && instrument.priceSource !== "investnow_manual") };
+      return { instrumentId: row.instrumentId, priceDate: conflictingNav || (governed && price?.isAdjusted) ? null : price?.priceDate ?? null, requiresDailyPrice: Boolean(!closed && !publishedNav && instrument?.priceUpdateEnabled && instrument.priceSource !== "manual" && instrument.priceSource !== "investnow_manual") };
     }),
     fxInputs: [...currencies].map(currency => ({ currency, rateDate: input.fxRates.filter(rate => rate.fromCurrency === currency && rate.toCurrency === "USD" && rate.rateType === "valuation" && rate.rateDate <= valuation.snapshotDate).map(rate => rate.rateDate).sort().at(-1) ?? null }))
   });

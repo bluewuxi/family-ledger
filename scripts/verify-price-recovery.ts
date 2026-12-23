@@ -10,6 +10,15 @@ async function main() {
     claimPriceAcquisition: async gap => ({ ...gap, targetDate: gap.targetDate!, leaseToken: gap.targetDate!, attempts: 1 }),
     completePriceAcquisition: async outcome => { outcomes.push(outcome); return true; }
   };
+  const nav = {...gaps[0],source:"fundrock",targetDate:"2026-12-21",calendarTarget:{
+    exchange:"INVESTNOW",priceSourceExchange:"INVESTNOW",priceSource:"custom",priceSourceSymbol:"FS_US_500",
+    priceUpdateEnabled:true,assetType:"mutual_fund",underlyingExchange:"NYSE_ARCA",pricePublicationLag:1}};
+  for (const [time, manual, expected] of [["05:59",false,0],["06:00",false,1],["05:59",true,1]] as const) {
+    const result = await recoverHistoricalPrices({throughDate:"2026-12-21",budgetMs:2000,providers:[],manual,
+      now:()=>Date.parse("2026-12-22T"+time+":00Z"),
+      repository:{...repository,listDuePriceGaps:async()=>({rows:[nav],hasMore:false})}});
+    assert.equal(result.attempted,expected);
+  }
   // MD-STATUS-001: a closed session never consumes the open date's retry slot.
   const afterHoliday = await recoverHistoricalPrices({throughDate:"2026-12-28", budgetMs:2000, limit:1, providers:[],
     repository:{...repository,listDuePriceGaps:async({offset,limit})=>({

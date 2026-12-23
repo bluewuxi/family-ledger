@@ -189,7 +189,6 @@ export const MARKET_REGION_LABELS: Record<MarketRegion, string> = {
 export const ASSET_TYPES = [
   "stock",
   "etf",
-  "pie_fund",
   "mutual_fund",
   "cash",
   "bond",
@@ -200,8 +199,7 @@ export type AssetType = (typeof ASSET_TYPES)[number];
 export const ASSET_TYPE_LABELS: Record<AssetType, string> = {
   stock: "\u80a1\u7968",
   etf: "ETF",
-  pie_fund: "PIE \u57fa\u91d1",
-  mutual_fund: "\u5171\u540c\u57fa\u91d1",
+  mutual_fund: "场外基金",
   cash: "\u73b0\u91d1",
   bond: "\u503a\u5238",
   other: "\u5176\u4ed6"
@@ -489,6 +487,8 @@ export interface Instrument {
   priceSource: PriceSource;
   priceSourceSymbol: string | null;
   priceSourceExchange: string | null;
+  underlyingExchange?: string | null;
+  pricePublicationLag?: number;
   priceUpdateEnabled: boolean;
   priceUpdatePriority: number;
   sourceUrl: string | null;
@@ -515,6 +515,8 @@ export interface CreateInstrumentInput {
   priceSource: PriceSource;
   priceSourceSymbol?: string | null;
   priceSourceExchange?: string | null;
+  underlyingExchange?: string | null;
+  pricePublicationLag?: number;
   priceUpdateEnabled: boolean;
   priceUpdatePriority: number;
   sourceUrl?: string | null;
@@ -537,6 +539,8 @@ export interface UpdateInstrumentInput {
   priceSource?: PriceSource;
   priceSourceSymbol?: string | null;
   priceSourceExchange?: string | null;
+  underlyingExchange?: string | null;
+  pricePublicationLag?: number;
   priceUpdateEnabled?: boolean;
   priceUpdatePriority?: number;
   sourceUrl?: string | null;
@@ -1627,7 +1631,8 @@ export interface SnapshotWarning {
   venue?: string;
   snapshotDate?: string;
   calendarVersion?: string;
-  priceKind?: "close";
+  priceKind?: "close" | "nav";
+  priceSource?: string;
   /** Actual source valuation date. */
   priceDate?: string;
   accountId: string;

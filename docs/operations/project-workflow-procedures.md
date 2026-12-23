@@ -36,6 +36,8 @@ Installing or activating optional client plugins requires its own applicable sco
 
 ## Jobs and market data
 
+Review [market calendars](../../packages/shared/src/marketCalendar.ts) each October 1 and begin updating November 1. Check SSE and SZSE separately. Verify official venue notices, exceptional closures, reopenings and abbreviated sessions. Keep predecessor coverage across years, preserve prior evidence and review the date-level impact before changing the version, review date, source and bounds. Retain uncovered dates when evidence is incomplete. Run the snapshot availability, portfolio, recovery and catch-up fixtures. Check each dependency of combined funds and address the earliest expiry first. Maintenance marks 60, 30 and 7 days remaining, includes day zero and reports a gap after expiry. Repeat immediately for exceptional notices. Changes to historical eligibility need separate approval.
+
 For jobs and market data, inspect existing `apps/jobs/src` patterns and relevant `scripts/verify-*` scripts first. Reuse provider interfaces, job/provider run logging, idempotent inserts, SSM secrets, Scheduler metadata, and redacted structured logs. Do not introduce scraping or another provider approach without a clear data-source decision.
 
 ## Frontend verification and runtime configuration

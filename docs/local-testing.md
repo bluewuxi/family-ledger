@@ -195,6 +195,8 @@ Check `public.user_roles` in the test project and assign the intended active rol
 
 ## Validation
 
+For [fund calendars](plans/2026-12-22-investment-market-calendars.md), use the reviewed snapshot availability, portfolio, catch-up, instrument activity, ingestion, price recovery and backup checks. The disposable full-restore fixture exercises the precondition, rollback, retired writes and configured lag. A preview must leave live eligibility unchanged. Authenticated acceptance requires a compatible migrated environment, both languages and themes, the full viewport set and user login. Do not save shared edits for verification.
+
 Dashboard and shared investment valuation changes require the applicable `verify:dashboard` and `verify:portfolio-trend` checks. Their protected behavior is defined in [investment overview](specs/investment-overview.md#dashboard-composition-and-trends); date/time changes also follow [time policy](time-policy.md#verification).
 
 Snapshot/profit regression checks:

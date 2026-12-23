@@ -87,6 +87,8 @@ The original implementation boundary is recorded with the [2026-10-08 release](.
 
 ## Independent Kernel actual anchors
 
+The [fund publication rules](market-data-and-snapshot-recovery.md#fund-publication-timing) distinguish an expected actual NAV from an available estimate. Under the instrument rules, a default lag of 0 adds no waiting days and gives no assurance of a fresh price. Refreshing the investment view uses eligible stored fund values and their actual dates. It does not request intraday fund quotes or trigger the NZX batch. Keep a valid Kernel estimate labeled as estimated even after the expected T+2 publication time. A delayed manual entry alone neither hides that estimate nor makes it an actual NAV. Apply the existing daily movement test independently.
+
 Actual prices remain usable before NTA pairing. A latest applicable unpaired actual root blocks its following estimate interval; no older-root fallback is generated. NTA title dates map to the same actual/estimate valuation date, including Monday. Only version-2 references pair roots; legacy shifted references remain audit-only. Publication time gates eligibility. The financial ratio and snapshot eligibility/revision protection remain unchanged. Late pairing resumes eligible estimates and pending snapshot repair. TEST migration, actual-root adoption and automatic application delivery are verified in the [rollout record](../releases/2026-11-04-kernel-independent-anchors-test.md). The user explicitly waived visual acceptance for this change, including maintenance copy and pending-pairing display (2026-11-04); record user-waived, not passed. See the [approved design](2026-11-04-kernel-pending-anchors-design.md).
 
 ## Refined workspace hierarchy

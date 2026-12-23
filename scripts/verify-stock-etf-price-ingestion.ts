@@ -114,6 +114,31 @@ async function main(): Promise<void> {
   assert.equal(zeroWorkRun.recordsInserted, 0);
   assert.equal(zeroWorkRun.recordsSkipped, 0);
 
+  const listing = {...priceEnabledInstruments("yahoo_finance")[0], assetType:"stock"};
+  for (const [scheduledThrough, satisfied, expected] of [
+    ["2026-12-25",true,0],["2026-12-25",false,1],["2026-12-24",true,1]
+  ] as const) {
+    const targets = [listing,{...listing,id:"second"}];
+    let requests = 0;
+    const stored: string[] = [];
+    const close = {sourceSymbol:listing.priceSourceSymbol, currency:listing.currency,priceDate:"2026-12-24",closePrice:"42"};
+    await ingestLatestInstrumentPrices({
+      scheduledThrough, fetchedAt:"2026-12-26T01:00:00Z",now:fixedNow(),jobRunRepository:createFakeJobRunRepository([]),
+      providerConfigs:[{priceSource:"yahoo_finance",provider:{name:"Yahoo Finance",async fetchLatestPrices(input){
+        requests += input.instruments.length;
+        return {provider:"Yahoo Finance",fetchedAt:input.fetchedAt,prices:[close],
+          items:input.instruments.map(i=>({key:i.instrumentId,status:"success" as const,value:close}))};
+      }}}],
+      instrumentPriceRepository:{
+        listPriceEnabledInstrumentsBySource:async()=>targets,
+        listSnapshotPrices:async()=>satisfied ? targets.map(i=>({...close,id:i.id,instrumentId:i.id,source:"Yahoo Finance",
+          isAdjusted:false,isEstimated:false,createdAt:"2026-12-24T22:00:00Z",updatedAt:"2026-12-24T22:00:00Z"})):[],
+        async insertInstrumentPriceIfNotExists(input){ stored.push(input.instrumentId);return {inserted:true,record:instrumentPriceRecord(input)}; }
+      }
+    });
+    assert.equal(requests,expected);
+    assert.deepEqual(stored,expected ? targets.map(i=>i.id) : []);
+  }
   const calls: string[] = [];
   const insertedInputs: CreateInstrumentPriceInput[] = [];
   const persistedKeys = new Set<string>();

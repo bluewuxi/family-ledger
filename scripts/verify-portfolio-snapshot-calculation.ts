@@ -1,10 +1,11 @@
+import { previewFundConfiguration, previewMarketClosureImpact } from "./fundrock-snapshot-audit-model";
 import assert from "node:assert/strict";
 import { readAllRows } from "../apps/api/src/repositories/readAllRows";
 import { loadCurrencyTrend, reconstructCurrencyTrend } from "../apps/api/src/services/currencyHistoryService";
 import {
   calculateHoldings,
   calculatePortfolioSnapshotValuation,
-  withSnapshotEligibility,
+  withSnapshotEligibility, previewHistoricalClosures,
   convertSnapshotAmount,
   type AccountType,
   type AssetType,
@@ -22,11 +23,46 @@ import {
 import { generatePortfolioSnapshot } from "../apps/jobs/src/services/portfolioSnapshotGenerationService";
 import { maintainPortfolioSnapshots } from "../apps/jobs/src/services/snapshotRepairService";
 
+const inventoryRows = [
+  ...["FS_TOTAL_WORLD","FS_US_500","FS_NASDAQ_100"].map(symbol=>({
+    id:symbol,symbol,asset_type:"pie_fund",currency:"NZD",price_source:"custom",exchange:"INVESTNOW",price_source_symbol:symbol
+  })),
+  {id:"kernel",symbol:"KN_SP500",asset_type:"pie_fund",currency:"NZD",active:false,price_source:"kernel_estimate",
+    exchange:"KERNEL",price_source_symbol:"USF.NZ",price_source_exchange:"NZX"}
+];
+const preview = previewMarketClosureImpact({investment_accounts:[],transactions:[],exchange_rates:[],instrument_prices:[],
+  portfolio_snapshot_headers:[],portfolio_account_snapshots:[],kernel_price_anchors:[],instruments:inventoryRows});
+assert.deepEqual(preview.inventory, {pieCount:4,mutualCount:0,missing:[],duplicates:[],mismatched:[],unexpectedCount:0,matchesPreMigration:true});
+const replaced = (change: Record<string,unknown>) => previewFundConfiguration([...inventoryRows.slice(0,3),{...inventoryRows[3],...change}]);
+const duplicate = replaced({symbol:"FS_TOTAL_WORLD"});
+assert.deepEqual(duplicate.inventory.missing,["KN_SP500"]);
+assert.deepEqual(duplicate.inventory.duplicates,["FS_TOTAL_WORLD"]);
+assert.equal(duplicate.funds.length,2);
+assert.equal(duplicate.inventory.matchesPreMigration,false);
+for (const change of [{price_source_exchange:"NYSE_ARCA"},{price_source_symbol:"KN_SP500"},{currency:"USD"},{id:"FS_US_500"}]) {
+  const result = replaced(change);
+  assert.equal(result.inventory.matchesPreMigration,false);
+  assert(result.inventory.mismatched.includes("KN_SP500"));
+  assert(!result.funds.some(f=>f.symbol==="KN_SP500"));
+}
+const extra = previewFundConfiguration([...inventoryRows,{symbol:"OTHER",asset_type:"pie_fund",active:false}]);
+assert.equal(extra.inventory.unexpectedCount,1);
+assert.equal(extra.inventory.matchesPreMigration,false);
+const converted = previewFundConfiguration(inventoryRows.map(row=>({...row,asset_type:"mutual_fund"})));
+assert.equal(converted.inventory.matchesPreMigration,false);
+assert.equal(converted.inventory.mutualCount,4);
+assert.deepEqual(converted.funds,preview.funds);
+assert.equal(new Set(preview.dates.map(row=>row.date)).size,13);
+assert.equal(preview.dates.filter(row=>row.evidenceRequired).length,2);
+assert.deepEqual(preview.funds.map(f=>[f.symbol,f.candidateExchange,f.proposedLag]), [
+  ["FS_TOTAL_WORLD","NYSE_ARCA",1], ["FS_US_500","NYSE_ARCA",1],
+  ["FS_NASDAQ_100","NASDAQ",1], ["KN_SP500","NYSE_ARCA",2]
+]);
 const snapshotDate = "2026-05-22";
 const accounts = [account("account-a", "Hatch"), account("account-b", "InvestNow")];
 const instruments = [
   instrument("usd-security", "US ETF", "USD", "etf"),
-  instrument("nzd-security", "NZ Fund", "NZD", "pie_fund"),
+  instrument("nzd-security", "NZ Fund", "NZD", "mutual_fund"),
   instrument("usd-cash", "USD Cash", "USD", "cash"),
   instrument("cny-cash", "CNY Cash", "CNY", "cash")
 ];
@@ -66,6 +102,25 @@ function checkClosure(date: string, record: PriceRecord, target: Instrument = li
   const valuation = withSnapshotEligibility(calculatePortfolioSnapshotValuation(input), input);
   assert.deepEqual(withSnapshotEligibility(valuation, input), valuation);
   return valuation;
+}
+for (const [day, prior, venue] of [
+  ["05-25","05-22","NASDAQ"],["06-19","06-18","NYSE_ARCA"],["06-19","06-18","SZSE"],
+  ["07-03","07-02","NASDAQ"],["08-31","08-28","LSE"],["09-07","09-04","NASDAQ"],
+  ["09-25","09-24","SZSE"],...["01","02","05","06","07"].map(d => ["10-"+d,"09-30","SZSE"]),
+  ["11-26","11-25","NASDAQ"],["10-26","10-23","NZX"],["10-05","09-30","SSE"]
+]) {
+  const target = {...listed, priceSourceExchange:venue, priceSource:(venue === "SZSE" || venue === "SSE" ? "eastmoney" : "yahoo_finance") as PriceSource};
+  const record = {...close, priceDate:"2026-"+prior, source:target.priceSource==="eastmoney" ? "Eastmoney":"Yahoo Finance"};
+  const input = {snapshotDate:"2026-"+day, accounts, instruments:[target], prices:[record], fxRates:rates, holdings:holdings.filter(h=>h.instrumentId===target.id)};
+  const valuation = calculatePortfolioSnapshotValuation(input);
+  assert.equal(withSnapshotEligibility(valuation,input).publicationStatus,"pending");
+  const preview = previewHistoricalClosures(valuation,input);
+  if (venue === "NZX" || venue === "SSE") assert.equal(preview.publicationStatus,"pending");
+  else {
+    assert.equal(preview.publicationStatus,"ready");
+    assert.equal(preview.warnings.find(w=>w.code==="MARKET_CLOSED_AS_OF")?.priceDate,record.priceDate);
+    assert.equal(previewHistoricalClosures(valuation,{...input,fxRates:[]}).publicationStatus,"pending");
+  }
 }
 const exact = { ...close, priceDate: holiday };
 const adjustedWinner = { ...exact, id: "adjusted", source: "manual", isAdjusted: true };
@@ -175,6 +230,8 @@ for (const { snapshotDate: date, navDate } of historicalFundCases) {
   assert.equal(valued.accounts.find(row => row.accountId === "account-b")?.warnings.find(row => row.code === "FUND_NAV_AS_OF")?.priceDate, navDate);
   assert.deepEqual(withSnapshotEligibility(valued, input), valued);
   assert.equal(JSON.stringify(input), originalInputs, "Eligibility must not fill or mutate dated source prices");
+  assert.equal(withSnapshotEligibility(raw, {...input,prices:datedPrices.map(row=>({...row,sourceSymbol:"FS_US_500"}))}).publicationStatus,"pending");
+  assert.equal(withSnapshotEligibility(raw, {...input,instruments:fundInstruments.map(row=>({...row,assetType:"stock" as const}))}).publicationStatus,"pending");
   const adminis = datedPrices.map(row => ({ ...row, source: "Adminis (growth series)" }));
   assert.equal(withSnapshotEligibility(raw, { ...input, prices: adminis }).publicationStatus, "pending", "Removing the date limit must not extend Adminis weekday carry");
   assert.equal(withSnapshotEligibility(raw, { ...input, prices: adminis.map(row => ({ ...row, priceDate: date })) }).publicationStatus, "ready", "Exact-date Adminis prices retain ordinary eligibility");

@@ -65,9 +65,9 @@ function removeApplicationIdentities(payload: LedgerBackupPayload): void {
 }
 async function runSelfTests(): Promise<void> {
   const rows = sampleBackupRows();
-  const groupRows = {...rows, instruments:[{id:'security',active:true,asset_type:'stock'},{id:'cash',active:true,asset_type:'cash'}], investment_groups:[{id:'group',name:'科技',name_key:'科技'}], investment_group_members:[{group_id:'group',instrument_id:'security'}],resource_revisions:[{scope_key:'investment_groups',revision:'9007199254740993'}]};
+  const groupRows = {...rows, instruments:[{id:'security',active:true,underlying_exchange:null,price_publication_lag:0,asset_type:'stock'},{id:'cash',active:true,underlying_exchange:null,price_publication_lag:0,asset_type:'cash'}], investment_groups:[{id:'group',name:'科技',name_key:'科技'}], investment_group_members:[{group_id:'group',instrument_id:'security'}],resource_revisions:[{scope_key:'investment_groups',revision:'9007199254740993'}]};
   const grouped=createLedgerBackupObject({environment:'synthetic',generatedAt:'2026-11-06T00:00:00Z',rows:groupRows});
-  assert.equal(grouped.payload.manifest.version,16);
+  assert.equal(grouped.payload.manifest.version, 17);
   const groupedRestored=restoreRows(grouped.payload);
   assert.deepEqual(groupedRestored.investment_group_members,groupRows.investment_group_members);
   assert.deepEqual(groupedRestored.resource_revisions,groupRows.resource_revisions);
@@ -82,12 +82,15 @@ async function runSelfTests(): Promise<void> {
   });
 
   validateLedgerBackupPayload(backupObject.payload);
-  const inactive = createLedgerBackupObject({environment:"test", generatedAt:"2026-11-01T00:00:00Z", rows:{...rows,instruments:[{id:"inactive",active:false}]}});
+  const inactive = createLedgerBackupObject({environment:"test", generatedAt:"2026-11-01T00:00:00Z", rows:{...rows,instruments:[{id:"inactive",active:false,asset_type:"mutual_fund",underlying_exchange:"NASDAQ",price_publication_lag:1}]}});
   assert.equal((restoreRows(inactive.payload).instruments[0] as Record<string,unknown>).active,false);
+  assert.throws(() => createLedgerBackupObject({environment:"test", generatedAt:"2026-11-01T00:00:00Z",
+    rows:{...rows,instruments:[{active:true,underlying_exchange:null,price_publication_lag:null}]}}), /calendar/);
   const legacyActivity = structuredClone(inactive.payload); legacyActivity.manifest.version=10; delete (legacyActivity.tables.instruments[0] as Record<string,unknown>).active;
   // Rebuild checksums through the existing rehash fixture below for historical payloads.
 
-  assert.equal(backupObject.payload.manifest.version, 16);
+  Object.assign(legacyActivity.tables.instruments[0] as object,{asset_type:'pie_fund'});
+  assert.equal(backupObject.payload.manifest.version, 17);
   const exactRows = { ...rows, transactions: [{ gross_amount: "12345678901234.123456", price: "0", tax: null }] };
   const exact = createLedgerBackupObject({ environment: "test", generatedAt: "2026-10-31T00:00:00Z", rows: exactRows });
   assert.equal((restoreRows(JSON.parse(gunzipSync(exact.body).toString("utf8"))).transactions[0] as Record<string, unknown>).gross_amount, "12345678901234.123456");
@@ -104,6 +107,7 @@ async function runSelfTests(): Promise<void> {
   };
   const badCurrent=structuredClone(grouped.payload);badCurrent.tables.resource_revisions=[{scope_key:'ledger',revision:'1'}];rehash(badCurrent);assert.throws(()=>validateLedgerBackupPayload(badCurrent),/revision/);
   rehash(legacyActivity);
+  assert.deepEqual(restoreRows(legacyActivity).instruments[0], {id:"inactive", active:true, asset_type:"mutual_fund", underlying_exchange:null, price_publication_lag:0});
   assert.equal((restoreRows(legacyActivity).instruments[0] as Record<string,unknown>).active,true);
   const legacyShape = structuredClone(exact.payload);
   legacyShape.manifest.tables = legacyShape.manifest.tables.map(t => t.name === "portfolio_snapshot_headers" ? { ...t, name: "portfolio_snapshots" } : t);

@@ -15,8 +15,7 @@ export default {
   "assetType": {
     "stock": "股票",
     "etf": "ETF",
-    "pieFund": "PIE 基金",
-    "mutualFund": "共同基金",
+    "mutualFund": "场外基金",
     "cash": "现金",
     "bond": "债券",
     "other": "其他"

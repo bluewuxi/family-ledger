@@ -188,6 +188,24 @@ async function main(): Promise<void> {
       async insertInstrumentPriceIfNotExists(input) { attemptedFunds.push(input.sourceSymbol!); if (attemptedFunds.length === 1) throw new Error("Synthetic DB failure"); return { inserted: true, record: instrumentPriceRecord(input) }; } }
   }));
   assert.equal(attemptedFunds.length, 3, "One fund's failed write must not starve other valid funds");
+  const repeated = priceEnabledInstruments()[0];
+  const written:string[] = [];
+  let documents = 0;
+  await ingestLatestFundRockPieUnitPrices({ now:fixedNow(),jobRunRepository:createFakeJobRunRepository([]),
+    provider:new FundRockPieUnitPriceProvider({archive:memorySourceArchive().store,fetchFn:async()=>{
+      documents++;
+      return {ok:true,status:200,text:async()=>"Foundation Series Nasdaq-100 Fund 05/21/26 1.2 1.2 1.2 $"};
+    }}),
+    instrumentPriceRepository:{
+      listPriceEnabledInstrumentsBySource:async()=>[repeated,{...repeated,id:"second"}],
+      async insertInstrumentPriceIfNotExists(input) {
+        written.push(input.instrumentId);
+        return {inserted:true,record:instrumentPriceRecord(input)};
+      }
+    }
+  });
+  assert.equal(documents,1);
+  assert.deepEqual(written,[repeated.id,"second"]);
   const midnight = await withMutedConsole(() => ingestLatestFundRockPieUnitPrices({ fetchedAt: "2026-11-27T10:59:00Z", now: () => new Date("2026-11-27T11:01:00Z"),
     provider: new FundRockPieUnitPriceProvider({ archive: memorySourceArchive().store,
       fetchFn: async () => ({ ok: true, status: 200, text: async () => "Foundation Series Nasdaq-100 Fund 11/28/26 1.2 1.2 1.2 $" }) }),

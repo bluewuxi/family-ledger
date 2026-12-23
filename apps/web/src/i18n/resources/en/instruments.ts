@@ -1,4 +1,9 @@
 export default {
+  "underlying": "Underlying exchange",
+  "noUnderlying": "None",
+  "publicationLag": "Publication lag (business days)",
+  "calendar": "Calendar",
+  "unmapped": "No automatic calendar",
   "create": "Create investment instrument",
   "editInstrument": "Edit investment instrument",
   "details": "Investment instrument details",

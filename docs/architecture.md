@@ -62,4 +62,6 @@ There is no always-on backend server. Lambda API is the primary business authori
 
 ## Price acquisition and recovery
 
+The shared [market resolver](../packages/shared/src/marketCalendar.ts) distinguishes venue evidence, joint publication expectations and formal close eligibility. Only the offline comparison calls the historical preview. Source batches share identical listing work within a provider and query time while retaining per-instrument leases, outcomes and price identities. Kernel references use a separate acquisition path.
+
 API/jobs share pure typed batch/policy contracts in `packages/shared/src/priceAcquisition.ts` and `snapshotAvailability.ts`; transport and persistence stay server-side. Provider adapters report partial successes and verified capabilities. PostgreSQL owns recoverable claims, retry/gap state, source revision audit, and atomic quote/snapshot publication. Existing Lambda jobs drain bounded historical work; no new always-on service or calendar subscription is introduced. Frontend refresh hints and historical fallback DTOs follow [the recovery contract](specs/market-data-and-snapshot-recovery.md). Additive migrations and automatic TEST delivery were verified for 412eee0; visual acceptance remains separate. See [rollout evidence](releases/2026-11-04-market-data-recovery-test.md).

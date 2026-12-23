@@ -1,4 +1,4 @@
-import { listedClosure } from "@family-ledger/shared";
+import { listedClosure, resolveMarketCalendar, getTimeZoneDateString } from "@family-ledger/shared";
 import type { CreateInstrumentPriceInput, CurrencyCode } from "@family-ledger/shared";
 import * as acquisitionRepository from "../repositories/priceAcquisitionRepository";
 import type { DuePriceGap, PriceAcquisitionLease } from "../repositories/priceAcquisitionRepository";
@@ -18,7 +18,7 @@ export interface PriceRecoveryResult { attempted: number; resolved: number; pend
 
 /** Missing historical coverage is durable work, independent of a successful Lambda execution. */
 export async function recoverHistoricalPrices(input: {
-  throughDate: string; budgetMs: number; limit?: number; repository?: PriceRecoveryRepository;
+  manual?: boolean; throughDate: string; budgetMs: number; limit?: number; repository?: PriceRecoveryRepository;
   providers?: HistoricalRecoveryProvider[]; now?: () => number;
 }): Promise<PriceRecoveryResult> {
   const repository = input.repository ?? acquisitionRepository;
@@ -32,7 +32,16 @@ export async function recoverHistoricalPrices(input: {
   for (let offset = 0; gaps.length < limit && now() < deadline; offset += pageSize) {
     const page = await repository.listDuePriceGaps({throughDate:input.throughDate, asOf, offset, limit:pageSize});
     for (const gap of page.rows) {
-      if (!listedClosure(gap.source, gap.sourceExchange, gap.targetDate)) gaps.push(gap);
+      const rule = gap.calendarTarget && resolveMarketCalendar(gap.calendarTarget, gap.targetDate);
+      if (rule ? rule.requiredClose : listedClosure(gap.source, gap.sourceExchange, gap.targetDate)) continue;
+      // Only defer redundant direct NAV work. The daily document and USF run independently.
+      const publication = rule?.expectedPublication;
+      if (!input.manual && gap.source === "fundrock" && publication) {
+        const local = getTimeZoneDateString(asOf, publication.zone);
+        const hour = new Intl.DateTimeFormat("en-GB", { timeZone: publication.zone, hour: "2-digit", hourCycle: "h23" }).format(new Date(asOf));
+        if (local < publication.date || (local === publication.date && hour < publication.time.slice(0, 2))) continue;
+      }
+      gaps.push(gap);
       if (gaps.length >= limit) break;
     }
     if (!page.hasMore) break;
@@ -91,6 +100,7 @@ function groupConsecutiveGaps(gaps: DuePriceGap[]): DuePriceGap[][] {
     const current = groups[groups.length - 1];
     const previous = current?.[current.length - 1];
     if (previous && previous.source === gap.source && previous.instrumentId === gap.instrumentId
+      && previous.sourceExchange === gap.sourceExchange && previous.sourceSymbol === gap.sourceSymbol && previous.currency === gap.currency
       && Date.parse(gap.targetDate) - Date.parse(previous.targetDate) === 86_400_000) current.push(gap);
     else groups.push([gap]);
   }

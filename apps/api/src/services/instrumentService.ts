@@ -1,6 +1,7 @@
 import { logCaughtError } from "../utils/errorLogging";
 import {
   ASSET_TYPES,
+  marketCalendars,
   CURRENCY_CODES,
   INSTRUMENT_SHORT_NAME_MAX_LENGTH,
   MARKET_REGIONS,
@@ -62,6 +63,7 @@ export async function updateInvestmentInstrument(
     throw new ApiRequestError("NOT_FOUND", "Instrument was not found.", 404);
   }
 
+  validateUnderlying({ ...existing, ...input });
   validateInstrumentIdentity({
     assetType: input.assetType ?? existing.assetType,
     symbol: input.symbol !== undefined ? input.symbol : existing.symbol,
@@ -135,6 +137,9 @@ export function parseCreateInstrumentInput(body: unknown): CreateInstrumentInput
     notes: optionalString(record.notes, "notes")
   };
 
+  input.pricePublicationLag = 0;
+  parseCalendarFields(record, input);
+  validateUnderlying(input);
   validateInstrumentIdentity(input);
   return input;
 }
@@ -142,6 +147,7 @@ export function parseCreateInstrumentInput(body: unknown): CreateInstrumentInput
 export function parseUpdateInstrumentInput(body: unknown): UpdateInstrumentInput {
   const record = asRecord(body);
   const input: UpdateInstrumentInput = {};
+  parseCalendarFields(record, input);
   if ("active" in record) input.active = requiredBoolean(record.active, "active");
 
   if ("symbol" in record) {
@@ -348,5 +354,28 @@ function assertUuid(id: string): void {
 
   if (!uuidPattern.test(id)) {
     throw new ApiRequestError("VALIDATION_ERROR", "Instrument id is invalid.", 400, { reason: "FIELD_INVALID", field: "request" });
+  }
+}
+
+function parseCalendarFields(record: Record<string, unknown>, input: UpdateInstrumentInput) {
+  if ("pricePublicationLag" in record) {
+    const lag = record.pricePublicationLag;
+    if (typeof lag !== "number" || !Number.isInteger(lag) || lag < 0 || lag > 32767) {
+      throw new ApiRequestError("VALIDATION_ERROR", "Expected publication lag from 0 to 32767.", 400);
+    }
+    input.pricePublicationLag = lag;
+  }
+  if ("underlyingExchange" in record) {
+    const venue = record.underlyingExchange;
+    if (venue !== null && (typeof venue !== "string" || !marketCalendars.has(venue))) {
+      throw new ApiRequestError("VALIDATION_ERROR", "Unknown underlying exchange.", 400);
+    }
+    input.underlyingExchange = venue;
+  }
+}
+
+function validateUnderlying(input: CreateInstrumentInput) {
+  if (input.underlyingExchange && input.assetType !== "mutual_fund") {
+    throw new ApiRequestError("VALIDATION_ERROR", "Only off-exchange funds have an underlying exchange.", 400);
   }
 }

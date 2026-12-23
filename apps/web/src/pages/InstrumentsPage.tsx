@@ -16,6 +16,8 @@ import { type FormEvent, type MouseEvent, useEffect, useId, useMemo, useState } 
 import { Eye, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import {
   ASSET_TYPES,
+  calendarVenues,
+  marketCalendars,
   CURRENCY_CODES,
   INSTRUMENT_SHORT_NAME_MAX_LENGTH,
   MARKET_REGIONS,
@@ -61,6 +63,8 @@ interface InstrumentFormState {
   priceSource: PriceSource;
   priceSourceSymbol: string;
   priceSourceExchange: string;
+  underlyingExchange: string;
+  pricePublicationLag: string;
   priceUpdateEnabled: boolean;
   priceUpdatePriority: number;
   sourceUrl: string;
@@ -85,6 +89,8 @@ const emptyForm: InstrumentFormState = {
   priceSource: "manual",
   priceSourceSymbol: "",
   priceSourceExchange: "",
+  underlyingExchange: "",
+  pricePublicationLag: "0",
   priceUpdateEnabled: false,
   priceUpdatePriority: 9,
   sourceUrl: "",
@@ -228,6 +234,8 @@ function InstrumentsWorkspace() {
       provider: instrument.provider ?? "",
       priceSource: instrument.priceSource,
       priceSourceSymbol: instrument.priceSourceSymbol ?? "",
+      underlyingExchange: instrument.underlyingExchange ?? "",
+      pricePublicationLag: String(instrument.pricePublicationLag ?? 0),
       priceSourceExchange: instrument.priceSourceExchange ?? "",
       active: instrument.active,
       priceUpdateEnabled: instrument.priceUpdateEnabled,
@@ -544,8 +552,24 @@ function InstrumentsWorkspace() {
             />
           </label>
 
+          {(isAdmin || editingInstrument?.pricePublicationLag !== undefined) && <>
+            {form.assetType === "mutual_fund" && <label>
+              {a("underlying")}
+              <select value={form.underlyingExchange} disabled={isDrawerReadOnly}
+                onChange={event => setForm({ ...form, underlyingExchange: event.target.value })}>
+                <option value="">{a("noUnderlying")}</option>
+                {[...marketCalendars.keys()].map(code => <option key={code}>{code}</option>)}
+              </select>
+            </label>}
+            <label>
+              {a("publicationLag")}
+              <input type="number" required min={0} max={32767} step={1} value={form.pricePublicationLag}
+                disabled={isDrawerReadOnly} onChange={event => setForm({ ...form, pricePublicationLag: event.target.value })}/>
+            </label>
+            <p>{a("calendar")} · {calendarVenues({ ...form, pricePublicationLag: Number(form.pricePublicationLag),
+              priceSourceExchange: form.priceSourceExchange || null }).join(" + ") || a("unmapped")}</p>
+          </>}
           <label>
-
             {a("priority")}
             <input
               type="number"
@@ -635,6 +659,8 @@ function toInstrumentInput(form: InstrumentFormState): CreateInstrumentInput {
     provider: form.provider,
     priceSource: form.priceSource,
     priceSourceSymbol: form.priceSourceSymbol,
+    underlyingExchange: form.assetType === "mutual_fund" ? form.underlyingExchange || null : null,
+    pricePublicationLag: Number(form.pricePublicationLag),
     priceSourceExchange: form.priceSourceExchange,
     active: form.active,
     priceUpdateEnabled: form.priceUpdateEnabled,

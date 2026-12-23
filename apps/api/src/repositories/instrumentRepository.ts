@@ -18,6 +18,8 @@ interface InstrumentRow {
   provider: string | null;
   price_source: Instrument["priceSource"];
   price_source_symbol: string | null;
+  underlying_exchange: string | null;
+  price_publication_lag: number;
   price_source_exchange: string | null;
   active: boolean;
   price_update_enabled: boolean;
@@ -195,7 +197,7 @@ const instrumentSelect = [
   "provider",
   "price_source",
   "price_source_symbol",
-  "price_source_exchange",
+  "underlying_exchange", "price_publication_lag", "price_source_exchange",
   "active",
   "price_update_enabled",
   "price_update_priority",
@@ -209,7 +211,8 @@ const instrumentSelect = [
 ].join(", ");
 
 function mapInstrumentRow(row: InstrumentRow): Instrument {
-  if (isSelectedAccountRequest()) row = { ...row, notes: null, description: null, source_url: null, created_by_user_id: null, updated_by_user_id: null };
+  const selected = isSelectedAccountRequest();
+  if (selected) row = { ...row, notes: null, description: null, source_url: null, created_by_user_id: null, updated_by_user_id: null };
   return {
     id: row.id,
     symbol: row.symbol,
@@ -224,6 +227,7 @@ function mapInstrumentRow(row: InstrumentRow): Instrument {
     provider: row.provider,
     priceSource: row.price_source,
     priceSourceSymbol: row.price_source_symbol,
+    ...(!selected && { underlyingExchange: row.underlying_exchange, pricePublicationLag: row.price_publication_lag }),
     priceSourceExchange: row.price_source_exchange,
     active: row.active,
     priceUpdateEnabled: row.price_update_enabled,
@@ -252,6 +256,8 @@ function toInstrumentRow(input: CreateInstrumentInput) {
     provider: input.provider ?? null,
     price_source: input.priceSource,
     price_source_symbol: input.priceSourceSymbol ?? null,
+    underlying_exchange: input.underlyingExchange ?? null,
+    price_publication_lag: input.pricePublicationLag ?? 0,
     price_source_exchange: input.priceSourceExchange ?? null,
     active: input.active ?? true,
     price_update_enabled: input.priceUpdateEnabled,
@@ -276,6 +282,8 @@ function toInstrumentUpdateRow(input: UpdateInstrumentInput) {
     ...(input.provider !== undefined ? { provider: input.provider } : {}),
     ...(input.priceSource !== undefined ? { price_source: input.priceSource } : {}),
     ...(input.priceSourceSymbol !== undefined ? { price_source_symbol: input.priceSourceSymbol } : {}),
+    ...(input.underlyingExchange !== undefined ? { underlying_exchange: input.underlyingExchange } : {}),
+    ...(input.pricePublicationLag !== undefined ? { price_publication_lag: input.pricePublicationLag } : {}),
     ...(input.priceSourceExchange !== undefined ? { price_source_exchange: input.priceSourceExchange } : {}),
     ...(input.active !== undefined ? { active: input.active } : {}),
     ...(input.priceUpdateEnabled !== undefined ? { price_update_enabled: input.priceUpdateEnabled } : {}),

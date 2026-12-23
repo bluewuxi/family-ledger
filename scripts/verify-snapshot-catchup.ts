@@ -24,9 +24,20 @@ async function main() {
   assert.deepEqual([coverage.available,coverage.pending,coverage.missing,coverage.earliestGap,coverage.event?.processed],[1,1,1,"2026-12-22",0]);
   const gap = {instrument_id:"listed",target_date:"2026-12-25",source:"yahoo_finance",reason:null};
   const requests = summarizeCoverage("2026-12-28", {first:undefined, headers:[],pending:[],event:null,
-    targets:[{id:"listed",price_source:gap.source,price_source_exchange:"NASDAQ",exchange:null,price_update_enabled:true}],
+    targets:[{id:"listed",asset_type:"stock",name:"Listing",price_source_symbol:"SYM",underlying_exchange:null,price_publication_lag:0,price_source:gap.source,price_source_exchange:"NASDAQ",exchange:null,price_update_enabled:true}],
     gaps:[gap,{...gap,target_date:"2026-11-26",reason:"USER_CONFIRMED_MARKET_CLOSURE"},{...gap,target_date:"2026-12-28"}]});
   assert.deepEqual([requests.expectedClosures,requests.labeledClosures,requests.otherRequests],[1,1,1]);
+  const expired = summarizeCoverage("2026-12-31",{first:undefined,headers:[],pending:[],gaps:[],event:null,
+    targets:[{id:"fund",name:"New fund",price_source:"custom",price_source_symbol:"FS_TOTAL_WORLD",asset_type:"mutual_fund",
+      price_source_exchange:"INVESTNOW",price_update_enabled:true,exchange:"INVESTNOW",underlying_exchange:"SSE",price_publication_lag:1}]
+  },"2027-01-01");
+  assert.equal(expired.calendars?.[0].urgency,"gap");
+  assert.deepEqual(expired.calendarsDue,["SSE"]);
+  assert.deepEqual(expired.publications,[]);
+  for (const date of ["2026-06-21","2026-12-21"]) {
+    assert.equal(completedSnapshotDate(date+"T22:30:00Z"),date);
+    assert.notEqual(completedSnapshotDate(date+"T21:59:59Z"),date);
+  }
   assert.equal(completedSnapshotDate("2026-11-02T22:30:00Z"),"2026-11-02");
   assertCompletedSnapshotDate("2024-02-29","2024-03-01");
   assert.throws(() => assertCompletedSnapshotDate("2026-02-29","2026-11-02"));

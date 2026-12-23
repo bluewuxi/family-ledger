@@ -21,7 +21,7 @@ import { calculateHoldingsValuation, calculateTradingDayChange } from "../apps/a
 
 const accounts = [account("account-a"), account("account-b"), account("empty-account")];
 const usdSecurity = holding("usd-security", "US ETF", "etf", "USD", "2", "100");
-const nzdSecurity = holding("nzd-security", "NZ Fund", "pie_fund", "NZD", "3", "90");
+const nzdSecurity = holding("nzd-security", "NZ Fund", "mutual_fund", "NZD", "3", "90");
 const usdCash = holding("usd-cash", "USD Cash", "cash", "USD", "10", null);
 const holdings = [usdSecurity, nzdSecurity, usdCash];
 const prices = [
@@ -45,7 +45,7 @@ assert.deepEqual(calculateTradingDayChange(holdings, [dayInstrument], prices, fx
 assert.deepEqual(calculateTradingDayChange([nzdSecurity, usdCash], [], [], [], "USD", [], "2026-05-23"), { todayChange: "0.00", todayChangePct: null });
 assert.deepEqual(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [], "2026-05-23"), { todayChange: "0.00", todayChangePct: "0.00" });
 assert.equal(calculateTradingDayChange([usdSecurity], [dayInstrument], prices.filter(p=>p.id!=="usd-previous"), fxRates, "USD", [dayQuote], "2026-05-23").todayChange, null);
-const fundInstrument = { ...instrument(nzdSecurity.instrumentId, "kernel_estimate", "FUND", "NZD", "pie_fund"), marketRegion: "NZ" as const };
+const fundInstrument = { ...instrument(nzdSecurity.instrumentId, "kernel_estimate", "FUND", "NZD", "mutual_fund"), marketRegion: "NZ" as const };
 const estimatedFundPrices = prices.map(p=>p.id === "nzd-latest" ? {...p, isEstimated:true} : p);
 assert.deepEqual(calculateTradingDayChange([nzdSecurity], [fundInstrument], estimatedFundPrices, fxRates, "NZD", [], "2026-05-22"), {todayChange:"3.00",todayChangePct:"2.50"});
 assert.equal(calculateTradingDayChange([usdSecurity], [dayInstrument], prices, fxRates, "USD", [dashboardQuote("day-quote", usdSecurity.instrumentId, "2026-05-22", "60", "USD", "2026-05-23T01:00:00Z")], "2026-05-23").todayChange, "-10.00");
@@ -87,7 +87,7 @@ assert.deepEqual(complete, {
   ],
   holdingAllocations: [
     { id: "usd-security", name: "US ETF", assetType: "etf", marketValue: "210.00", percentageOfTotal: "60.87", allocationType: "instrument" },
-    { id: "nzd-security", name: "NZ Fund", assetType: "pie_fund", marketValue: "120.00", percentageOfTotal: "34.78", allocationType: "instrument" },
+    { id: "nzd-security", name: "NZ Fund", assetType: "mutual_fund", marketValue: "120.00", percentageOfTotal: "34.78", allocationType: "instrument" },
     { id: "cash", name: "现金", assetType: "cash", marketValue: "15.00", percentageOfTotal: "4.35", allocationType: "cash" }
   ],
   quoteFetchedAt: null,
@@ -157,7 +157,7 @@ assert.deepEqual(completeUsd, {
   ],
   holdingAllocations: [
     { id: "usd-security", name: "US ETF", assetType: "etf", marketValue: "140.00", percentageOfTotal: "60.87", allocationType: "instrument" },
-    { id: "nzd-security", name: "NZ Fund", assetType: "pie_fund", marketValue: "80.00", percentageOfTotal: "34.78", allocationType: "instrument" },
+    { id: "nzd-security", name: "NZ Fund", assetType: "mutual_fund", marketValue: "80.00", percentageOfTotal: "34.78", allocationType: "instrument" },
     { id: "cash", name: "现金", assetType: "cash", marketValue: "10.00", percentageOfTotal: "4.35", allocationType: "cash" }
   ],
   quoteFetchedAt: null,
@@ -187,7 +187,7 @@ assert.deepEqual(completeCny, {
   ],
   holdingAllocations: [
     { id: "usd-security", name: "US ETF", assetType: "etf", marketValue: "1000.00", percentageOfTotal: "60.87", allocationType: "instrument" },
-    { id: "nzd-security", name: "NZ Fund", assetType: "pie_fund", marketValue: "571.43", percentageOfTotal: "34.78", allocationType: "instrument" },
+    { id: "nzd-security", name: "NZ Fund", assetType: "mutual_fund", marketValue: "571.43", percentageOfTotal: "34.78", allocationType: "instrument" },
     { id: "cash", name: "现金", assetType: "cash", marketValue: "71.43", percentageOfTotal: "4.35", allocationType: "cash" }
   ],
   quoteFetchedAt: null,
@@ -315,7 +315,7 @@ const aggregatedHoldingAllocations = calculateDashboardSummary(
 );
 assert.deepEqual(aggregatedHoldingAllocations.holdingAllocations, [
   { id: "usd-security", name: "US ETF", assetType: "etf", marketValue: "315.00", percentageOfTotal: "70.00", allocationType: "instrument" },
-  { id: "nzd-security", name: "NZ Fund", assetType: "pie_fund", marketValue: "120.00", percentageOfTotal: "26.67", allocationType: "instrument" },
+  { id: "nzd-security", name: "NZ Fund", assetType: "mutual_fund", marketValue: "120.00", percentageOfTotal: "26.67", allocationType: "instrument" },
   { id: "cash", name: "现金", assetType: "cash", marketValue: "15.00", percentageOfTotal: "3.33", allocationType: "cash" }
 ]);
 
@@ -328,7 +328,7 @@ const unavailableHoldingAllocations = calculateDashboardSummary(
 assert.deepEqual(unavailableHoldingAllocations.holdingAllocations, [
   { id: "usd-security", name: "US ETF", assetType: "etf", marketValue: "210.00", percentageOfTotal: null, allocationType: "instrument" },
   { id: "cash", name: "现金", assetType: "cash", marketValue: "15.00", percentageOfTotal: null, allocationType: "cash" },
-  { id: "nzd-security", name: "NZ Fund", assetType: "pie_fund", marketValue: null, percentageOfTotal: null, allocationType: "instrument" }
+  { id: "nzd-security", name: "NZ Fund", assetType: "mutual_fund", marketValue: null, percentageOfTotal: null, allocationType: "instrument" }
 ]);
 
 const zeroTotalHoldingAllocations = calculateDashboardSummary(

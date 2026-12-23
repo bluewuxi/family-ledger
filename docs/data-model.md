@@ -53,6 +53,8 @@ Trading account passwords are not stored in Postgres. Each account has one SSM S
 
 ## Instruments
 
+The [fund calendar migration](../supabase/migrations/20261223090000_fund_calendars.sql) converts PIE rows in place under lock. It rejects pre-existing mutual funds, checks the complete ID set and leaves source configuration and links intact. The current fund type is `mutual_fund`. It conveys no tax status. Only funds can add one nullable `underlying_exchange`. Each instrument has a nonnegative smallint `price_publication_lag` defaulting to zero. The migration activates no product settings. See [format 17](operations/backup-restore.md#fund-calendars-format-17).
+
 `asset_type` is a classification field, not a separate table in Stage 1.
 
 `market_region` distinguishes broad regions such as `US`, `HK`, `CN`, `NZ`, `UK`, `MULTI`, and `OTHER`.

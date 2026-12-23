@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { combineAccountValuations, calculateHoldings, calculatePortfolioSnapshotValuation, withSnapshotEligibility, prepareKernelNtaPlan,
+import { combineAccountValuations, calculateHoldings, calculatePortfolioSnapshotValuation, withSnapshotEligibility, previewHistoricalClosures, prepareKernelNtaPlan,
   type KernelPriceAnchor, type NzxNtaRecord, type InvestmentAccount, type InvestmentTransaction, type Instrument,
   type PriceRecord, type ExchangeRateRecord, type PortfolioSnapshotValuation } from "../packages/shared/src/index";
 export type Row = Record<string, unknown>;
@@ -37,11 +37,11 @@ export function previewRepair(t: Export, records: NzxNtaRecord[], fetchedAt: str
  return {plan,referenceChanges,priceChanges,from,through,repairDates,snapshots,checkedDates:allDates.length,
  availabilityRegressions:snapshots.filter(s=>s.before.publicationStatus==="ready"&&s.after.publicationStatus!=="ready").map(s=>s.date)};
 }
-export function calculate(t:Export,date:string,prices:Row[]):PortfolioSnapshotValuation {
+export function calculate(t:Export,date:string,prices:Row[], previewClosures = false):PortfolioSnapshotValuation {
  const accounts=t.investment_accounts.map(mapAccountRow),instruments=t.instruments.map(mapInstrumentRow),
  transactions=t.transactions.map(mapTransactionRow).filter(r=>r.tradeDate<=date),fxRates=t.exchange_rates.map(mapExchangeRateRow).filter(r=>r.rateDate<=date),
  mappedPrices=prices.map(mapPriceRow).filter(r=>r.priceDate<=date),holdings=calculateHoldings(transactions,accounts,instruments,{fxRates});
- return withSnapshotEligibility(calculatePortfolioSnapshotValuation({snapshotDate:date,holdings,accounts,prices:mappedPrices,fxRates}),{holdings,instruments,prices:mappedPrices,fxRates});
+ return (previewClosures ? previewHistoricalClosures : withSnapshotEligibility)(calculatePortfolioSnapshotValuation({snapshotDate:date,holdings,accounts,prices:mappedPrices,fxRates}),{holdings,instruments,prices:mappedPrices,fxRates});
 }
 export function compareStored(h:Row,accounts:Row[],v:PortfolioSnapshotValuation):string[]{
  const errors:string[]=[];
@@ -89,12 +89,14 @@ function mapInstrumentRow(row: Record<string, unknown>): Instrument {
     marketRegion: row.market_region as Instrument["marketRegion"],
     exchange: nullableString(row.exchange),
     currency: row.currency as Instrument["currency"],
-    assetType: row.asset_type as Instrument["assetType"],
+    assetType: row.asset_type === "pie_fund" ? "mutual_fund" : row.asset_type as Instrument["assetType"],
     isin: nullableString(row.isin),
     provider: nullableString(row.provider),
     priceSource: row.price_source as Instrument["priceSource"],
     priceSourceSymbol: nullableString(row.price_source_symbol),
     priceSourceExchange: nullableString(row.price_source_exchange),
+    underlyingExchange: nullableString(row.underlying_exchange),
+    pricePublicationLag: Number(row.price_publication_lag ?? 0),
     active: Boolean(row.active),
     priceUpdateEnabled: Boolean(row.price_update_enabled),
     priceUpdatePriority: Number(row.price_update_priority),
@@ -135,7 +137,7 @@ function mapTransactionRow(row: Record<string, unknown>): InvestmentTransaction 
   };
 }
 
-function mapPriceRow(row: Record<string, unknown>): PriceRecord {
+export function mapPriceRow(row: Record<string, unknown>): PriceRecord {
   return {
     id: String(row.id),
     instrumentId: String(row.instrument_id),

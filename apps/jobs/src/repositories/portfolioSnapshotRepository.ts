@@ -39,6 +39,8 @@ interface InstrumentRow {
   provider: string | null;
   price_source: Instrument["priceSource"];
   price_source_symbol: string | null;
+  underlying_exchange: string | null;
+  price_publication_lag: number;
   price_source_exchange: string | null;
   active: boolean;
   price_update_enabled: boolean;
@@ -244,7 +246,7 @@ const instrumentSelect = [
   "provider",
   "price_source",
   "price_source_symbol",
-  "price_source_exchange",
+  "underlying_exchange", "price_publication_lag", "price_source_exchange",
   "active",
   "price_update_enabled",
   "price_update_priority",
@@ -315,6 +317,8 @@ function mapInstrumentRow(row: InstrumentRow): Instrument {
     provider: row.provider,
     priceSource: row.price_source,
     priceSourceSymbol: row.price_source_symbol,
+    underlyingExchange: row.underlying_exchange,
+    pricePublicationLag: row.price_publication_lag,
     priceSourceExchange: row.price_source_exchange,
     active: row.active,
     priceUpdateEnabled: row.price_update_enabled,

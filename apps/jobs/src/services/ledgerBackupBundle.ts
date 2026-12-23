@@ -1,3 +1,4 @@
+import { marketCalendars } from "@family-ledger/shared";
 import { validateKernelAnchorRestore } from "./kernelAnchorRestore";
 import { validateBackupFinancialValues } from "./backupFinancialValues";
 import { accountLast4, sanitizeSpendingMetadata } from "@family-ledger/shared";
@@ -5,8 +6,8 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { LEDGER_BACKUP_TABLES, type LedgerBackupRows, type LedgerBackupTableName } from "../repositories/ledgerBackupRepository";
 
-export const LEDGER_BACKUP_VERSION = 16;
-export const LEDGER_BACKUP_MIGRATION_HIGH_WATER_MARK = "20261106120000_investment_groups";
+export const LEDGER_BACKUP_VERSION = 17;
+export const LEDGER_BACKUP_MIGRATION_HIGH_WATER_MARK = "20261223090000_fund_calendars";
 const HASH_ALGORITHM = "sha256";
 const JSON_SERIALIZATION = "stable-json-v1";
 
@@ -25,7 +26,7 @@ export interface LedgerBackupExternalDependencies {
 }
 
 export interface LedgerBackupManifest {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof LEDGER_BACKUP_VERSION;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof LEDGER_BACKUP_VERSION;
   backupKind: "postgres_public_ledger";
   environment: string;
   generatedAt: string;
@@ -71,6 +72,7 @@ export function createLedgerBackupObject(input: {
     "price_acquisition_state", "price_acquisition_attempts", "instrument_price_revisions", "snapshot_pending_dates"
   ].includes(table.name)).map((table) =>
     legacy && table.name === "portfolio_snapshot_headers" ? { name: "portfolio_snapshots" as const, orderColumn: "id" } : table);
+  if (!legacy) validateInstrumentCalendars(input.rows);
   const payloadRows = Object.fromEntries(tableDefinitions.map((table) => [table.name, input.rows[table.name]])) as LedgerBackupRows;
   const tables = tableDefinitions.map((table) => {
     const rows = input.rows[table.name];
@@ -153,7 +155,7 @@ export function createLedgerBackupObject(input: {
 }
 
 export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, LEDGER_BACKUP_VERSION].includes(payload.manifest.version)) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, LEDGER_BACKUP_VERSION].includes(payload.manifest.version)) {
     throw new Error(`Unsupported backup version: ${String(payload.manifest.version)}.`);
   }
 
@@ -273,6 +275,7 @@ export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void 
   if (payload.manifest.fileChecksumSha256 !== expectedFileChecksum) {
     throw new Error("Backup file checksum does not match the manifest.");
   }
+  if (payload.manifest.version >= 17) validateInstrumentCalendars(payload.tables);
   if (payload.manifest.version >= 16) validateInvestmentGroupBackup(payload.tables);
 }
 
@@ -359,6 +362,10 @@ export function prepareLedgerRestoreRows(payload: LedgerBackupPayload, identityM
     const row = value as Record<string, unknown>;
     const active = row.active === undefined && payload.manifest.version < 11 ? true : row.active;
     if (typeof active !== "boolean") throw new Error("Invalid instrument activity in backup.");
+    if (payload.manifest.version < 17) return {
+      ...row, active, asset_type: row.asset_type === "pie_fund" ? "mutual_fund" : row.asset_type,
+      underlying_exchange: null, price_publication_lag: 0
+    };
     return { ...row, active };
   });
   validateAccountAccessRestore(rows);
@@ -467,5 +474,14 @@ function validateInvestmentGroupBackup(rows: LedgerBackupRows): void {
     const row=value as Record<string,unknown>;
     if(!groups.has(String(row.group_id))||!instruments.has(row.instrument_id)||instruments.get(row.instrument_id)==='cash'||members.has(row.instrument_id))throw new Error('Invalid investment group membership.');
     members.add(row.instrument_id);
+  }
+}
+
+function validateInstrumentCalendars(rows: LedgerBackupRows) {
+  for (const value of rows.instruments) {
+    const { asset_type, underlying_exchange, price_publication_lag: lag } = value as Record<string, unknown>;
+    if (asset_type === "pie_fund" || typeof lag !== "number" || !Number.isInteger(lag) || lag < 0 || lag > 32767 ||
+        (underlying_exchange !== null && (asset_type !== "mutual_fund" || typeof underlying_exchange !== "string" ||
+          !marketCalendars.has(underlying_exchange)))) throw new Error("Invalid instrument calendar in backup.");
   }
 }

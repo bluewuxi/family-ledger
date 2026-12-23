@@ -1,4 +1,4 @@
-import { getTimeZoneDateString } from "@family-ledger/shared";
+import { getTimeZoneDateString, resolveMarketCalendar } from "@family-ledger/shared";
 import type { DashboardQuoteRecord, HoldingSummary, Instrument, PriceSource, CurrencyCode } from "@family-ledger/shared";
 import { listDashboardQuotes, upsertDashboardQuote, upsertDashboardQuotes, saveClaimedDashboardQuote, type UpsertDashboardQuoteInput } from "../repositories/dashboardQuoteRepository";
 import { EastMoneyInstrumentQuoteProvider } from "../providers/EastMoneyInstrumentQuoteProvider";
@@ -45,7 +45,7 @@ export async function getQuotes(input: {
   const existingQuotesByInstrument = new Map(existingQuotes.map((quote) => [dashboardQuoteKey(quote.instrumentId, quote.provider), quote]));
   if (parseQuoteMode(input.quoteMode) === "cached") return existingQuotes.filter(quote => !isQuoteStale(quote, input.now));
   const staleInstruments = quoteInstruments.filter((instrument) =>
-    instrument.active !== false && !isMarketWeekend(instrument, input.now) && isQuoteDue(existingQuotesByInstrument.get(dashboardQuoteKey(instrument.id, providerNameForPriceSource(instrument.priceSource))), input.now, input.quoteMode === "refresh")
+    instrument.active !== false && !isMarketClosed(instrument, input.now) && isQuoteDue(existingQuotesByInstrument.get(dashboardQuoteKey(instrument.id, providerNameForPriceSource(instrument.priceSource))), input.now, input.quoteMode === "refresh")
   );
   const refreshedQuotes = await fetchAndStoreDashboardQuotes({
     instruments: staleInstruments,
@@ -82,7 +82,7 @@ function getDashboardQuoteInstruments(holdings: HoldingSummary[], instruments: I
   return instruments.filter(
     (instrument) =>
       heldSecurityIds.has(instrument.id) &&
-      instrument.assetType !== "cash" &&
+      instrument.assetType !== "cash" && instrument.assetType !== "mutual_fund" &&
       instrument.priceUpdateEnabled &&
       instrument.priceSourceSymbol !== null &&
       isSupportedQuoteSource(instrument.priceSource)
@@ -126,13 +126,26 @@ async function fetchAndStoreDashboardQuotes(input: {
       }
       const requested = acquisition ? instruments.filter(instrument => leases.has(instrument.id)) : instruments;
       if (!requested.length) return;
+      const groups = new Map<string, Instrument[]>();
+      for (const instrument of requested) {
+        const key = JSON.stringify([instrument.priceSourceSymbol, instrument.priceSourceExchange ?? instrument.exchange, instrument.currency]);
+        const group = groups.get(key) ?? [];
+        group.push(instrument);
+        groups.set(key, group);
+      }
+      const members = new Map(Array.from(groups.values(), group => [group[0].id, group]));
       const providerResult = await provider.fetchLatestQuotes({
-        instruments: requested.map(toProviderInstrument),
+        instruments: Array.from(members.values(), group => toProviderInstrument(group[0])),
         fetchedAt: input.fetchedAt,
         signal: input.signal
       });
-      if (providerResult.quotes.length < requested.length) input.quoteRefreshWarnings?.push(`${priceSource} 部分行情未能更新`);
-      const inputs = toDashboardQuoteInputs(requested, providerResult.provider, providerResult.fetchedAt, providerResult.quotes);
+      const quotes = providerResult.quotes.flatMap(quote => {
+        const group = members.get(quote.instrumentId);
+        if (!group) throw new Error("Unknown quote identity.");
+        return group.map(member => ({ ...quote, instrumentId: member.id }));
+      });
+      if (quotes.length < requested.length) input.quoteRefreshWarnings?.push(`${priceSource} 部分行情未能更新`);
+      const inputs = toDashboardQuoteInputs(requested, providerResult.provider, providerResult.fetchedAt, quotes);
 
       const guarded = acquisition && input.dashboardQuoteRepository.saveClaimedDashboardQuote;
       const saved = guarded
@@ -176,7 +189,7 @@ function toProviderInstrument(instrument: Instrument): InstrumentQuoteProviderIn
     instrumentId: instrument.id,
     sourceSymbol: instrument.priceSourceSymbol,
     currency: instrument.currency,
-    sourceExchange: instrument.priceSourceExchange
+    sourceExchange: instrument.priceSourceExchange ?? instrument.exchange
   };
 }
 
@@ -278,22 +291,33 @@ export async function getNextQuoteRefreshAt(holdings: HoldingSummary[], instrume
   for (const row of rows) states.set(row.instrumentId, row);
  }
  const times = targets.flatMap(instrument => {
-  if (isMarketWeekend(instrument, now)) {
-    const next = new Date(now); do {next.setTime(next.getTime() + 86_400_000);} while (isMarketWeekend(instrument, next));
-    return [next.getTime()];
-  }
   const state = states.get(instrument.id);
-  if (state?.nextAttemptAt) return [Date.parse(state.nextAttemptAt)];
   if (state && ["unsupported", "needs_attention"].includes(state.status)) return [];
   const quote = quotes.find(row => row.instrumentId === instrument.id && row.provider === providerNameForPriceSource(instrument.priceSource));
-  return [quote ? Date.parse(quote.fetchedAt) + DASHBOARD_QUOTE_CACHE_TTL_MS : now.getTime()];
+  const due = state?.nextAttemptAt ? Date.parse(state.nextAttemptAt) :
+    quote ? Date.parse(quote.fetchedAt) + DASHBOARD_QUOTE_CACHE_TTL_MS : now.getTime();
+  return [nextQuoteWindow(instrument, Math.max(now.getTime(), due))];
  });
  return times.length ? new Date(Math.min(...times)).toISOString() : null;
 }
 
-function isMarketWeekend(instrument: Instrument, now: Date): boolean {
- const zone = instrument.priceSource === "eastmoney" ? "Asia/Shanghai" : instrument.currency === "HKD" ? "Asia/Hong_Kong" : "America/New_York";
+export function nextQuoteWindow(instrument: Instrument, due: number) {
+  if (!isMarketClosed(instrument, new Date(due))) return due;
+  // Find the local day boundary without assuming a 24-hour DST transition day.
+  let end = due;
+  do { end += 6 * 3600000; } while (isMarketClosed(instrument, new Date(end)));
+  let start = end - 6 * 3600000;
+  while (end - start > 1) {
+    const mid = Math.floor((start + end) / 2);
+    if (isMarketClosed(instrument, new Date(mid))) start = mid;
+    else end = mid;
+  }
+  return end;
+}
+
+function isMarketClosed(instrument: Instrument, now: Date): boolean {
+ const zone = instrument.priceSource === "eastmoney" ? "Asia/Shanghai" : (instrument.priceSourceExchange ?? instrument.exchange) === "LSE" ? "Europe/London" : (instrument.priceSourceExchange ?? instrument.exchange) === "NZX" ? "Pacific/Auckland" : instrument.currency === "HKD" ? "Asia/Hong_Kong" : "America/New_York";
  const date = getTimeZoneDateString(now.toISOString(), zone);
  const day = new Date(date + "T00:00:00Z").getUTCDay();
- return day === 0 || day === 6;
+ return day === 0 || day === 6 || resolveMarketCalendar(instrument, date).closures.length > 0;
 }

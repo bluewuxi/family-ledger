@@ -111,7 +111,7 @@ function instrument(
     marketRegion: currency === "CNY" ? "CN" : "NZ",
     exchange,
     currency,
-    assetType: currency === "NZD" ? "pie_fund" : "etf",
+    assetType: currency === "NZD" ? "mutual_fund" : "etf",
     isin: null,
     provider: null,
     priceSource,

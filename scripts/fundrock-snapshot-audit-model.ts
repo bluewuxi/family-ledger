@@ -1,5 +1,5 @@
-import { calculate, compareStored, type Export, type Row } from "./kernel-nta-repair-model";
-import { MARKET_DATA_SOURCE_DEFINITIONS, type PortfolioSnapshotValuation, type SnapshotWarning } from "../packages/shared/src/index";
+import { calculate, compareStored, mapPriceRow, type Export, type Row } from "./kernel-nta-repair-model";
+import { MARKET_DATA_SOURCE_DEFINITIONS, selectLatestPriceRecordsByDistinctDates, type PortfolioSnapshotValuation, type SnapshotWarning } from "../packages/shared/src/index";
 
 interface AuditedSnapshotDate {
   date: string; status: string; persistedAvailable: boolean;
@@ -49,4 +49,66 @@ export function prepareFundRockSnapshotAudit(ledger: Export, from: string, throu
       latestStoredNav: ledger.instrument_prices.filter(price => price.instrument_id === row.id).sort((a,b) => String(b.price_date).localeCompare(String(a.price_date)))[0] ?? null })),
     limitation: "Computability under the approved as-of rule is not proof that missing official historical NAVs were recovered. All rebuilds and source repairs require separate manifest review. Unknown missing weekdays are not proved holidays.",
     dates };
+}
+
+// This inventory describes the confirmed cutover only. It never selects production calendars.
+const confirmedFunds = ["FS_TOTAL_WORLD", "FS_US_500", "FS_NASDAQ_100", "KN_SP500"];
+
+export function previewFundConfiguration(instruments: Row[]) {
+  const rows = instruments.filter(row => row.asset_type === "pie_fund" || row.asset_type === "mutual_fund");
+  const pieCount = rows.filter(row => row.asset_type === "pie_fund").length;
+  const mutualCount = rows.length - pieCount;
+  const missing: string[] = [], duplicates: string[] = [], mismatched: string[] = [];
+  const funds = confirmedFunds.flatMap(symbol => {
+    const matches = rows.filter(row => row.symbol === symbol);
+    if (matches.length !== 1) {
+      (matches.length ? duplicates : missing).push(symbol);
+      return [];
+    }
+    const [row] = matches;
+    const kernel = symbol === "KN_SP500";
+    const sourceMatches = kernel
+      ? row.price_source === "kernel_estimate" && row.price_source_symbol === "USF.NZ" &&
+        row.exchange === "KERNEL" && row.price_source_exchange === "NZX"
+      : row.price_source === "custom" && row.price_source_symbol === symbol && row.exchange === "INVESTNOW" &&
+        (row.price_source_exchange ?? row.exchange) === "INVESTNOW";
+    if (!sourceMatches || row.currency !== "NZD" || typeof row.id !== "string" || !row.id ||
+        instruments.some(other => other !== row && other.id === row.id)) {
+      mismatched.push(symbol);
+      return [];
+    }
+    return [{ id: row.id, symbol: row.symbol, previous: row.underlying_exchange ?? null,
+      previousLag: row.price_publication_lag ?? 0, proposedLag: kernel ? 2 : 1,
+      candidateExchange: row.symbol === "FS_NASDAQ_100" ? "NASDAQ" : "NYSE_ARCA",
+      venueBasis: "user_confirmed" }];
+  });
+  const unexpectedCount = rows.filter(row => !confirmedFunds.some(symbol => row.symbol === symbol)).length;
+  const matchesPreMigration = pieCount === confirmedFunds.length && mutualCount === 0 && funds.length === confirmedFunds.length;
+  return { funds, inventory: { pieCount, mutualCount, missing, duplicates, mismatched, unexpectedCount, matchesPreMigration } };
+}
+
+/** Never submit these comparisons to a writer. The two NAV questions need separate evidence. */
+export function previewMarketClosureImpact(ledger: Export) {
+  const dates = ["05-25","06-19","07-03","08-31","09-07","09-25","10-01","10-02","10-05","10-06","10-07","10-26","11-26"];
+  const { funds, inventory } = previewFundConfiguration(ledger.instruments);
+  return { funds, inventory, dates: dates.map(day => {
+    const date = "2026-" + day;
+    const before = calculate(ledger,date,ledger.instrument_prices);
+    const proposed = calculate(ledger,date,ledger.instrument_prices,true);
+    const header = ledger.portfolio_snapshot_headers.find(h => h.snapshot_date === date);
+    const accounts = ledger.portfolio_account_snapshots.filter(r => r.snapshot_date === date);
+    const exceptionalSymbol = day === "10-26" ? "KN_SP500" : day === "11-26" ? "FS_NASDAQ_100" : null;
+    const evidence = funds.filter(f => f.symbol === exceptionalSymbol).map(fund => {
+      const prices = ledger.instrument_prices.filter(p => p.instrument_id === fund.id && p.currency === "NZD" &&
+        String(p.price_date) <= date).map(mapPriceRow);
+      const [winner] = selectLatestPriceRecordsByDistinctDates(prices,1);
+      const anchors = day === "10-26" ? ledger.kernel_price_anchors.filter(a =>
+        a.instrument_id === fund.id && !a.derived_from_anchor_id && String(a.anchor_date) <= date)
+        .sort((a,b) => String(b.anchor_date).localeCompare(String(a.anchor_date)) || String(b.created_at).localeCompare(String(a.created_at))) : [];
+      return { id:fund.id, winner:winner ?? null, exact:winner?.priceDate === date, latestActual:anchors[0] ?? null,
+        requiresIndependentSourceReview:true };
+    });
+    return { date, before, proposed, evidence, storedMismatches: header ? compareStored(header, accounts, proposed) : null,
+      evidenceRequired: day === "10-26" ? "USF_AND_ACTUAL_ANCHOR" : day === "11-26" ? "NAV_WINNER" : null };
+  }) };
 }

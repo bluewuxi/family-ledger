@@ -1,3 +1,4 @@
+import { toProviderInstruments } from "../apps/jobs/src/services/instrumentPriceIngestionService";
 import assert from "node:assert/strict";
 import { assertRelatedAcquisitionChanges, hasPublishedBaselineMismatch } from "./kernel-nta-repair-model";
 import { previewRepair } from "./kernel-nta-repair-model";
@@ -98,6 +99,19 @@ async function main() {
  const provider = new KernelEstimatedInstrumentPriceProvider({listAnchors:async()=>[anchor],fetchFn:async()=>new Response(JSON.stringify(rows))});
  const result = await provider.fetchLatestPrices({fetchedAt,instruments:[{instrumentId:"kernel",sourceSymbol:"USF.NZ",currency:"NZD",providerInstrumentName:"Kernel",sourceExchange:"NZX"}]});
  assert.deepEqual(result.kernelNtaPlans?.[0].estimates,plan.estimates);
+ for (const time of ["2026-12-22T05:59:00Z","2026-12-22T06:01:00Z"]) {
+   const sample = async (pricePublicationLag:number) => {
+     const requests:string[] = [];
+     const adapter = new KernelEstimatedInstrumentPriceProvider({listAnchors:async()=>[anchor],
+       fetchFn:async url=>{requests.push(url);return new Response(JSON.stringify(rows));}});
+     const instruments = toProviderInstruments([{id:"kernel",name:"Kernel",currency:"NZD",priceSource:"kernel_estimate",
+       exchange:"KERNEL",priceSourceExchange:"NZX",priceSourceSymbol:"USF.NZ",underlyingExchange:"NYSE_ARCA",pricePublicationLag}]);
+     const result = await adapter.fetchLatestPrices({instruments,fetchedAt:time});
+     assert.equal(requests.length,1);
+     return {requests,plans:result.kernelNtaPlans};
+   };
+   assert.deepEqual(await sample(2),await sample(0));
+ }
  let completed = false;
  const dependencies = {
    refresh: async () => ({ pending_snapshot_from: "2026-10-01", refresh_token: "retry", changed_count: 0 }),

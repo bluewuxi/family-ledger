@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "../db/supabaseServer";
 import { readAllRows } from "./readAllRows";
 
 interface Target {
+  asset_type: string; name: string; underlying_exchange: string | null; price_publication_lag: number; price_source_symbol: string | null;
   id: string; price_source: string; price_source_exchange: string | null; exchange: string | null; price_update_enabled: boolean;
 }
 interface Attempt { id: string; trigger_request_id: string; status: string; records_inserted: number }
@@ -41,7 +42,7 @@ export async function readCoverageInputs(through: string) {
       .order("snapshot_date").returns<{snapshot_date:string;is_available:boolean}[]>()),
     readAllRows(db.from("snapshot_pending_dates").select("snapshot_date").lte("snapshot_date", through)
       .order("snapshot_date").returns<{snapshot_date:string}[]>()),
-    readAllRows(db.from("instruments").select("id,price_source,price_source_exchange,exchange,price_update_enabled")
+    readAllRows(db.from("instruments").select("id,name,asset_type,underlying_exchange,price_publication_lag,price_source_symbol,price_source,price_source_exchange,exchange,price_update_enabled")
       .order("id").returns<Target[]>()),
     readAllRows(db.from("price_acquisition_state").select("instrument_id,target_date,source,reason").eq("query_kind","daily_history")
       .neq("status","resolved").lte("target_date",through).order("target_date").order("source").order("instrument_id")

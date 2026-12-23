@@ -81,7 +81,7 @@ export function calculateDashboardSummary(
   dailyTradeCount = 0
 ): DashboardSummary {
   const valuation = calculateValuedHoldings(holdings, prices, fxRates, reportingCurrency, dashboardQuotes);
-  const quoteMetadata = getQuoteMetadata(dashboardQuotes);
+  const quoteMetadata = getQuoteMetadata([...groupValidQuotesByInstrument(holdings, dashboardQuotes).values()]);
   const dashboardAccounts = buildDashboardAccounts(valuation.holdings, accounts);
 
   return {
@@ -265,7 +265,7 @@ function groupValidQuotesByInstrument(
   holdings: HoldingSummary[],
   quotes: DashboardQuoteRecord[]
 ): Map<string, DashboardQuoteRecord> {
-  const instrumentCurrencies = new Map(holdings.map((holding) => [holding.instrumentId, holding.currency]));
+  const instrumentCurrencies = new Map(holdings.filter(h => h.assetType !== "mutual_fund").map((holding) => [holding.instrumentId, holding.currency]));
   const groupedQuotes = new Map<string, DashboardQuoteRecord>();
 
   for (const quote of quotes) {

@@ -5,22 +5,28 @@ import { ensurePriceAcquisition, claimPriceAcquisition, completePriceAcquisition
 import { getSupabaseAdmin } from "../db/supabaseServer";
 
 export interface PriceEnabledInstrument {
+  assetType?: string;
   id: string;
   name: string;
   currency: CurrencyCode;
   priceSource: PriceSource;
   priceSourceSymbol: string;
   exchange: string | null;
+  underlyingExchange?: string | null;
+  pricePublicationLag?: number;
   priceSourceExchange: string | null;
 }
 
 interface InstrumentRow {
+  asset_type: string;
   id: string;
   name: string;
   currency: CurrencyCode;
   price_source: PriceSource;
   price_source_symbol: string | null;
   exchange: string | null;
+  underlying_exchange: string | null;
+  price_publication_lag: number;
   price_source_exchange: string | null;
 }
 
@@ -65,7 +71,7 @@ export async function listPriceEnabledInstrumentsBySource(input: {
   const supabase = await getSupabaseAdmin();
   let query = supabase
     .from("instruments")
-    .select(["id", "name", "currency", "price_source", "price_source_symbol", "exchange", "price_source_exchange"].join(", "))
+    .select(["id", "name", "asset_type", "currency", "price_source", "price_source_symbol", "exchange", "underlying_exchange", "price_publication_lag", "price_source_exchange"].join(", "))
     .eq("price_source", input.priceSource)
     .eq("active", true)
     .eq("price_update_enabled", true)
@@ -155,11 +161,14 @@ function mapInstrumentRow(row: InstrumentRow): PriceEnabledInstrument {
 
   return {
     id: row.id,
+    assetType: row.asset_type,
     name: row.name,
     currency: row.currency,
     priceSource: row.price_source,
     priceSourceSymbol: row.price_source_symbol,
     exchange: row.exchange,
+    underlyingExchange: row.underlying_exchange,
+    pricePublicationLag: row.price_publication_lag,
     priceSourceExchange: row.price_source_exchange
   };
 }

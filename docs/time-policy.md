@@ -4,6 +4,8 @@ This document owns cross-layer date/time conventions for API, jobs, shared calcu
 
 ## Instants and calendar dates
 
+For [fund timing](specs/market-data-and-snapshot-recovery.md#fund-publication-timing), count covered jointly open dates strictly after valuation, then apply 19:00 Pacific/Auckland. Zero preserves the valuation day. The assumption is informational for Kernel. Never delay USF, shift a price date or authorize carry from publication timing. For automatic quote hints resume at the next eligible venue-local day boundary subject to cooldown.
+
 - Store instants as UTC ISO strings / PostgreSQL `timestamptz`. Never store viewer-local formatted timestamps as data.
 - Store dates without a time as PostgreSQL `date` / `YYYY-MM-DD` strings, including `trade_date`, `settlement_date`, `price_date`, `rate_date`, and `snapshot_date`.
 - Display human timestamps in the viewer's local time zone and make that clear in UI text where ambiguity matters. This display preference does not change persisted dates or portfolio business-day calculations.
