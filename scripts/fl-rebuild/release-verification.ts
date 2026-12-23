@@ -6,10 +6,19 @@ import { fixtureExpectations, fixtureProbe, fixtureStack, fixtureTarget } from "
 import { verifyBoundTarget, type BoundExpectations } from "./target";
 import { releaseNewTestCode, type CodeReleaseDependencies } from "./delivery";
 import { assertManifest, parseTemplate, type JsonObject } from "../deployment-policy";
-import { createTargetProbe, type AwsCommand } from "./aws";
+import { createTargetProbe, matchesConcurrency, type AwsCommand } from "./aws";
 import { resolveSchedule } from "../deployment-schedules";
 
 export async function verifyReleaseCorrections(): Promise<void> {
+  for (const purpose of ["api", "update-fx-rates", "update-prices", "portfolio-snapshots", "backup-ledger-data"]) {
+    for (const reserved of [undefined, 0, 1]) {
+      assert.equal(matchesConcurrency("test", true, purpose, reserved), reserved !== 0);
+      assert.equal(matchesConcurrency("test", true, purpose, reserved, "all"), reserved === 0);
+      assert.equal(matchesConcurrency("test", true, purpose, reserved, "jobs"), purpose === "api" ? reserved !== 0 : reserved === 0);
+      assert.equal(matchesConcurrency("prod", true, purpose, reserved, "all"), false);
+      assert.equal(matchesConcurrency("test", false, purpose, reserved, "jobs"), false);
+    }
+  }
   const app = fixtureStack("fl-test"), delivery = fixtureStack("fl-test-delivery");
   const database = { state: "bound", projectRef: "newproject", readinessEvidence: "fixture-restore" } as const;
   Object.assign(app, { database, endpoints: "resolved", runtime: true });

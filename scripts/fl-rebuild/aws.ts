@@ -57,7 +57,13 @@ export function observeStack(raw: RawStack): StackObservation {
   if (/^fl-(test|prod)$/.test(raw.StackName) && !["bound", "unbound"].includes(outputs.DatabaseBindingState)) throw new Error("Application binding metadata is missing.");
   return { name: raw.StackName, id: raw.StackId, status: raw.StackStatus, tags: Object.fromEntries((raw.Tags ?? []).map(x => [x.Key, x.Value])), outputs, database, runtime: outputs.EnableRuntime === "true", schedules: outputs.EnableScheduledJobs === "true", endpoints: outputs.EndpointBindingState === "resolved" ? "resolved" : "unresolved" };
 }
-export function createTargetProbe(target: RebuildTarget, aws: AwsCommand): TargetProbe {
+export type TestHold = "all" | "jobs";
+export function matchesConcurrency(environment: string, runtime: boolean, purpose: string, reserved: number | undefined, hold?: TestHold): boolean {
+  if (hold && (environment !== "test" || !runtime)) return false;
+  if (!runtime || hold === "all" || (hold === "jobs" && purpose !== "api")) return reserved === 0;
+  return reserved === undefined || (Number.isInteger(reserved) && reserved > 0);
+}
+export function createTargetProbe(target: RebuildTarget, aws: AwsCommand, hold?: TestHold): TargetProbe {
   const environment = target.identity.environment, prefix = `fl-${environment}`;
   return {
     source: async () => ({ commit: (await exec("git", ["rev-parse", "HEAD"], { windowsHide: true })).stdout.trim(), clean: !(await exec("git", ["status", "--porcelain=v1", "--untracked-files=all"], { windowsHide: true })).stdout.trim() }),
@@ -129,7 +135,7 @@ export function createTargetProbe(target: RebuildTarget, aws: AwsCommand): Targe
         const name = `${prefix}-${purpose}`;
         const config = await aws<{ Environment?: { Variables?: Record<string, string> }; Role: string; State: string; LastUpdateStatus: string }>("lambda", "get-function-configuration", ["--function-name", name]);
         const concurrency = await aws<{ ReservedConcurrentExecutions?: number }>("lambda", "get-function-concurrency", ["--function-name", name]);
-        if (!stack.runtime && concurrency.ReservedConcurrentExecutions !== 0 || stack.runtime && concurrency.ReservedConcurrentExecutions === 0 || config.State !== "Active" || config.LastUpdateStatus !== "Successful") throw new Error("Live Lambda concurrency/readiness differs from the approved hold.");
+        if (!matchesConcurrency(environment, stack.runtime, purpose, concurrency.ReservedConcurrentExecutions, hold) || config.State !== "Active" || config.LastUpdateStatus !== "Successful") throw new Error("Live Lambda concurrency/readiness differs from the approved hold.");
         const env = config.Environment?.Variables ?? {};
         const account = stack.id.split(":")[4];
         assertLambdaEnvironment(env, resolveLambdaEnvironment(sourceTemplate, runtimeFunctionIds[purpose], parameters, account, target.appRegion));

@@ -25,13 +25,37 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
   if (commit !== required("GITHUB_SHA") || (await exec("git", ["status", "--porcelain"], { windowsHide: true })).stdout.trim()) throw new Error("Release requires the clean exact triggering commit.");
   const expectations = environment === "prod" ? { ...inputs.expectations, sourceCommit: commit } : inputs.expectations;
   const aws = createAwsCommand(inputs.target.appRegion, true);
+  // Operator-only approval is bound to one exact TEST commit. CI never changes concurrency.
+  const initialApproval = environment === "test"
+    ? (await aws<{ Parameter: { Value: string } }>("ssm", "get-parameter", ["--name", "/fl/test/delivery/approvals/infrastructure"])).Parameter.Value
+    : undefined;
+  const maintenance = initialApproval !== undefined && decodeState<{ heldCommit?: string }>(initialApproval).heldCommit === commit;
+  let apiReleased = false;
   const verify = () => environment === "prod"
     ? verifyProdCodeRelease(inputs.target, expectations as BoundExpectations, createTargetProbe(inputs.target, aws))
-    : verifyBoundTarget(inputs.target, expectations as BoundExpectations, createTargetProbe(inputs.target, aws), "code-release");
+    : verifyBoundTarget(inputs.target, expectations as BoundExpectations, createTargetProbe(inputs.target, aws, maintenance ? (apiReleased ? "jobs" : "all") : undefined), "code-release");
   const proof = await verify();
   const context = verifiedContext(proof), app = context.stacks.find(s => s.name === `fl-${environment}`)!, delivery = context.stacks.find(s => s.name === `fl-${environment}-delivery`)!;
 
   const state = createStateTransport(proof), paths = deploymentPaths(proof);
+  async function verifyLockedTarget() {
+    if (maintenance && (await state.get(paths.lock) !== owner || await state.get(paths.infrastructure) !== initialApproval)) throw new Error("TEST maintenance ownership or approval changed.");
+    await verify();
+  }
+  async function waitForTestApi() {
+    if (!maintenance) return;
+    await verifyLockedTarget();
+    await putReleaseState(proof, state, "status", JSON.stringify({ phase: "awaiting-test-api", commit, owner }));
+    for (let attempt = 0; attempt < 120; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      const result = await aws<{ ReservedConcurrentExecutions?: number }>("lambda", "get-function-concurrency", ["--function-name", "fl-test-api"]);
+      if (result.ReservedConcurrentExecutions === 0) continue;
+      apiReleased = true;
+      await verifyLockedTarget();
+      return;
+    }
+    throw new Error("TEST API maintenance window expired.");
+  }
   const directory = resolve(".local/fl-rebuild/ci", environment, commit, `${required("GITHUB_RUN_ID")}-${required("GITHUB_RUN_ATTEMPT")}`);
   await mkdir(directory, { recursive: true });
   const authorize = async (operation: string) => { if (operation !== "code-release") throw new Error("CI cannot provision or bind the new environment."); };
@@ -60,6 +84,7 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
     async approvals() {
       const migrations = await state.get(paths.migrations), infrastructure = await state.get(paths.infrastructure);
       if (!migrations || !infrastructure) throw new Error("Independent complete new-database and infrastructure approvals are required.");
+      if (initialApproval !== undefined && infrastructure !== initialApproval) throw new Error("TEST approval changed.");
       const m = decodeState<{ files: ReleaseManifests["migrations"] }>(migrations), i = decodeState<{ files: ReleaseManifests["infrastructure"]; delivery: ReleaseManifests["delivery"] }>(infrastructure);
       if (!m.files || !i.files || !i.delivery) throw new Error("Incomplete approval manifests.");
       return { migrations: m.files, infrastructure: i.files, delivery: i.delivery };
@@ -85,7 +110,7 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
     },
     execute: backend.execute,
     assertQuiescent: backend.assertQuiescent,
-    async assertLiveEquivalent() { await verify(); },
+    assertLiveEquivalent: verifyLockedTarget,
     async publishAndVerify() {
       const files: Record<string, Buffer> = {};
       async function collect(directory: string, prefix = "") { for (const entry of await readdir(directory, { withFileTypes: true })) { const key = prefix + entry.name; if (entry.isDirectory()) await collect(resolve(directory, entry.name), key + "/"); else files[key] = await readFile(resolve(directory, entry.name)); } }
@@ -95,7 +120,7 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
         async upload(bucket, key, bytes) { const file = resolve(directory, "public-upload"); await writeFile(file, bytes); await aws("s3api", "put-object", ["--bucket", bucket, "--key", key, "--body", file, "--cache-control", key.startsWith("assets/") ? "public,max-age=31536000,immutable" : "no-cache", "--content-type", key.endsWith(".html") ? "text/html" : key.endsWith(".json") ? "application/json" : key.endsWith(".js") ? "text/javascript" : key.endsWith(".css") ? "text/css" : "application/octet-stream"]); },
         async invalidateAndWait(distribution) { const id = (await aws<{ Invalidation: { Id: string } }>("cloudfront", "create-invalidation", ["--distribution-id", distribution, "--paths", "/index.html", "/config.json"])).Invalidation.Id; await aws("cloudfront", "wait", ["invalidation-completed", "--distribution-id", distribution, "--id", id]); },
         async verifyStatic(input) { for (const [key, bytes] of Object.entries(input.files)) { const response = await fetch(`${input.web}/${key}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) }); if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== sha256(Buffer.from(bytes))) throw new Error("New web static artifact verification failed."); } },
-        async verifyRuntime(api) { const response = await fetch(`${api}/health`, { signal: AbortSignal.timeout(30_000) }), body = await response.json() as { success?: boolean; data?: { status?: string } }; if (!response.ok || body.success !== true || body.data?.status !== "ok" || (await fetch(`${api}/dashboard`, { signal: AbortSignal.timeout(30_000) })).status !== 401) throw new Error("New runtime checks failed."); }
+        async verifyRuntime(api) { await waitForTestApi(); const response = await fetch(`${api}/health`, { signal: AbortSignal.timeout(30_000) }), body = await response.json() as { success?: boolean; data?: { status?: string } }; if (!response.ok || body.success !== true || body.data?.status !== "ok" || (await fetch(`${api}/dashboard`, { signal: AbortSignal.timeout(30_000) })).status !== 401) throw new Error("New runtime checks failed."); }
       });
       if (evidence.status !== "accepted") throw new Error("Live release acceptance is incomplete.");
       return { ...evidence, status: "accepted" };
