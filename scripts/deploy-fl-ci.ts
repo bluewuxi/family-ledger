@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { createAwsCommand, createTargetProbe, readOperatorInputs, packageSam } from "./fl-rebuild/aws";
 import { assertDeliveryEvent, assertDeliveryTarget, releaseCode, type ReleaseManifests } from "./fl-rebuild/delivery";
 import { collectDeliveryManifest } from "./fl-rebuild/release-manifest";
+import { approvedMigrations, lockMigrationApproval } from "./fl-rebuild/migration-approval";
 import { createCodeReleaseBackend } from "./fl-rebuild/release-backend";
 import { verifyBoundTarget, verifyProdCodeRelease, verifiedContext, type BoundExpectations } from "./fl-rebuild/target";
 import { acquireNewLock, deploymentPaths, putReleaseState } from "./fl-rebuild/ssm";
@@ -77,6 +78,7 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
     const deliveryManifest = await collectDeliveryManifest();
     return { migrations, infrastructure, delivery: deliveryManifest };
   }
+  let checkedMigration: string | undefined;
   await releaseCode(proof, {
     authorize,
     async assertHeadCurrent() { const latest = (await exec("git", ["ls-remote", "origin", `refs/heads/${environment === "test" ? "test" : "main"}`], { windowsHide: true })).stdout.split(/\s/)[0]; if (latest !== commit) throw new Error("Release was superseded."); },
@@ -85,11 +87,14 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
       const migrations = await state.get(paths.migrations), infrastructure = await state.get(paths.infrastructure);
       if (!migrations || !infrastructure) throw new Error("Independent complete new-database and infrastructure approvals are required.");
       if (initialApproval !== undefined && infrastructure !== initialApproval) throw new Error("TEST approval changed.");
-      const m = decodeState<{ files: ReleaseManifests["migrations"] }>(migrations), i = decodeState<{ files: ReleaseManifests["infrastructure"]; delivery: ReleaseManifests["delivery"] }>(infrastructure);
-      if (!m.files || !i.files || !i.delivery) throw new Error("Incomplete approval manifests.");
-      return { migrations: m.files, infrastructure: i.files, delivery: i.delivery };
+      const i = decodeState<{ files: ReleaseManifests["infrastructure"]; delivery: ReleaseManifests["delivery"] }>(infrastructure);
+      if (!i.files || !i.delivery) throw new Error("Incomplete approval manifests.");
+      const files = approvedMigrations(migrations, commit);
+      checkedMigration = migrations;
+      return { migrations: files, infrastructure: i.files, delivery: i.delivery };
     },
-    lock: () => acquireNewLock(proof, state, owner),
+    lock: () => lockMigrationApproval(checkedMigration, () => acquireNewLock(proof, state, owner),
+      () => state.get(paths.migrations)),
     async liveTemplate() { const value = (await aws<{ TemplateBody: string | JsonObject }>("cloudformation", "get-template", ["--stack-name", app.id, "--template-stage", "Original"])).TemplateBody; return typeof value === "string" ? parseTemplate(value) : value; },
     async package() {
       const bucket = delivery.outputs.ArtifactBucket;

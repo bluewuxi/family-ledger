@@ -4,7 +4,16 @@
 
 The household wants a reliable daily portfolio value even when markets close on different days. A user should be able to see which calendar applies, why a price came from an earlier date and whether a missing price still needs attention.
 
-The design confirmed through December 23 remains the baseline. The [Stage F repair](#stage-f-repair) is required before PROD promotion. Its proposed changes to Kernel sourcing, timing and daily valuation apply only from an approved cutover. The [existing rollout boundary](2026-12-14-market-closures-design.md#rollout-boundary) and [current snapshot contract](market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) remain in force. F2 is authorized for local development and review only. Activation and shared writes remain separate.
+The design confirmed through December 23 remains the baseline. The [Stage F repair](#stage-f-repair) is required before PROD promotion. Its proposed changes to Kernel sourcing, timing and daily valuation apply only from an approved cutover. The [existing rollout boundary](2026-12-14-market-closures-design.md#rollout-boundary) and [current snapshot contract](market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) remain in force. F2 local work was accepted. F3.1 is limited to local gate development and review. Activation and shared writes remain separate.
+
+## Migration approval for issue 160
+
+The F3.1 design replaces the compressed migration inventory for **new registrations** with the independently verified 40-character Git commit SHA. At F3.0 the TEST record occupied all 4096 bytes. Appending the Foundation migration to that sample produced 4176 bytes. Git already stores the exact approved tree, so the SSM value remains fixed in size as migrations grow. Keep the operator, timestamp, evidence and previous parameter version in the release record. The SHA attests to a reviewed source revision. Only independent database verification establishes what was applied.
+
+- Resolve the approved and target commits locally. Require the approved commit to be the target or its ancestor. Compare their complete `supabase/migrations/` trees directly, including file modes and all nested paths. No merge-base substitution, branch-name approval or migration filtering. The release checkout must match the triggering commit. Reconstruct the approved file hashes from Git and retain the independent comparison against checked-out bytes.
+- Missing history, invalid objects, unexpected files, migration differences and Git failures stop publication before backend work. A code-only descendant may reuse the approval. A rebase that loses the approved ancestor needs renewed verification, even if file contents match.
+- Existing Brotli and gzip approvals stay readable through complete manifest comparison. Never reinterpret a failed SHA check as a legacy approval. CI has no registration authority. Recheck the migration record under the environment lock. Existing operating procedures coordinate infrastructure changes. Preserve independent infrastructure, delivery, target and runtime gates.
+- Keep the existing parameter, ownership, IAM and environment isolation. F3.1 changes only local code, checks and documentation. The [operator procedure](../test-auto-deployment.md#independent-changes) governs any later TEST registration. No other environment is activated by this decision.
 
 ## Stage F repair
 

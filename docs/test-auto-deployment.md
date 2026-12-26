@@ -18,7 +18,7 @@ A `test` push runs lightweight CI and deployment classification in the required 
 
 Create new [task branches](project-workflow.md#task-branches) under `task/` and keep existing names. Integrate only the authorized scope into `test` under [delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow). Pushing a task branch grants no integration or TEST publication. Check configured CI triggers for the exact ref regardless of prefix.
 
-Before enabling publication, register the complete migration and infrastructure/delivery manifests for the accepted source and independently verified live TEST. Registration reuses completed restore/schema/dependency/runtime evidence; it does not replay migrations or fabricate `last-success`. Code release verifies exact caller/stack ownership, independent database, current branch head, live runtime/environment/schedule/endpoint equivalence and an exact code-only change set. It does not repeat account-wide resource-creation collision discovery. The source profile's generated `DomainMode` is an initial-create default; runtime verification compares the live mode against the independently approved custom-domain target.
+Before enabling publication, register the verified migration revision and complete infrastructure/delivery manifests for the accepted source and independently verified live TEST. Registration reuses completed restore/schema/dependency/runtime evidence; it does not replay migrations or fabricate `last-success`. Code release verifies exact caller/stack ownership, independent database, current branch head, live runtime/environment/schedule/endpoint equivalence and an exact code-only change set. It does not repeat account-wide resource-creation collision discovery. The source profile's generated `DomainMode` is an initial-create default; runtime verification compares the live mode against the independently approved custom-domain target.
 
 A successful hosted publication must update only existing Lambda code and public web artifacts, pass HTTPS/private-denial/static verification and record the real triggering commit/artifact digest. No manual deployment substitutes for blocked/failed automation. The legacy bootstrap/registration procedure below is historical guidance for the old lineage and must not be used for rebuilt TEST.
 
@@ -64,23 +64,26 @@ The opaque-session migration introduces an authentication DynamoDB table, separa
 
 ## Independent changes
 
-SSM records under `/family-ledger/test-deployment/` hold complete migration paths/hashes, infrastructure/configuration hashes, confirmation SHA/time and evidence. Records are losslessly compressed to standard parameter size; oversize or absent records fail closed. The migration gate compares the complete target manifest, including modified/deleted files, against `migration-approval`. Later commits reuse confirmation only while the full manifest remains identical.
+The isolated TEST gate uses `/fl/test/delivery/approvals/migrations`. The [F3.1 change](specs/2026-12-22-investment-market-calendars-design.md#migration-approval-for-issue-160) stores a bare lowercase 40-character Git commit SHA for new registrations. Existing Brotli and gzip records still require full migration manifest equality. No automatic conversion occurs. The old `deploy:register:test` command is retired.
 
-Records use versioned Brotli compression (`br1:`) with a decoder that also reads existing gzip records. The encoding preserves the full JSON payload and all migration paths/hashes. Use a concise evidence reference such as an issue number linked to a committed release record when the complete manifest approaches the 4096-byte standard-parameter limit. Never omit migration entries to fit the record; larger future manifests require a separately reviewed storage change.
+1. After separate authority, verify TEST identity, migration application and database results against an exact clean commit. Record the operator, time, environment, commit, verification evidence and previous parameter version in the release evidence. A Git comparison alone cannot establish database state.
+2. Prepare the value offline from the repository root. Supply the independently verified SHA and evidence reference, never an inferred branch tip. The following command prints the value only and has no AWS access.
 
-After independent migration application and focused verification, register the clean verified commit:
-
-```text
-corepack pnpm deploy:register:test migrations <full-HEAD-SHA> <verification-evidence-reference>
+```powershell
+node --require tsx/cjs -e "const {prepareMigrationApproval} = require('./scripts/fl-rebuild/migration-approval.ts'); console.log(prepareMigrationApproval(process.argv[1], process.argv[2]))" $verifiedSha $evidenceRef
 ```
 
-This is an operator attestation, not proof that SQL ran. Retain schema/data verification evidence before registration. CI cannot write approvals or read database passwords, service keys, trading secrets or backups.
+3. Under the authorized operator lock, verify the prior record has not drifted. Write only the exact returned SHA to the existing TEST String parameter, without a newline or JSON wrapper. Read it back and record its version. Preserve the old record for reconciliation. Approve the complete delivery program separately under existing procedures. CI cannot register approvals or run SQL.
+4. Release requires a clean triggering commit, local approved ancestor or identical commit, and no change across the complete migration directory. Compare the approved Git blobs against checked-out bytes too. Re-read the migration record under lock. Missing history, invalid approval, changed paths, changed content, read errors or Git failures block publication. Preserve existing target and infrastructure checks.
+5. Keep full history available. If registration or deployment fails, reconcile the actual schema, parameter versions and release state under operator authority. Older publishers cannot read bare SHA values. Never restore a stale approval to permit a rollback. Reverting code does not revert SQL.
 
 Source templates, parameters and public runtime configuration must match `infrastructure-approval`. The pipeline also compares live configuration, generated package and actual change-set details. Only existing Lambda code updates pass. A schedule dependency reevaluation is allowed only for its unchanged existing function ARN; additions, deletions, replacements, IAM, runtime/schedule changes and unknown changes stop publication. The inspected change set itself is executed, never regenerated.
 
 Classification uses CloudFormation's standard executable change listing. The optional property-value preview can expand unchanged intrinsic references into `KNOWN_AFTER_APPLY` placeholders, including unrelated DNS and role fields; it is not used as the executable change list. Full source/package equivalence and live schedule checks remain mandatory.
 
 The invocation policies and explicit API integration URIs use ARNs derived from the existing Lambda function names rather than `GetAtt` dependencies. This preserves exactly the same allowed resources, routes and integration settings while preventing code-only changes from inducing IAM or API Gateway updates. Introducing or changing a function name still requires independent infrastructure review; do not restore dynamic references or grant IAM/API configuration writes to the automated execution role to bypass this gate.
+
+The following infrastructure registration example belongs to the retired publisher. For isolated TEST, follow the [rebuilt environment procedure](operations/fl-test-rebuild.md). Never use the retired CLI to register the SHA.
 
 For independent infrastructure changes, pause push deployment and ensure no run is active. The existing local TEST deployment commands acquire the shared SSM lock automatically; other operator scripts must use `acquireLock` from the deployment runtime. The restricted execution role remains attached to the application stack after automatic deployment: independent infrastructure commands must set `DEPLOY_OPERATOR_ROLE_ARN` to an independently reviewed operator CloudFormation role. The next automatic update restores the restricted role. After successful independent verification register:
 

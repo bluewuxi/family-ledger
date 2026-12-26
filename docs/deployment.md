@@ -309,7 +309,7 @@ For local backend checks, resolve secrets inside the backend process and report 
 
 ## CI/CD
 
-Historical atomic-snapshot and transaction-price-link migrations are prerequisites of their original releases, not instructions to replay SQL. Current releases use complete-manifest migration verification and operator registration under the [TEST contract](test-auto-deployment.md). Applying migrations and rebuilding history remain independently authorized operations.
+Historical atomic-snapshot and transaction-price-link migrations are prerequisites of their original releases, not instructions to replay SQL. The [TEST migration gate](test-auto-deployment.md#independent-changes) validates the independently approved Git revision or a legacy complete manifest. Applying migrations and rebuilding history remain independently authorized operations.
 
 GitHub Actions validates pushes to `test`/`main` and pull requests. Authorized `test` pushes also run the configured automatic TEST deployment under the [TEST release contract](test-auto-deployment.md). Historical commissioning and release checks are recorded in [historical TEST releases](releases/test-release-history.md#automatic-test-delivery-commissioning-2026-10-26).
 

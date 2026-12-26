@@ -816,7 +816,9 @@
       ],
       "effect": "local-fixture",
       "auditFiles": [
-        "scripts/verify-deployment.ts"
+        "scripts/verify-deployment.ts",
+        "scripts/fl-rebuild/migration-approval.ts",
+        "scripts/fl-rebuild/migration-approval-verification.ts"
       ],
       "requirements": [
         "workspace dependencies"
@@ -3254,6 +3256,7 @@
         "scripts/fl-rebuild/release-manifest.ts",
         "scripts/fl-rebuild/lambda-environment.ts",
         "scripts/deploy-fl-ci.ts",
+        "scripts/fl-rebuild/migration-approval.ts",
         "scripts/deploy-fl-prod-ci.ts"
       ],
       "requirements": [],
@@ -3483,7 +3486,9 @@
     "scripts/verify-auth.ts": "2b8b1e6a778af632744bfa4f1f21077f4880ce3ea85e4a2fce0fdebc0ee90dda",
     "scripts/verify-backup.ts": "6dd3774c1550f0f24c01bbaf3a6cc6c32e066380cab520540ebdd0e96608e3e1",
     "scripts/verify-dashboard-calculation.ts": "137805f3128d29e41398c116c31bbf5778808550548f09b82f585dd304629d57",
-    "scripts/verify-deployment.ts": "d6b3fff7dfaf62d2b30ad4c8a2c6e7967074e649fd82b869ec7818bb539dc7eb",
+    "scripts/verify-deployment.ts": "8a24c1315de49142e26073183287e1ccf1e4b080abc3916934a4a19b6d19e841",
+    "scripts/fl-rebuild/migration-approval.ts": "a068c28ec03f963a901a389f62bdc1f7c373ebdfc19959d5204bae0ced6d29d4",
+    "scripts/fl-rebuild/migration-approval-verification.ts": "f0c418c3ce4d59f76c433f7bf47db3db26ec75dff0a093bbb04f0b7f318b5f33",
     "scripts/verify-dividend-cash-leg.ts": "26b4f44aa7189f59502c4129ecf2b8b20afceba5999fd440504e6cac7752a17a",
     "scripts/verify-docs-consistency.ts": "94727134096545c956eb7467da1fa44bdd27879b2db070b7d5295ddc5b49f177",
     "scripts/verify-holdings-calculation.ts": "e41b891f3658198809efc2548cbd3d16f8f9a7e80d04216d498294bbc0302cf4",
@@ -3700,7 +3705,7 @@
     "scripts/fl-inventory.ts": "e98b06a22cbcd040fbc38f5b9cd67fd50b916b2095738efcf6d7111bef1cf652",
     "scripts/fl-rebuild/prod-release-verification.ts": "366b21d790b8e02827afabe88a94d66fbfcb30544fe288981d1d1143930c327e",
     "scripts/deploy-fl-prod-ci.ts": "0252d7986437849fca6e5875b37b1119e38ce4aaeff13974f58e5e3202455043",
-    "scripts/deploy-fl-ci.ts": "5c069764f6dcadf791a915eb0b923a50a29435fe1553292c8902bc58736fc1cd",
+    "scripts/deploy-fl-ci.ts": "92cbb28b40c3e790cdbb1a4c62bd8f37c97ef759b11e67cc7c45568acdd49570",
     ".github/workflows/deploy-fl-prod.yml": "471717e8225e4cb16ca473c0846b249a316eecfb704f6650a2f5e1897f57a620",
     "scripts/verification/features.ts": "b56c2e7107f4f5b4c4d61a58f64ba1ef981dff01c1d0193f5773fd787f3f530b",
     "scripts/verification/features.json": "a8a71e369af74d34cb77828659ca9050b300b0f0c0542e751b003d5e65048704",

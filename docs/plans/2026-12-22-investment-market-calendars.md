@@ -1,8 +1,8 @@
 # Fund classification, investment calendars and price acquisition implementation plan
 
-**Status:** Approved for local F2 development and review, 2026-12-26 · [Issue #160](https://github.com/bluewuxi/family-ledger/issues/160) · [Confirmed design](../specs/2026-12-22-investment-market-calendars-design.md#stage-f-repair)
+**Status:** Approved for local F3.1 development and review, 2026-12-26 · [Issue #160](https://github.com/bluewuxi/family-ledger/issues/160) · [Confirmed design](../specs/2026-12-22-investment-market-calendars-design.md#stage-f-repair)
 
-Branch `task/historical-market-closures` started from `main` at `6d5df6bb985e7ca347c297e833d1430b65195fa7`. Review baseline `8aa2deef9212893550d44b64c3076b06ccea9c29`. Local F2 implementation, synthetic verification and independent review are authorized. No commit, publication, deployment or shared changes. Earlier implementation and delivery decisions do not extend to this repair. Keep #160 open and PROD promotion blocked.
+Branch `task/historical-market-closures` started from `main` at `6d5df6bb985e7ca347c297e833d1430b65195fa7`. Review baseline `8aa2deef9212893550d44b64c3076b06ccea9c29`. F2 was accepted. F3.1 covers the migration gate, focused verification and independent review. No commit, publication, deployment or shared changes. Earlier implementation and delivery decisions do not extend to this repair. Keep #160 open and PROD promotion blocked.
 
 ## Stage F repair plan
 
@@ -35,6 +35,31 @@ Two independent reviews covered financial timing, partial failure, revision hand
 Verification uses synthetic fixtures only. The disposable restore covered all 36 tables, rollback and exact re-export with active and retired estimates. Source acquisition, snapshot revision, signed snapshot, group and numeric backup database checks passed locally. Earlier TEST observations are historical evidence only. No environment has activated this repair. Authenticated bilingual, dual-theme five-viewport acceptance and the live 14-date comparison remain open.
 
 ### F3 · Separately authorized TEST activation and recovery
+
+#### F3.0 · Read-only baseline
+
+The December 26 TEST observation at revision 3204 confirmed the December 23 boundary, an eligible December 1 anchor pair and two pending dates. Both became ready in a memory-only preview. Keep the October 26 acquisition history intact. The previous approval matched all 62 tracked migration entries at its commit and at the deployed revision. The new SQL remains outside that baseline. Refresh evidence before any later operation.
+
+#### F3.1 · Migration gate
+
+F2 is accepted for review handoff. Local development, focused verification and independent review of the [SHA design](../specs/2026-12-22-investment-market-calendars-design.md#migration-approval-for-issue-160) are authorized. Stop for review before F3.2. No commit, environment access, parameter update or publication is part of this step.
+
+1. Use [migration approval](../../scripts/fl-rebuild/migration-approval.ts) to prepare only a verified clean HEAD with an evidence reference. In [the isolated publisher](../../scripts/deploy-fl-ci.ts) validate both Git objects, ancestry and an exact two-tree diff. Keep the complete checked-out manifest comparison and legacy decoding. Re-read only the migration record after acquiring the shared lock. Infrastructure change coordination remains procedural.
+2. Replace the fixture tied to a particular Brotli file order with [isolated Git cases](../../scripts/fl-rebuild/migration-approval-verification.ts). Check unchanged descendants, invalid or missing objects, unrelated history, new, edited, moved and deleted files, both historical encodings, approval races and growth beyond the standard parameter. Run `corepack pnpm verify:checks -- run --check verify:deployment --check verify:docs` and the required root lint, typecheck and build. No fund, browser or database regression suite is needed for the gate.
+3. Review the full change independently, including authorization and failure handling. Record the outcome here. Keep the retired registration CLI disabled.
+
+**Local verification, December 26.** The registered deployment and documentation checks passed, as did lint, typecheck, build and whitespace review. A disposable Git repository covered 101 entries beyond the old compressed size ceiling, with a 40-byte approval. Simulated lock tests covered migration record changes, disappearance and read failure. Independent review verified the gate, compatibility, failure handling and operator instructions. Follow-up found no material blocker. Infrastructure concurrency remains procedural by user decision. No external approval was written and no live release was exercised.
+
+#### F3.2 through F3.7 · Pending separate authority
+
+| Stage | Scope and stop condition |
+| --- | --- |
+| F3.2 | Isolate F2 and F3.1 changes, including their separate registry and documentation edits. Review the final clean Git revision containing the new migration. Do not publish an intermediate revision with the obsolete size check. |
+| F3.3 | Verify TEST identity, writer isolation, current inputs, rollback readiness and a restorable backup. Apply only the new migration, verify inactive defaults and unchanged history. |
+| F3.4 | Under operator authority and the TEST lock, register the independently verified SHA and separately approve the complete changed delivery code. Read back both records. Stop on drift, capacity failure or uncertain writes. |
+| F3.5 | Integrate into `test` with the approved commit in its ancestry. Use configured automatic publication only. Confirm the accepted release and lock state. |
+| F3.6 | Recheck the candidate boundary and latest actual pair. Activate and reconcile only the approved gaps at the reviewed revision. Stop on new dates or changed inputs. |
+| F3.7 | Restore authorized settings, reconcile account and family amounts and confirm protected history before F4. |
 
 Follow the [rollout gates](#separately-authorized-schema-and-application-rollout) and [TEST procedure](../test-auto-deployment.md). Recheck deployed version, binding, writer activity, revision, reference coverage at the effective anchor, newest existing valuations and pending reasons. Freeze a reviewed before-image and tested recovery path. Stop on boundary drift or an unpaired initial anchor. Confirm schema, old writer compatibility and backup recovery before activation. Never reuse a previous hold, migration or repair approval.
 

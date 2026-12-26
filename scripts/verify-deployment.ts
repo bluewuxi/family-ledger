@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
-import { assertCodeOnlyChanges, assertManifest, canonical, decodeState, docsOnly, encodeState, infrastructureShape, parseTemplate } from "./deployment-policy";
-import { gzipSync } from "node:zlib";
+import { assertCodeOnlyChanges, assertManifest, canonical, docsOnly, encodeState, infrastructureShape, parseTemplate } from "./deployment-policy";
+import { verifyMigrationApproval } from "./fl-rebuild/migration-approval-verification";
 import { randomBytes } from "node:crypto";
-import { migrationManifest, infrastructureManifest, approval } from "./deployment-manifests";
+import { infrastructureManifest } from "./deployment-manifests";
 import { publicRuntimeConfig } from "./deployment-manifests";
 import { verifyLiveWeb } from "./deploy-test-ci";
 import { join, resolve } from "node:path";
@@ -102,37 +102,8 @@ assert.throws(() => assertCodeOnlyChanges([{}], current, candidate));
 assert.throws(() => assertCodeOnlyChanges([{ ResourceChange: { ...code.ResourceChange, Details: [] } }], current, candidate));
 for (const files of [{ a: "new" }, { a: "old", b: "new" }, {}] as Record<string, string>[]) assert.throws(() => assertManifest(files, { a: "old" }, "Migration manifest"));
 assert.doesNotThrow(() => assertManifest({ a: "same" }, { a: "same" }, "Migration manifest"));
-const fullManifest = migrationManifest();
-assert.deepEqual(decodeState(encodeState({ commit: "a".repeat(40), files: fullManifest })), { commit: "a".repeat(40), files: fullManifest });
-const currentMigrationApproval = approval(migrationManifest(), "#122");
-assert.deepEqual(currentMigrationApproval.files, fullManifest);
-assert.match(currentMigrationApproval.commit, /^[a-f0-9]{40}$/);
-assert.equal(new Date(currentMigrationApproval.confirmedAt).toISOString(), currentMigrationApproval.confirmedAt);
-assert.equal(currentMigrationApproval.evidence, "#122");
-// Reproduce the verified #160 TEST record's Brotli input order. Always hash the
-// current Git tree, including future additions, and check coverage before encoding.
-const registeredOrder = [
-  1, 11, 6, 16, 12, 13, 14, 8, 9, 7, 19, 5, 4, 3, 2, 15, 17, 20, 21, 0, 23,
-  24, 22, 37, 26, 32, 27, 30, 31, 38, 34, 36, 29, 18, 39, 59, 35, 41, 42, 43,
-  28, 25, 10, 60, 45, 46, 51, 48, 49, 50, 52, 44, 55, 47, 57, 58, 54, 53, 56, 61, 40, 33
-];
-const entries = Object.entries(fullManifest);
-assert.deepEqual([...registeredOrder].sort((a, b) => a - b), registeredOrder.map((_, i) => i));
-const orderedFiles = Object.fromEntries([...registeredOrder.map(i => entries[i]), ...entries.slice(registeredOrder.length)]);
-assertManifest(orderedFiles, fullManifest, "Migration fixture coverage");
-const migrationApprovalFixture = {
-  files: orderedFiles, evidence: "#160", confirmedAt: "2026-12-23T01:57:47Z",
-  commit: "5c74f1ccc49dbfd6c8a5491c47a6c5cc09d41d81"
-};
-const encodedMigrationApproval = encodeState(migrationApprovalFixture);
-assert(Buffer.byteLength(encodedMigrationApproval) <= 4096, "Complete current migration approval must fit an SSM standard parameter");
-assert.deepEqual(decodeState(encodedMigrationApproval), migrationApprovalFixture);
-assert.deepEqual(decodeState(gzipSync(Buffer.from(JSON.stringify(migrationApprovalFixture))).toString("base64")), migrationApprovalFixture, "Previously registered gzip records remain readable");
+// Run the isolated Git cases with the asynchronous publication checks below.
 assert.throws(() => encodeState({ data: randomBytes(8192).toString("hex") }), /exceeds SSM standard size/);
-const changedApproval = structuredClone(migrationApprovalFixture);
-const firstMigration = Object.keys(changedApproval.files)[0];
-changedApproval.files[firstMigration] = "0".repeat(64);
-assert.throws(() => assertManifest(decodeState<typeof currentMigrationApproval>(encodeState(changedApproval)).files, fullManifest, "Migration manifest"));
 assert(infrastructureManifest()["public-runtime-config"]);
 assert(docsOnly(["docs/deployment.md", "AGENTS.md"]));
 assert(docsOnly(["infra/aws/README.md", "packages/shared/README.md"]));
@@ -150,6 +121,8 @@ for (const path of [".github/workflows/ci.yml", ".github/workflows/deploy-test.y
 console.log("Deployment verification passed: complete migration manifests, conservative change-set classification, packaging equivalence, documentation filtering, state encoding and pinned workflows.");
 
 async function verifyPublicationChecks(): Promise<void> {
+  await verifyMigrationApproval();
+  console.log("Migration SHA, Git history, legacy manifests and approval lock checks passed.");
   const built = JSON.parse(readFileSync(await buildLambdaArtifacts(), "utf8"));
   assert.equal(canonical(infrastructureShape(built)), canonical(infrastructureShape(template)));
   for (const resource of Object.values(built.Resources) as { Type: string; Properties: { CodeUri: string; Handler: string } }[]) {
