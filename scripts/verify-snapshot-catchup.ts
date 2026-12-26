@@ -27,12 +27,16 @@ async function main() {
     targets:[{id:"listed",asset_type:"stock",name:"Listing",price_source_symbol:"SYM",underlying_exchange:null,price_publication_lag:0,price_source:gap.source,price_source_exchange:"NASDAQ",exchange:null,price_update_enabled:true}],
     gaps:[gap,{...gap,target_date:"2026-11-26",reason:"USER_CONFIRMED_MARKET_CLOSURE"},{...gap,target_date:"2026-12-28"}]});
   assert.deepEqual([requests.expectedClosures,requests.labeledClosures,requests.otherRequests],[1,1,1]);
-  const expired = summarizeCoverage("2026-12-31",{first:undefined,headers:[],pending:[],gaps:[],event:null,
+  const fundData: Parameters<typeof summarizeCoverage>[1] = {first:undefined,headers:[],pending:[],gaps:[],event:null,
     targets:[{id:"fund",name:"New fund",price_source:"custom",price_source_symbol:"FS_TOTAL_WORLD",asset_type:"mutual_fund",
       price_source_exchange:"INVESTNOW",price_update_enabled:true,exchange:"INVESTNOW",underlying_exchange:"SSE",price_publication_lag:1}]
-  },"2027-01-01");
+  };
+  const renewed = summarizeCoverage("2026-12-31",fundData,"2027-01-01");
+  assert.deepEqual(renewed.calendarsDue,[]);
+  assert.equal(renewed.publications?.[0].date,"2027-01-05");
+  const expired = summarizeCoverage("2027-12-31",fundData,"2028-01-01");
   assert.equal(expired.calendars?.[0].urgency,"gap");
-  assert.deepEqual(expired.calendarsDue,["SSE"]);
+  assert.deepEqual(expired.calendarsDue,["NZX","SSE"]);
   assert.deepEqual(expired.publications,[]);
   for (const date of ["2026-06-21","2026-12-21"]) {
     assert.equal(completedSnapshotDate(date+"T22:30:00Z"),date);

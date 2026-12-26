@@ -28,6 +28,24 @@ assert.equal(previousOpenForClosure("NASDAQ", "2026-12-24"), null);
 assert.equal(previousOpenForClosure("LSE", "2026-12-28"), "2026-12-24");
 assert.equal(previousOpenForClosure("NASDAQ", "2027-01-01"), "2026-12-31");
 assert.equal(previousOpenForClosure("SZSE", "2026-10-07"), "2026-09-30");
+for (const venue of ["SSE", "SZSE"]) {
+  const listing = { assetType:"etf", exchange:venue, priceSource:"eastmoney", priceSourceExchange:null,
+    priceSourceSymbol:"SYM", priceUpdateEnabled:true };
+  for (const [prior, first, last, reopen] of [
+    ["2026-12-31","01-01","01-01","01-04"], ["2027-02-04","02-05","02-12","02-15"],
+    ["2027-04-02","04-05","04-05","04-06"], ["2027-04-30","05-03","05-05","05-06"],
+    ["2027-06-08","06-09","06-09","06-10"], ["2027-09-14","09-15","09-15","09-16"],
+    ["2027-09-30","10-01","10-07","10-08"]
+  ] as const) {
+    for (const day of [first, last]) {
+      assert.equal(resolveMarketCalendar(listing, "2027-" + day).requiredClose, prior, venue + " " + day);
+    }
+    assert.equal(resolveMarketCalendar(listing, "2027-" + reopen).requiredClose, null);
+  }
+  assert.equal(calendarStatus(venue,"2026-12-31",[]).urgency,"current");
+  assert.equal(calendarStatus(venue,"2027-11-01",[]).annualUpdate,true);
+  assert.equal(resolveMarketCalendar(listing,"2028-01-03").complete,false);
+}
 assert.equal(previousOpenForClosure("HKEX", "2026-12-25"), null);
 assert.equal(previousOpenForClosure("NASDAQ", "2030-12-25"), null);
 assert.equal(previousOpenForClosure("NZX","2026-10-26"), "2026-10-23");
@@ -47,14 +65,15 @@ for (const symbol of ["FS_US_500","FS_NASDAQ_100","FS_TOTAL_WORLD","USF.NZ","NEW
   assert.equal(resolveMarketCalendar(target,"2026-12-31").expectedPublication?.date,kernel ? "2027-01-06" : "2027-01-05");
   assert.equal(resolveMarketCalendar({...target,pricePublicationLag:0},"2026-12-21").expectedPublication?.date,"2026-12-21");
   assert.equal(resolveMarketCalendar({...target,priceUpdateEnabled:false},"2026-12-21").expectedPublication,null);
-  assert.equal(resolveMarketCalendar({...target,underlyingExchange:"SSE"},"2026-12-31").expectedPublication,null);
+  assert.equal(resolveMarketCalendar({...target,underlyingExchange:"SSE"},"2026-12-31").expectedPublication?.date,kernel ? "2027-01-06" : "2027-01-05");
+  assert.equal(resolveMarketCalendar({...target,underlyingExchange:"SSE"},"2027-12-31").expectedPublication,null);
   for (const underlyingExchange of [null,"NZX"]) assert.deepEqual(resolveMarketCalendar({...target,underlyingExchange},"2026-12-21").venues,["NZX"]);
 }
 for (const [remaining, urgency] of [[61,"review"],[60,"due"],[31,"due"],[30,"urgent"],[8,"urgent"],[7,"critical"],[0,"critical"],[-1,"gap"]] as const) {
-  const day = new Date(Date.UTC(2026,11,31-remaining)).toISOString().slice(0,10);
+  const day = new Date(Date.UTC(2027,11,31-remaining)).toISOString().slice(0,10);
   assert.equal(calendarStatus("SSE",day,[]).urgency,urgency);
 }
-assert.equal(calendarStatus("SSE","2026-11-01",[]).annualUpdate,true);
+assert.equal(calendarStatus("SSE","2026-11-01",[]).annualUpdate,false);
 assert.equal(historicalClosureDates.length,13);
 const nasdaq = {assetType:"etf",priceSource:"yahoo_finance",exchange:"NASDAQ",priceSourceExchange:null,priceSourceSymbol:"SYM",priceUpdateEnabled:true};
 for (const day of ["2026-01-19","2026-05-26","2026-12-22","2025-11-26","2027-11-26"]) {
