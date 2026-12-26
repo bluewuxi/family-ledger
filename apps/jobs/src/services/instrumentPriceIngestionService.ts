@@ -1,6 +1,7 @@
 import { resolveMarketCalendar, selectLatestPriceRecordsByDistinctDates } from "@family-ledger/shared";
 import { listSnapshotPrices } from "../repositories/portfolioSnapshotRepository";
 import { applyKernelNtaPlan } from "./kernelNtaRefreshService";
+import { foundationEnabled, reconcileFoundation } from "../repositories/kernelNtaRefreshRepository";
 import Decimal from "decimal.js";
 import type {
   CreateInstrumentPriceInput,
@@ -52,6 +53,8 @@ export function parsePriceProviderScope(value: unknown): PriceProviderScope {
 const INSTRUMENT_PRICE_DATA_KIND: DataKind = "instrument_prices";
 
 interface InstrumentPriceRepository {
+  foundationEnabled?: typeof foundationEnabled;
+  reconcileFoundation?: typeof reconcileFoundation;
   listSnapshotPrices?: typeof listSnapshotPrices;
   listExistingFundRockPrices?(inputs: CreateInstrumentPriceInput[]): Promise<InstrumentPriceRecord[]>;
   listPriceEnabledInstrumentsBySource(input: {
@@ -98,6 +101,7 @@ interface JobRunRepository {
 }
 
 export interface InstrumentPriceProviderConfig {
+  derive?: () => Promise<number>;
   priceSource: PriceSource;
   sourceSymbols?: string[];
   provider: IInstrumentPriceProvider;
@@ -151,14 +155,28 @@ export async function ingestLatestInstrumentPrices(
   const now = options.now ?? (() => new Date());
   const fetchedAt = options.fetchedAt ?? now().toISOString();
   const scope = parsePriceProviderScope(options.providerScope);
-  const providerConfigs = (options.providerConfigs ?? defaultInstrumentPriceProviderConfigs()).filter(config =>
-    scope === "all" || (config.provider.name === "FundRock") === (scope === "fundrock"));
-  const instrumentPriceRepository = options.instrumentPriceRepository ?? {
+  const instrumentPriceRepository: InstrumentPriceRepository = options.instrumentPriceRepository ?? {
+    foundationEnabled, reconcileFoundation,
     listSnapshotPrices,
     listPriceEnabledInstrumentsBySource: defaultListPriceEnabledInstrumentsBySource,
     insertInstrumentPriceIfNotExists: defaultInsertInstrumentPriceIfNotExists,
     listExistingFundRockPrices
   };
+  const useFoundation = await instrumentPriceRepository.foundationEnabled?.();
+  const providerConfigs = (options.providerConfigs ?? defaultInstrumentPriceProviderConfigs()).filter(config =>
+    !(useFoundation && config.priceSource === "kernel_estimate") &&
+    (scope === "all" || (config.provider.name === "FundRock") === (scope === "fundrock")));
+  // Always retry committed NAVs, including after an unchanged document or a partial source failure.
+  if (useFoundation && scope !== "standard") {
+    providerConfigs.push({
+      priceSource: "kernel_estimate",
+      provider: {
+        name: "Kernel Estimate (Foundation US 500)",
+        async fetchLatestPrices() { throw new Error("Derived provider has no network transport."); }
+      },
+      derive: instrumentPriceRepository.reconcileFoundation
+    });
+  }
   const jobRunRepository = options.jobRunRepository ?? {
     createJobRun: defaultCreateJobRun,
     finishJobRun: defaultFinishJobRun,
@@ -390,6 +408,15 @@ async function runProvider(input: {
       dataKind: INSTRUMENT_PRICE_DATA_KIND,
       providerStartedAt: providerConfig.provider.name === "FundRock" ? now().toISOString() : fetchedAt
     });
+    if (providerConfig.derive) {
+      const changed = await providerConfig.derive();
+      const finished = await jobRunRepository.finishDataProviderRun(dataProviderRun.id, {
+        status: "succeeded", finishedAt: now().toISOString(), recordsInserted: changed, recordsSkipped: 0
+      });
+      return { status: "succeeded", result: { provider: providerConfig.provider.name, priceSource: providerConfig.priceSource,
+        dataProviderRun: finished, fetchedAt, recordsInserted: changed, recordsSkipped: 0,
+        recordsSkippedByClosePolicy: 0, instrumentPrices: [] } };
+    }
     let instruments = await instrumentPriceRepository.listPriceEnabledInstrumentsBySource({
       priceSource: providerConfig.priceSource,
       sourceSymbols: providerConfig.sourceSymbols

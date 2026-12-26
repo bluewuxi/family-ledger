@@ -19,7 +19,7 @@ export function translateSnapshotWarning(warning: SnapshotWarning, language: UiL
   const notice = warning.code === "FUND_NAV_AS_OF"
     ? copy("fundNavAsOf", language, { instrument: `${warning.instrumentShortName} (${warning.currency})`, date: formatCalendarDate(warning.priceDate ?? null, "--", language) })
     : translateDashboardWarning({ ...warning, code: warning.code }, language);
-  return `${warning.accountName} · ${notice}`;
+  return `${warning.accountName} · ${notice}${warning.code === "FUND_NAV_AS_OF" && warning.priceSource ? " · " + warning.priceSource : ""}`;
 }
 export function translatePortfolioTrendWarning(warning: PortfolioTrendWarning, language: UiLanguage = "zh-CN"): string {
   return warning.code === "MISSING_PRINCIPAL_FX_RATE" ? copy("principalFx", language, { date: formatCalendarDate(warning.transactionDate, "-", language), currency: warning.currency }) : copy("warningUnavailable", language);

@@ -56,15 +56,40 @@ function evaluateInputs(snapshotDate: string, input: SnapshotInputs, policy: "ba
       const instrument = input.instruments.find(item => item.id === row.instrumentId);
       const fundSource = Boolean(instrument?.assetType === "mutual_fund" && isFundRockPublishedNavInstrument(instrument));
       const applyNavPolicy = fundSource && Boolean(instrument?.priceUpdateEnabled);
+      const state = instrument?.priceSource === "kernel_estimate" && instrument.priceUpdateEnabled
+        ? input.evidence?.states.find(s => s.instrument_id === instrument.id) : undefined;
+      const boundary = typeof state?.foundation_from === "string" ? state.foundation_from : undefined;
+      const kernel = policy === "current" && boundary && snapshotDate >= boundary && row.currency === "NZD";
       const candidates = input.prices.filter(item => item.instrumentId === row.instrumentId && item.currency === row.currency && item.priceDate <= snapshotDate);
       const venue = instrument?.priceSourceExchange ?? instrument?.exchange;
       const priorSession = instrument ? resolveMarketCalendar(instrument, snapshotDate).requiredClose
         ?? (policy !== "baseline" ? historicalListingCandidate(instrument, snapshotDate) : null) : null;
       // A lower-priority unadjusted row cannot authorize a different valuation winner.
-      const governed = applyNavPolicy || Boolean(priorSession) || (policy === "current" && (
+      const governed = kernel || applyNavPolicy || Boolean(priorSession) || (policy === "current" && (
         (snapshotDate === kernelClosureDate && instrument?.symbol === "KN_SP500") ||
         (snapshotDate === nasdaqFundClosureDate && instrument?.symbol === "FS_NASDAQ_100")));
       const price = selectLatestPriceRecordsByDistinctDates(governed ? candidates : candidates.filter(item => !item.isAdjusted), 1)[0];
+      if (kernel && boundary) {
+        if (typeof state?.foundation_dirty_from === "string" && state.foundation_dirty_from <= snapshotDate) {
+          throw new Error("Kernel reconciliation outstanding.");
+        }
+        const actual = price?.source === "Kernel Anchor" && price.isEstimated === false;
+        const estimated = price?.isEstimated === true && (price.priceDate < boundary
+          ? price.source === "Kernel Estimate (USF NTA)" && price.sourceSymbol === "USF.NZ"
+          : price.source === "Kernel Estimate (Foundation US 500)" && price.sourceSymbol === "FS_US_500");
+        if (price && price.isAdjusted === false && (actual || estimated)) {
+          if (price.priceDate < snapshotDate) notices.push({
+            code: "FUND_NAV_AS_OF", priceKind: estimated ? "estimate" : "nav", priceDate: price.priceDate,
+            priceSource: price.source ?? undefined, snapshotDate, accountId: row.accountId, accountName: row.accountName,
+            instrumentId: row.instrumentId, instrumentName: row.instrumentName, instrumentShortName: row.instrumentShortName,
+            currency: row.currency
+          });
+          return { instrumentId: row.instrumentId, priceDate: price.priceDate, requiresDailyPrice: false };
+        }
+        if (price?.isEstimated || price?.isAdjusted) {
+          return { instrumentId: row.instrumentId, priceDate: null, requiresDailyPrice: true };
+        }
+      }
       const nav = policy === "current" && instrument ? historicalNav(snapshotDate, instrument, input.instruments, candidates, price, input.evidence) : null;
       if (nav) {
         decisions.push(nav);
@@ -116,7 +141,12 @@ function evaluateInputs(snapshotDate: string, input: SnapshotInputs, policy: "ba
     fxInputs: [...currencies].map(currency => ({ currency, rateDate: input.fxRates.filter(rate => rate.fromCurrency === currency && rate.toCurrency === "USD" && rate.rateType === "valuation" && rate.rateDate <= snapshotDate).map(rate => rate.rateDate).sort().at(-1) ?? null }))
   });
   // Provenance travels through the existing persisted warnings JSON for every writer.
-  const raw = calculate(input.prices.filter(row => !replaced.has(row)));
+  // A carried NAV contributes today's value but cannot repeat the last observed move.
+  const active = input.evidence?.states.some(s => typeof s.foundation_from === "string" && snapshotDate >= s.foundation_from);
+  const carried = new Map(active ? notices.filter(n => n.code === "FUND_NAV_AS_OF")
+    .map(n => [n.instrumentId, n.priceDate]) : []);
+  const raw = calculate(input.prices.filter(row => !replaced.has(row) &&
+    (!carried.has(row.instrumentId) || row.priceDate === carried.get(row.instrumentId))));
   const valuation = { ...raw,
     warnings: [...raw.warnings.filter(isOtherWarning), ...notices],
     accounts: raw.accounts.map(account => ({ ...account, warnings: [...account.warnings.filter(isOtherWarning), ...notices.filter(row => row.accountId === account.accountId)] }))

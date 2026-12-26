@@ -153,6 +153,10 @@ This is a synthetic local recovery rehearsal, not recovery of the live environme
 
 Format 13 adds acquisition logical state/attempts, source-price revision audit, and pending snapshot dates. Durable unresolved/cooldown/intervention state must survive restore; active leases are reset so a missing worker cannot hold work indefinitely. Legacy snapshot headers normalize `is_available=true`, preserving the original evidence without certifying the new stricter weekday policy. Source-price decimal provenance remains text in revision JSON. Rehearse all migrations and exact current-format re-export in a disposable cluster before separately authorized TEST operations. See [the recovery contract](../specs/market-data-and-snapshot-recovery.md).
 
+## Kernel Foundation reference format 18
+
+Require `20261226090000_kernel_foundation.sql` and exporter marker `_kernel_foundation=dated-v1` before deploying the new backup writer. Format 18 preserves the cutover, target identity, pending reference work and exact calculation evidence. Validate original checksums before normalizing older refresh states to no Foundation reference. Restore prices before refresh state to avoid replaying source triggers against an active mapping. Check exact re-export including historical estimates, revisions and dirty intervals before enabling writers. Local verification uses `corepack pnpm verify:backup-restore-db`.
+
 ## Fund calendars: format 17
 
 Require [the fund conversion](../../supabase/migrations/20261223090000_fund_calendars.sql) and compatible writers before enabling new exports. Full instrument rows must include the nullable underlying exchange and a valid smallint lag. Reject legacy types in new bundles. Validate immutable originals before normalizing old PIE rows to mutual funds with no underlying exchange and zero lag. Preserve older mutual fund IDs, decimal strings, anchors and memberships. Retain a private pre-change ID manifest and exact backup. On failure roll back the transaction. After commit contain writers and reconcile newer activity before a separately reviewed restore or targeted reversal. Never reverse all mutual funds.

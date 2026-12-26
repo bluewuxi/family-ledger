@@ -67,7 +67,7 @@ async function runSelfTests(): Promise<void> {
   const rows = sampleBackupRows();
   const groupRows = {...rows, instruments:[{id:'security',active:true,underlying_exchange:null,price_publication_lag:0,asset_type:'stock'},{id:'cash',active:true,underlying_exchange:null,price_publication_lag:0,asset_type:'cash'}], investment_groups:[{id:'group',name:'科技',name_key:'科技'}], investment_group_members:[{group_id:'group',instrument_id:'security'}],resource_revisions:[{scope_key:'investment_groups',revision:'9007199254740993'}]};
   const grouped=createLedgerBackupObject({environment:'synthetic',generatedAt:'2026-11-06T00:00:00Z',rows:groupRows});
-  assert.equal(grouped.payload.manifest.version, 17);
+  assert.equal(grouped.payload.manifest.version, 18);
   const groupedRestored=restoreRows(grouped.payload);
   assert.deepEqual(groupedRestored.investment_group_members,groupRows.investment_group_members);
   assert.deepEqual(groupedRestored.resource_revisions,groupRows.resource_revisions);
@@ -90,7 +90,7 @@ async function runSelfTests(): Promise<void> {
   // Rebuild checksums through the existing rehash fixture below for historical payloads.
 
   Object.assign(legacyActivity.tables.instruments[0] as object,{asset_type:'pie_fund'});
-  assert.equal(backupObject.payload.manifest.version, 17);
+  assert.equal(backupObject.payload.manifest.version, 18);
   const exactRows = { ...rows, transactions: [{ gross_amount: "12345678901234.123456", price: "0", tax: null }] };
   const exact = createLedgerBackupObject({ environment: "test", generatedAt: "2026-10-31T00:00:00Z", rows: exactRows });
   assert.equal((restoreRows(JSON.parse(gunzipSync(exact.body).toString("utf8"))).transactions[0] as Record<string, unknown>).gross_amount, "12345678901234.123456");

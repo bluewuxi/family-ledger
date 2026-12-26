@@ -197,6 +197,10 @@ A revision guard returns `409 CONFLICT` when accounts, instruments, transactions
 
 ### Kernel Estimate Anchor API
 
+For active Foundation pricing, `referenceDate` records the latest eligible FundRock date. `referenceOverdue` is informational after the next expected 20:00 Auckland collection plus one hour. A missing manual Kernel observation never triggers this indicator.
+
+With the [Foundation reference](specs/2026-12-22-investment-market-calendars-design.md#manual-actuals-and-dated-estimates) enabled, anchor reads additionally expose `foundationFrom` and the matching decimal-string `foundationNav` when available. Preserve legacy proxy fields for audit. Post-boundary pairing reflects the same-date Foundation reference. Keep the admin-only write contract. Reject protected dates. New saves use stored evidence and normal revision-guarded snapshot maintenance. The NTA refresh path below remains for legacy configuration only.
+
 `POST /data-maintenance/data-sources/kernel-estimate/anchors` is admin-only and returns `201`. The request contains an exact Kernel unit price and calendar date:
 
 ```json

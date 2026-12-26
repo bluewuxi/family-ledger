@@ -1,3 +1,18 @@
+/** Only flag a newer eligible NAV after its evening collection window. */
+export function isFoundationOverdue(latest: string | null | undefined, exchange: string | null | undefined,
+  lag: number | undefined, now: Date): boolean {
+  if (!latest) return true;
+  if (!exchange || lag === undefined) return false;
+  const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Pacific/Auckland",year:"numeric",month:"2-digit",
+    day:"2-digit",hour:"2-digit",hourCycle:"h23"}).formatToParts(now);
+  const part = (type: string) => local.find(p => p.type === type)?.value;
+  const today = [part("year"),part("month"),part("day")].join("-");
+  const venues = ["NZX",exchange];
+  const next = walkSessions(venues,latest,1,1);
+  const due = next && walkSessions(venues,next,lag,1);
+  return Boolean(due && (due < today || (due === today && Number(part("hour")) >= 21)));
+}
+
 /** The suffix is the Scheduler instant in canonical UTC milliseconds. */
 export const snapshotEventPrefix = "snapshot:";
 

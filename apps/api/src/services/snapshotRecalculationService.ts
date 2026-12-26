@@ -34,7 +34,7 @@ export async function recalculateSnapshotsFrom(fromDate: string): Promise<void> 
     ]);
     const holdings = calculateHoldings(snapshotTransactions, accounts, instruments, { fxRates });
     const valuation = calculateEligibleSnapshot({ snapshotDate, holdings, instruments, accounts, prices, fxRates,
-      evidence: snapshotDate === kernelClosureDate ? await loadKernelClosureEvidence() : undefined });
+      evidence: instruments.some(i => i.priceSource === "kernel_estimate") ? await loadKernelClosureEvidence(snapshotDate === kernelClosureDate) : undefined });
 
     try { await upsertPortfolioSnapshot(valuation,revision); break; }
     catch(error) { if(attempt < 2 && (error as {code?:string}).code === "40001") continue; throw error; }

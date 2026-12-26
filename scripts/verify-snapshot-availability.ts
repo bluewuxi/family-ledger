@@ -1,5 +1,8 @@
 import { historicalListingCandidate, historicalClosureDates, calendarStatus, previousOpenForClosure, resolveMarketCalendar } from "../packages/shared/src/marketCalendar";
 import assert from "node:assert/strict";
+import { isFoundationOverdue } from "../packages/shared/src/marketCalendar";
+assert.equal(isFoundationOverdue("2026-12-23","NYSE_ARCA",1,new Date("2026-12-28T09:00Z")),false);
+assert.equal(isFoundationOverdue("2026-12-23","NYSE_ARCA",1,new Date("2026-12-29T08:00Z")),true);
 import { evaluateSnapshotEligibility, resolveSnapshotAtOrBefore } from "../packages/shared/src/snapshotAvailability";
 
 const inputs = [{ instrumentId: "security", requiresDailyPrice: true, priceDate: "2026-10-30" }];

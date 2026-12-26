@@ -36,7 +36,7 @@ export const GENERATE_PORTFOLIO_SNAPSHOTS_JOB_NAME = "generate-portfolio-snapsho
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 interface SnapshotRepository {
-  loadKernelClosureEvidence?(): Promise<KernelClosureEvidence>;
+  loadKernelClosureEvidence?(legacy?: boolean): Promise<KernelClosureEvidence>;
   getSnapshotWriteRevision(): Promise<string>;
   listSnapshotAccounts(): Promise<InvestmentAccount[]>;
   listSnapshotInstruments(): Promise<Instrument[]>;
@@ -109,7 +109,8 @@ export async function generatePortfolioSnapshot(
     ]);
     const preliminaryHoldings = calculateHoldings(transactions, accounts, instruments);
     const [evidence, prices, fxRates] = await Promise.all([
-      options.snapshotDate === kernelClosureDate ? snapshotRepository.loadKernelClosureEvidence?.() : undefined,
+      instruments.some(i => i.priceSource === "kernel_estimate")
+        ? snapshotRepository.loadKernelClosureEvidence?.(options.snapshotDate === kernelClosureDate) : undefined,
       snapshotRepository.listSnapshotPrices(options.snapshotDate, getHeldInstrumentIds(preliminaryHoldings)),
       snapshotRepository.listSnapshotExchangeRates(
         options.snapshotDate,

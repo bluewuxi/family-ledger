@@ -22,7 +22,7 @@ export async function verifyDatabaseBindingCompletion(): Promise<void> {
     const expectations: BoundExpectations = { ...fixtureExpectations, ownedStacks: stacks.map(s => ({ name: s.name, id: s.id, attempt: "fixture-attempt" })), originalProjectRef: "oldproject", handoff };
     const target = { ...fixtureTarget, database: { state: "bound", projectRef: handoff.projectRef, readinessEvidence: handoff.restoreEvidence } } as const;
     await assert.rejects(() => verifyBoundTarget(target, { ...expectations,
-      handoff: { ...handoff, backup: { ...handoff.backup, format: 18 } } }, fixtureProbe(stacks), "database-binding"), /restore, schema/);
+      handoff: { ...handoff, backup: { ...handoff.backup, format: 19 } } }, fixtureProbe(stacks), "database-binding"), /restore, schema/);
     const proof = await verifyBoundTarget(target, expectations, fixtureProbe(stacks), "database-binding");
     const values = { DatabaseBindingState: "bound", ExpectedSupabaseProjectRef: handoff.projectRef, DatabaseReadinessEvidence: handoff.restoreEvidence, EnableRuntime: "false", EnableScheduledJobs: "false" };
     const profile = JSON.parse(await readFile("infra/aws/parameters.test.json", "utf8")) as Record<string,string>;

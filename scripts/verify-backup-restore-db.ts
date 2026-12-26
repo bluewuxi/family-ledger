@@ -161,6 +161,23 @@ async function main() {
     assert.equal(sql("select to_jsonb(a)::text from portfolio_account_snapshots a where snapshot_date='2026-11-04'"),beforePending,'Pending publication preserves old account audit values');
     console.log('Exact operator SQL: 30+5 snapshot publications, token rejection, pending audit preservation and resumed revision chaining passed.');
     sql(`select write_investment_group('create',null,'Restore group',array['${id(4)}']::uuid[],'0','${id(1)}');update resource_revisions set revision=9007199254740993 where scope_key='investment_groups';`);
+    // Restore an active reference, a derived value, exact basis and audit history without firing live work.
+    sql(`insert into instruments(id,symbol,short_name,name,market_region,exchange,currency,asset_type,price_source,price_source_symbol,price_update_enabled)
+        values('${id(90)}','FS_TEST','FS','Foundation fixture','NZ','INVESTNOW','NZD','mutual_fund','custom','FS_US_500',true);
+      update instruments set price_update_enabled=true where id='${operatorTarget}';
+      insert into instrument_prices(instrument_id,price_date,close_price,currency,provider,source_symbol)
+        values('${id(90)}','2026-10-30',2,'NZD','FundRock','FS_US_500'),('${id(90)}','2026-12-01',3,'NZD','FundRock','FS_US_500');
+      update kernel_nta_refresh_state set pending_snapshot_from=null;
+      update kernel_nta_refresh_state set foundation_from='2026-12-01',foundation_id='${id(90)}';
+      select reconcile_kernel_foundation();
+      insert into instrument_prices(instrument_id,price_date,close_price,currency,provider,source_symbol)
+        values('${id(90)}','2026-12-02',4,'NZD','FundRock','FS_US_500');
+      select reconcile_kernel_foundation();
+      delete from instrument_prices where instrument_id='${id(90)}' and price_date='2026-12-02';
+      select reconcile_kernel_foundation();
+      update kernel_nta_refresh_state set pending_snapshot_from='2026-12-01';`);
+    assert.equal(sql("select count(*) from instrument_price_revisions where provider='Kernel Estimate (Foundation US 500)' and after_value='null'::jsonb"),"1");
+    assert.equal(sql("select close_price from instrument_prices where provider='Kernel Estimate (Foundation US 500)'"),"9.9150000000");
     const exported = JSON.parse(sql('select export_ledger_backup()'));
     assert.equal(exported._kernel_anchor_schema,'independent-actual-v1');
     assert.equal(exported._kernel_nta_mapping,'same-date-v2');

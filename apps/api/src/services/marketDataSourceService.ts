@@ -28,7 +28,8 @@ export async function getMarketDataSources(): Promise<MarketDataSourceSummary[]>
   return Promise.all(
     MARKET_DATA_SOURCE_DEFINITIONS.map(async (definition): Promise<MarketDataSourceSummary> => {
       const [latestBatchRun, configuredTargetCount, anchors, recoveryRows] = await Promise.all([
-        findLatestProviderRun(definition.runProviderName),
+        findLatestProviderRun(definition.key === "kernel_estimate" && (await anchorsPromise).some(a => a.foundationFrom)
+          ? "Kernel Estimate (Foundation US 500)" : definition.runProviderName),
         definition.priceSource
           ? countEnabledPriceTargets(definition.priceSource, definition.sourceSymbols)
           : Promise.resolve(null),

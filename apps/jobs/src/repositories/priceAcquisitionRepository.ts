@@ -64,7 +64,15 @@ export async function listDuePriceGaps(input: { throughDate: string; asOf: strin
     }>>();
   if (error) throw new Error("Failed to list due price gaps.");
   const rows: DuePriceGap[] = [];
+  const cutovers = new Map<string,string>();
+  if (data?.some(row => row.source === "kernel_estimate")) {
+    const states = await db.from("kernel_nta_refresh_state").select("instrument_id,foundation_from").not("foundation_from","is",null);
+    if (states.error) throw new Error("Kernel reference state unavailable.");
+    for (const s of states.data) cutovers.set(s.instrument_id,s.foundation_from);
+  }
   for (const row of data ?? []) {
+    const cutover = cutovers.get(row.instrument_id);
+    if (row.source === "kernel_estimate" && cutover && row.target_date >= cutover) continue;
     const target = row.instruments;
     const fund = isFundRockPublishedNavInstrument({priceSource:target.price_source, priceSourceSymbol:target.price_source_symbol});
     if (row.source !== (fund ? "fundrock" : target.price_source)) continue;

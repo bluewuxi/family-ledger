@@ -1374,6 +1374,10 @@ export interface MarketDataSourceSummary {
 }
 
 export interface KernelPriceAnchor {
+  foundationFrom?: string | null;
+  foundationNav?: string | null;
+  referenceDate?: string | null;
+  referenceOverdue?: boolean;
   ntaMappingVersion?: number;
   proxyValueType?: "open" | "nta" | "pending";
   pairingStatus?: "pending" | "paired";
@@ -1635,7 +1639,7 @@ export interface SnapshotWarning {
   ordinarySource?: string;
   ordinaryPriceId?: string;
   basisPriceId?: string;
-  priceKind?: "close" | "nav";
+  priceKind?: "close" | "nav" | "estimate";
   priceSource?: string;
   /** Actual source valuation date. */
   priceDate?: string;

@@ -68,6 +68,8 @@ export async function writeTransactionAtomically(input: {
         isAdjusted: false, isEstimated: false, createdAt: now, updatedAt: now });
     }
     snapshots = [];
+    const evidence = instruments.some(i => i.priceSource === "kernel_estimate")
+      ? await loadKernelClosureEvidence(dates.includes(kernelClosureDate)) : undefined;
     for (const snapshotDate of dates) {
       const datedTransactions = transactions.filter(item => item.tradeDate <= snapshotDate);
       const preliminaryHoldings = calculateHoldings(datedTransactions, accounts, instruments);
@@ -75,7 +77,7 @@ export async function writeTransactionAtomically(input: {
         holdings: preliminaryHoldings, extraCurrencies: ["NZD", "CNY"] });
       const holdings = calculateHoldings(datedTransactions, accounts, instruments, { fxRates });
       snapshots.push(calculateEligibleSnapshot({ snapshotDate, holdings, instruments, accounts, prices, fxRates,
-      evidence: snapshotDate === kernelClosureDate ? await loadKernelClosureEvidence() : undefined }));
+        evidence }));
     }
   } catch (error) {
     logCaughtError("atomicTransactionWriteService.writeTransactionAtomically", error);

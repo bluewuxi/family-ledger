@@ -16,7 +16,7 @@ import {
   toInstrumentPriceInputs,
   toProviderInstruments
 } from "../apps/jobs/src/services/fundRockPriceIngestionService";
-import type { InstrumentPriceIngestionResult } from "../apps/jobs/src/services/instrumentPriceIngestionService";
+import { ingestLatestInstrumentPrices, type InstrumentPriceIngestionResult } from "../apps/jobs/src/services/instrumentPriceIngestionService";
 import type { PriceEnabledInstrument } from "../apps/jobs/src/repositories/instrumentPriceRepository";
 import { FundRockPieUnitPriceProvider } from "../apps/jobs/src/providers/FundRockPieUnitPriceProvider";
 import { memorySourceArchive } from "./fundrock-archive-fixtures";
@@ -215,6 +215,41 @@ async function main(): Promise<void> {
     } }));
   assert.equal(midnight.fetchedAt, "2026-11-27T11:01:00.000Z");
 
+  const events: string[] = [];
+  let failedOnce = false;
+  const combined = (providerScope: "standard" | "fundrock") => ingestLatestInstrumentPrices({
+    providerScope, now: fixedNow(), jobRunRepository: createFakeJobRunRepository([]),
+    providerConfigs: [
+      { priceSource:"kernel_estimate",provider:{name:"USF",async fetchLatestPrices(){throw new Error("Unexpected USF call");}} },
+      { priceSource:"custom", provider:{name:"FundRock",async fetchLatestPrices(input) {
+        events.push("document");
+        return {provider:"FundRock",fetchedAt:input.fetchedAt,prices:[{
+          sourceSymbol:"FS_US_500",priceDate:"2026-05-21",currency:"NZD",closePrice:"2"
+        }]};
+      }} }
+    ],
+    instrumentPriceRepository: {
+      foundationEnabled: async () => true,
+      async listPriceEnabledInstrumentsBySource({priceSource}) {
+        assert.equal(priceSource,"custom");
+        return [{...repeated,priceSourceSymbol:"FS_US_500"}];
+      },
+      async insertInstrumentPriceIfNotExists(input) {
+        events.push("persist");
+        return {inserted:!failedOnce,record:instrumentPriceRecord(input)};
+      },
+      async reconcileFoundation() {
+        events.push("derive");
+        if (!failedOnce) { failedOnce=true; throw new Error("Synthetic interruption"); }
+        return 1;
+      }
+    }
+  });
+  await combined("standard");
+  assert.deepEqual(events,[]);
+  await assert.rejects(withMutedConsole(() => combined("fundrock")));
+  assert.equal((await combined("fundrock")).recordsInserted,1);
+  assert.deepEqual(events,["document","persist","derive","document","persist","derive"]);
   const handlerCalls: string[] = [];
   const handler = createUpdatePricesHandler({
     async ingestLatestInstrumentPrices() {

@@ -1,10 +1,49 @@
 # Fund classification, investment calendars and price acquisition
 
-**Design confirmed through 2026-12-23** · [Issue #160](https://github.com/bluewuxi/family-ledger/issues/160) · [Approved implementation plan](../plans/2026-12-22-investment-market-calendars.md)
+**2026-12-26 · Stage F repair design confirmed** · [Issue #160](https://github.com/bluewuxi/family-ledger/issues/160) · [Implementation plan](../plans/2026-12-22-investment-market-calendars.md#stage-f-repair-plan)
 
 The household wants a reliable daily portfolio value even when markets close on different days. A user should be able to see which calendar applies, why a price came from an earlier date and whether a missing price still needs attention.
 
-This document records the agreed product rules. The [existing rollout boundary](2026-12-14-market-closures-design.md#rollout-boundary) and [current snapshot contract](market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) continue to govern production until an authorized change. Local implementation is authorized separately. Activation and historical writes remain outside that authority.
+The design confirmed through December 23 remains the baseline. The [Stage F repair](#stage-f-repair) is required before PROD promotion. Its proposed changes to Kernel sourcing, timing and daily valuation apply only from an approved cutover. The [existing rollout boundary](2026-12-14-market-closures-design.md#rollout-boundary) and [current snapshot contract](market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) remain in force. F2 is authorized for local development and review only. Activation and shared writes remain separate.
+
+## Stage F repair
+
+### One evening job for both funds
+
+Use the NZD unit NAV of the unhedged [Foundation Series US 500 Fund](https://investnow.co.nz/pie-etfs/) (`FS_US_500`) as the sole new reference for [Kernel S&P 500 Unhedged](https://kernelwealth.co.nz/funds/sp-500-unhedged) (`KN_SP500`). Both have unhedged S&P 500 exposure. Fees, distributions and valuation times can differ. Keep Kernel estimates visibly distinct from actual NAVs. The TEST comparison in the [plan](../plans/2026-12-22-investment-market-calendars.md#stage-f-repair-plan) supports this choice but also shows gaps in reference dates.
+
+1. Keep the daily 20:00 `Pacific/Auckland` FundRock job. Retrieve and parse the shared document once, persist each eligible Foundation NAV with its reported date, then derive Kernel estimates from committed US 500 rows in the same invocation. Keep other Foundation outcomes independent. No second download, new schedule, separate Kernel polling or intraday requests.
+2. Remove USF acquisition and fallback for the new regime from the morning standard batch, manual refresh and historical gap recovery. Preserve other securities, FX and daily snapshot schedules. NZX may still supply calendar evidence. It supplies no new Kernel price input.
+3. Track ingestion and estimation outcomes separately. A failed derivation must preserve successful NAV writes and leave durable work for the next evening run, even with an unchanged document. Recheck pending work against stored inputs independently of new inserts. Report real failures. Identical successful replays create no duplicate estimates, revisions or snapshot work.
+4. A manual Kernel actual save remains independent of the evening job. Persist the actual immediately, pair against stored NAVs when possible and reconcile the affected interval without a network call. Resume missing pairs when the exact reference arrives.
+
+### Manual actuals and dated estimates
+
+T is the valuation date. Foundation normally publishes at T+1. Kernel's authenticated dashboard can show the actual NAV **no earlier than T+2** under the joint business calendar. Only an admin enters it manually. The displayed time is indicative. There is no entry deadline, scheduled dashboard access or inference of a missing price from elapsed T+2. A month without entry alone causes no warning, recovery request or blocked snapshot. Estimate availability follows the Foundation observation, independently of T+2.
+
+For each available reference date D from cutover, select the latest effective actual Kernel anchor A on or before D, resolving actual revisions first. Use the same verified NZD FundRock product at A and D. Require exact dates, matching source identity, positive unadjusted actual unit NAVs and unambiguous revisions. Exclude hedged products, buy/sell prices, Adminis substitutions and carried inputs from the ratio.
+
+```text
+Kernel estimate(D) = Kernel actual(A) × Foundation NAV(D) ÷ Foundation NAV(A)
+```
+
+Use [authoritative arithmetic](../data-model.md#financial-values), rounding once half-up to ten decimal places. Keep actual, manual and transaction protections. Record the calculation version, anchor revision, both reference identities, dates and values, estimate kind and acquisition time. No chaining, interpolation or second currency conversion. Keep the newest actual usable even if unpaired. Missing same-date evidence blocks new estimates in that interval. Never bypass it with an older anchor. A later paired anchor starts a new interval.
+
+### Daily valuation and corrections
+
+For a completed ledger day S, both families use the latest eligible value dated on or before S. Preserve [Foundation eligibility](market-data-and-snapshot-recovery.md#formal-snapshot-eligibility). For Kernel accept a verified actual or valid estimate under the applicable rule, with actual precedence on the same date. Exclude superseded intervals and conflicting winners. Keep each holding's own date. Do not require matching dates across holdings.
+
+- On weekdays, weekends and holidays, ordinary publication delay or a skipped file date permits carry. Retain the original date, source and actual/estimated kind in account and family provenance. Never create a price row for a carried day or present a carried return as fresh daily movement. Use the day's own positions, cash, transactions and required FX.
+- A usable carry completes the snapshot without creating a Kernel historical fetch, `HISTORY_UNSUPPORTED` or a retry. Distinguish expected delay from overdue Foundation data, failed processing and unresolved pairing. Surface the latter separately. Missing all eligible prices, unresolved conflicts or required FX still block publication.
+- Late NAVs, reference corrections and actual entries change only dependent estimates and completed snapshots from cutover. A corrected anchor denominator can affect its whole interval up to the next actual. A changed valuation can affect later carries and adjacent daily changes. Use revision-checked invalidation and the next normal maintenance run. Never publish a partially refreshed dependency set. No change means no rewrite.
+
+### Historical boundary
+
+Freeze the valuation-date boundary separately per environment. TEST candidate **2026-12-24** assumes December 23 remains the last protected valuation. Recheck before activation. If later estimates or completed history would be overwritten, stop and review a later boundary. Leave PROD unset. Existing gaps before a revised boundary require a separate decision.
+
+Preserve every earlier estimate, actual, anchor, USF observation, pairing, revision and snapshot. Resolve historical reads and replay by dated configuration, including the October 26 USF evidence. Do not globally replace the old mapping, retire old estimates on a new anchor save or start historical catch-up. Read a pre-cutover actual and matching Foundation NAV as calibration evidence only. Clip all resulting writes to the new interval. Reject operations that would change protected history, including backdated entry. Guard late corrections and retries at the write boundary.
+
+Example for the proposed TEST boundary: if December 23 is the last eligible price for each fund, use those values for December 24 and 25 until newer eligible inputs arrive. The final valid legacy estimate may carry unchanged across the boundary without fetching USF or serving as an anchor. A late December 24 NAV can update December 24 and dependent days. If the next NAV is December 29, it cannot fill December 24 or 25. December 23 and the 14 repaired dates remain unchanged.
 
 ## Instrument configuration
 
@@ -50,7 +89,7 @@ Add reviewed SSE coverage independently of SZSE. An unknown venue, conflicting m
 | Foundation Series Total World | `FS_TOTAL_WORLD` | `FS_TOTAL_WORLD` | `NYSE_ARCA` | US and NZ |
 | Kernel S&P 500 | `KN_SP500` | `USF.NZ` | `NYSE_ARCA` | US and NZ |
 
-These are the initial configuration targets, not a permanent symbol allowlist. Configure only existing, verified rows. Total World participates because the underlying fund is US-listed. Its constituent countries add no calendars. Preserve Foundation's INVESTNOW platform and FundRock source. Resolve the applicable NZ publication calendar separately. Kernel keeps its KERNEL platform and NZX reference. The user confirmed the underlying codes above for both environments. Verify row identities before applying them. A generic US market label cannot substitute for a verified venue. Do not infer a fund's NZ business-day convention solely from its platform name.
+These are the initial configuration targets, not a permanent symbol allowlist. Configure only existing, verified rows. Total World participates because the underlying fund is US-listed. Its constituent countries add no calendars. Preserve Foundation's INVESTNOW platform and FundRock source. Resolve the applicable NZ publication calendar separately. Kernel retains its KERNEL platform. USF.NZ in this table identifies the legacy reference only. After cutover resolve the Foundation reference separately from the publication calendar. The user confirmed the underlying codes above for both environments. Verify row identities before applying them. A generic US market label cannot substitute for a verified venue. Do not infer a fund's NZ business-day convention solely from its platform name.
 
 Current configuration alone cannot reproduce earlier settings. Restrict historical exceptions to approved dates and versioned input mappings. Review affected dates before changing an active calendar mapping. If a change would reinterpret past snapshots, preserve the prior rule for replay and require a reviewed effective date before enabling it. Lag changes affect publication expectations and eligible direct-source retries only.
 
@@ -58,22 +97,22 @@ Current configuration alone cannot reproduce earlier settings. Restrict historic
 
 The user confirmed the following expected publication times. Use `Pacific/Auckland` for both 19:00 expectations, including daylight saving. Keep the clock and zone in the source rules. These are planning estimates. Actual source evidence determines availability.
 
-| Product | Actual NAV expectation | Existing acquisition path to preserve |
+| Product | Actual NAV expectation | Acquisition under the proposed repair |
 | --- | --- | --- |
 | Foundation Series US 500, NASDAQ 100 and Total World | Lag 1, T+1 around 19:00 | The daily 20:00 Auckland `fundrock` job checks the shared NAV document. |
-| Kernel S&P 500 | Lag 2, T+2 around 19:00 | Actual unit prices are entered manually as anchors. The `standard` job retrieves NZX USF NTA for estimates at 06:10 Asia/Shanghai, Tuesday through Saturday (11:10 NZDT or 10:10 NZST). |
+| Kernel S&P 500 | Lag 2, dashboard availability from T+2 at the earliest | Manual actual entry only. The 20:00 FundRock job derives estimates when eligible US 500 inputs exist. |
 
-Kernel has no configured public actual-NAV feed. T+2 describes the expected availability of a manually observable value. It must never delay, suppress or reschedule USF retrieval, anchor pairing, estimate generation or use of a valid estimate. A missing manual entry alone cannot establish a provider outage. Keep Kernel out of the FundRock batch and both fund families out of intraday quote polling. The combined calendars still govern expected actual publication for both families.
+Keep both families out of intraday polling. The joint calendars govern publication planning. The [manual actual rules](#manual-actuals-and-dated-estimates) govern Kernel.
 
-Start from the valuation date T. Count eligible days after T, skipping weekends and full closures in either applicable market. T+0 adds no waiting day. Market close confirmation, source publication times and update permissions still apply. Zero never guarantees a same-day price, enables intraday fund quotes or changes a manual instrument into an automatic target. A time-zone change alone adds no lag day. For US Monday 2026-12-21, expect Foundation on December 22 at 19:00 and Kernel actual NAV on December 23 at 19:00 Auckland time. Both retain December 21 as their valuation date. If T is Friday and Monday is closed in either market, the next two jointly open days determine T+1 and T+2. Unknown coverage cannot justify suppressing retrieval. Accept earlier eligible data.
+Start from the valuation date T. Count eligible days after T, skipping weekends and full closures in either applicable market. T+0 adds no waiting day. Market close confirmation, source publication times and update permissions still apply. Zero never guarantees a same-day price, enables intraday fund quotes or changes a manual instrument into an automatic target. A time-zone change alone adds no lag day. For US Monday 2026-12-21, expect Foundation on December 22 at 19:00 and Kernel dashboard availability no earlier than December 23 Auckland time. Both retain December 21 as their valuation date. If T is Friday and Monday is closed in either market, the next two jointly open days determine T+1 and T+2. Unknown coverage cannot justify suppressing retrieval. Accept early eligible Foundation releases.
 
 ## Price requests
 
 | Path | Rule |
 | --- | --- |
 | Dashboard, holdings, account detail and their refresh actions | Exclude `mutual_fund` from intraday requests and cached intraday winners. Use the latest eligible stored NAV or approved estimate through the requested date, show its actual date and price kind, and show unavailable when missing. Listed instruments can refresh when their source supports it. |
-| Scheduled or admin source acquisition | Use lag only for redundant early checks of directly published prices and their overdue diagnostics. Preserve scheduled FundRock checks, independent USF NTA acquisition, late releases, corrections and explicit authorized retrieval. |
-| Daily snapshot | Keep the existing bulk lookup for distinct held instruments per ledger date. Apply formal eligibility independently of current display values. A missing required open-day input stays pending even during expected lag. |
+| Scheduled or admin source acquisition | Use lag only for redundant early checks of directly published prices and their overdue diagnostics. Preserve scheduled FundRock checks, dependent Kernel estimation, late releases, corrections and explicit authorized retrieval. |
+| Daily snapshot | Keep the existing bulk lookup for distinct held instruments per ledger date. Apply formal eligibility independently of current display values. Eligible fund carry satisfies the daily requirement. Other missing required inputs stay pending. |
 | Historical recovery | Skip verified non-sessions and already satisfied requests. Retain a supported predecessor lookup, genuine gaps, correction checks and failure history. |
 
 Deduplicate equivalent requests within the authorized scope, combine consecutive history ranges for one security where supported and parse a shared FundRock document once. Keep distinct provider, venue, symbol, currency, query kind and date requirements separate. Preserve per-instrument outcomes, retry limits, cache freshness and partial success. Consider native multi-symbol requests or bounded parallel provider work only after capability and workload checks. No new external source or schedule is required.
@@ -84,13 +123,13 @@ Keep four dates distinct under the [time policy](../time-policy.md). The ledger 
 
 1. **Select the actual winner.** Preserve source precedence, currency, symbol, price kind and adjustment checks. An eligible exact-date price wins, including on an expected publication holiday. Never discard a newer disqualifying winner to expose an older convenient row.
 2. **Determine what the closure explains.** A closed publication day can delay an earlier valuation. It does not by itself prove that a valuation was skipped. Map each product's US session, NZ publication day and provider valuation label using reviewed source evidence. Missing evidence leaves the ordinary eligibility rule in force. Continue collecting late data and corrections.
-3. **Apply the correct price rule.** A listed closure can use only the immediately preceding open session's eligible unadjusted, non-estimated close. For a fund with a verified non-valuation day, use the immediately preceding eligible valuation session under its product rule. Walk back across evidenced closures and weekends, including year boundaries. Stop at unknown coverage or a missing required open day.
+3. **Apply the correct price rule.** A listed closure can use only the immediately preceding open session's eligible unadjusted, non-estimated close. Apply [daily fund valuation](#daily-valuation-and-corrections) first where eligible. For other funds with a verified non-valuation day, use the immediately preceding eligible valuation session under its product rule. Walk back across evidenced closures and weekends, including year boundaries. Stop at unknown coverage or a missing required open day.
 4. **Rebuild the ledger day.** Use that day's real positions, transactions, cash and required FX with authoritative arithmetic. Preserve existing weekend behavior. Publish only a complete result under the revision guard. Record the actual input date, source, price kind, affected market(s) and rule version for any new closure carry. Keep the ledger date unchanged.
 
 ### Source safeguards
 
 - **Foundation.** Preserve the [FundRock as-of rule](../data-model.md#portfolio-valuation-snapshots) and `FUND_NAV_AS_OF` provenance even outside holidays. An Adminis import keeps its identity. Any new narrowly scoped closure treatment for an Adminis winner needs an explicit contract decision before use. Prefer a verified dated input. Never relabel a price or silently extend the FundRock exception.
-- **Kernel.** Treat T+2 as expected publication lag, never as automatic permission to carry or a fixed two-calendar-day date shift. The [USF announcement title date](../time-policy.md) remains the Kernel valuation date. A verified skipped session may use a valid prior actual anchor or eligible version-2 estimate of its original kind. Preserve root precedence, pairing and blocked intervals. Never manufacture an NTA.
+- **Kernel.** Use the [dated boundary](#historical-boundary). Before cutover retain the existing same-date USF rules, blocked intervals and only the explicit historical exception below. From cutover use the [Foundation ratio](#manual-actuals-and-dated-estimates) and preserve price kind when carrying.
 - **Recovery.** Avoid requesting a close for a verified closed session. Seek a missing required predecessor when supported. Preserve outstanding source failures, retry history and newer repair tokens. A zero-work retry says nothing about coverage. Do not suppress real failures or remove pending rows manually.
 
 ## Historical scope
@@ -127,13 +166,13 @@ The [TEST comparison](../plans/2026-12-22-investment-market-calendars.md#stage-a
 
 ### Recovery and acceptance for issue 160
 
-The [recovery plan](../plans/2026-12-22-investment-market-calendars.md#separately-authorized-historical-recovery) covers stages A, D, E and F. Stage B is cancelled. Stage C (the December 22 Kernel estimate) is deferred. Neither that date nor later pending dates count toward the 13 historical dates. Keep their causes visible separately. A future Foundation S&P 500 reference is outside this issue.
+The [recovery plan](../plans/2026-12-22-investment-market-calendars.md#separately-authorized-historical-recovery) tracks the 13 historical dates separately from the December 22 Kernel repair. Stage B is cancelled. TEST completed C, D and E. Services resumed but the December 24 and 25 gaps keep F open. Require the [Stage F repair](#stage-f-repair) and renewed TEST acceptance before considering PROD.
 
 | Stage | Approval boundary and acceptance evidence |
 | --- | --- |
 | D · Read-only comparison | Evaluate all 13 dates under current and proposed rules at one consistent input revision. Explain each account and family delta, including daily changes, month boundaries, trends and currency conversion. Distinguish missing headers, unavailable results and unchanged dates. Keep unresolved inputs blocked. |
 | E · Targeted recovery | After separate authorization, replace only approved, changed snapshots with complete evidence. Preserve original transactions, prices, anchors, exchange rates, dates, sources and failure history. Require 13 available dates, zero pending among those 13 and no unrelated changes. An unchanged replay must produce zero additional writes. |
-| F · Service restoration | After separate authorization, restore price processing first and snapshot maintenance second. Verify **one complete normal scheduled cycle per environment** with relevant price runs and subsequent snapshot processing. No retries, new pending entries or rewrites for unchanged target dates. A dry run, manual replay or skipped schedule cannot count. |
+| F · Scheduled acceptance | Verify one complete normal scheduled cycle per environment after repair, from evening ingestion and derivation through morning FX, prices and snapshots. Require no failures, retries, missing completed dates, pending dates or repeated writes to unchanged history. A final successful retry, dry run or manual replay cannot count. |
 
 Before restoring either writer, check whether its normal recovery path could process deferred or unrelated history. Keep it isolated if that work cannot be excluded within authorization. Record genuine publication delays separately from closures. One successful cycle is sufficient. A failed or incomplete observation leaves acceptance open. Close the issue only after independently documented TEST and subsequently authorized PROD acceptance. This design does not activate either environment.
 

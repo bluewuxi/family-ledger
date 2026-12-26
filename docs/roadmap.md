@@ -2,7 +2,7 @@
 
 ## Fund calendars and request efficiency
 
-[Issue #160](plans/2026-12-22-investment-market-calendars.md) has a TEST calendar rollout and local Stage A historical rules. TEST reconciliation and targeted publication of the 13 dates are complete. Stage F still requires protected restoration and one complete normal cycle. TEST price and snapshot writers remain held. December 22 is deferred. PROD remains separate.
+[Issue #160](plans/2026-12-22-investment-market-calendars.md#stage-f-repair-plan) completed TEST A, C, D and E. The restored schedules exposed pending Kernel dates on December 24 and 25. The local F2 repair awaits review. TEST activation, recovery and scheduled acceptance remain open. PROD promotion is blocked.
 
 See the [AI-native workflow optimization roadmap](roadmaps/ai-native-workflow-optimization.md) for Phase 6 priorities. The [cross-layer baseline](evaluations/2026-12-15-ai-native-workflow-evaluation.md) and [mobile UI field evaluation](evaluations/2026-12-17-mobile-ui-workflow-evaluation.md) document the evidence so far. The mobile refinement and its follow-up repair count as one product case.
 

@@ -319,8 +319,43 @@ async function main(): Promise<void> {
     const beforeRollback=sql("select export_ledger_backup()::text");
     assert.throws(()=>sql("begin;"+newRefresh(pairedSeptember,october)+";select 1/0;commit;"),/division by zero/);
     assert.equal(sql("select export_ledger_backup()::text"),beforeRollback);
+    sql("alter table portfolio_snapshot_headers add column snapshot_date date, add column is_available boolean; create table snapshot_pending_dates(snapshot_date date)");
+    sql("alter table instruments add column underlying_exchange text, add column price_publication_lag smallint default 1");
+    sql(readFileSync("supabase/migrations/20261226090000_kernel_foundation.sql","utf8"));
     const amended=pairedSeptember.map((a:Record<string,unknown>)=>a.anchor_date==="2026-09-30"?{...a,proxy_close:"23.8",announcement_id:480924,published_at:"2026-09-30T22:00Z"}:a);
     sql(newRefresh(amended));assert.throws(()=>sql(newRefresh(pairedSeptember)),/Stale.*NTA/);
+    sql(`update instruments set price_update_enabled=true where id='${instrumentId}'`);
+    const fsId = sql(`insert into instruments(symbol,short_name,name,market_region,exchange,currency,asset_type,price_source,price_source_symbol,price_update_enabled)
+      values('FS_US_500','FS','Foundation','NZ','INVESTNOW','NZD','mutual_fund','custom','FS_US_500',true) returning id`);
+    const history = () => sql(`select jsonb_agg(to_jsonb(p) order by id) from instrument_prices p where instrument_id='${instrumentId}' and price_date<'2026-12-24'`);
+    const frozen = history();
+    sql(`insert into instrument_prices(instrument_id,price_date,close_price,currency,provider,source_symbol,is_adjusted,is_estimated,fetched_at)
+      select '${fsId}',max(anchor_date),2,'NZD','FundRock','FS_US_500',false,false,now() from kernel_price_anchors where instrument_id='${instrumentId}';
+      update kernel_nta_refresh_state set pending_snapshot_from=null`);
+    sql(`update kernel_nta_refresh_state set foundation_from='2026-12-24',foundation_id='${fsId}' where instrument_id='${instrumentId}'`);
+    const addNav = (day:string,value:number) => sql(`insert into instrument_prices(instrument_id,price_date,close_price,currency,provider,source_symbol,is_adjusted,is_estimated,fetched_at)
+      values('${fsId}','${day}',${value},'NZD','FundRock','FS_US_500',false,false,now())`);
+    const derive = () => sql("select reconcile_kernel_foundation()");
+    const actual = (day:string) => sql(`select save_kernel_actual_anchor('${instrumentId}','${day}',5,'Dashboard',2,'${actor}',now())`);
+    assert.throws(()=>actual("2026-12-23"),/Protected Kernel/);
+    assert.throws(()=>sql(newRefresh(amended)),/Legacy reference/);
+    assert.throws(()=>sql("update instrument_prices set price_date='2026-12-27' where provider='FundRock'"),/Cannot move/);
+    assert.throws(()=>sql("update kernel_nta_refresh_state set foundation_from='2026-12-23'"),/Frozen/);
+    assert.equal(JSON.parse(actual("2026-12-24")).pending_snapshot_from,null);
+    addNav("2026-12-29",3);
+    assert.equal(derive(),"0");
+    addNav("2026-12-24",2);
+    assert.equal(derive(),"1");
+    assert.equal(derive(),"0");
+    assert.equal(sql("select close_price from instrument_prices where provider='Kernel Estimate (Foundation US 500)'"),"7.5000000000");
+    assert.throws(()=>sql("update instrument_prices set close_price=1 where provider='Kernel Estimate (Foundation US 500)'"),/Unverified/);
+    assert.equal(sql("select value->>'pairing_status' from jsonb_array_elements(list_kernel_nta_anchors()) where value->>'anchor_date'='2026-12-24'"),"paired");
+    sql("update instrument_prices set close_price=4 where provider='FundRock' and price_date='2026-12-24'");
+    assert.equal(derive(),"1");
+    assert.equal(sql("select close_price from instrument_prices where provider='Kernel Estimate (Foundation US 500)'"),"3.7500000000");
+    actual("2026-12-29");
+    assert.equal(sql("select count(*) from instrument_prices where provider='Kernel Estimate (Foundation US 500)'"),"0");
+    assert.equal(history(),frozen);
     console.log("Kernel price-estimation database verification: success");
   } finally {
     if (started) {

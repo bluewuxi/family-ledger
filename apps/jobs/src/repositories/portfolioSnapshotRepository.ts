@@ -411,11 +411,11 @@ export async function getSnapshotWriteRevision(): Promise<string> {
   return data;
 }
 
-export async function loadKernelClosureEvidence() {
+export async function loadKernelClosureEvidence(legacy = true) {
   const db = await getSupabaseAdmin();
   const [anchors, states] = await Promise.all([
-    db.rpc("list_kernel_nta_anchors"),
-    db.from("kernel_nta_refresh_state").select("instrument_id,nta_observations")
+    legacy ? db.rpc("list_kernel_nta_anchors") : { data: [], error: null },
+    db.from("kernel_nta_refresh_state").select(legacy ? "instrument_id,nta_observations,foundation_from,foundation_dirty_from" : "instrument_id,foundation_from,foundation_dirty_from").returns<Record<string, unknown>[]>()
   ]);
   if (anchors.error || states.error || !Array.isArray(anchors.data) || !states.data) {
     throw new Error("Failed to load Kernel closure evidence.");

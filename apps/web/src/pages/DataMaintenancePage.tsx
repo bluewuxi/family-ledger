@@ -886,6 +886,7 @@ function MaintenanceContent({ selectedScope, isAdmin }: { selectedScope: boolean
 
   function renderKernelDrawer() {
     const latestAnchor = kernelAnchors.find(anchor => !anchor.derivedFromAnchorId) ?? null;
+    const foundation = latestAnchor?.foundationFrom;
     const kernelSource = dataSources.find((source) => source.key === "kernel_estimate") ?? null;
     return (
       <Drawer
@@ -904,13 +905,18 @@ function MaintenanceContent({ selectedScope, isAdmin }: { selectedScope: boolean
             <h3>{t("estimateMethod")}</h3>
             <dl className="detail-grid">
               <div><dt>{t("targetFund")}</dt><dd>Kernel S&P 500 (Unhedged)</dd></div>
-              <div><dt>{t("proxyInstrument")}</dt><dd>{t("proxyDescription")}</dd></div>
+              <div><dt>{t("proxyInstrument")}</dt><dd>{foundation ? "Foundation Series US 500 (NZD)" : t("proxyDescription")}</dd></div>
               <div><dt>{t("currentStatus")}</dt><dd>{kernelSource ? formatSourceStatus(kernelSource.status) : "-"}</dd></div>
               <div><dt>{t("latestAnchor")}</dt><dd>{latestAnchor ? calendarDate(latestAnchor.anchorDate) : t("notConfigured")}</dd></div>
               <div><dt>{t("latestActualPrice")}</dt><dd>{latestAnchor ? formatDisplayPrice(latestAnchor.kernelUnitPrice) : "-"}</dd></div>
             </dl>
-            <p className="form-hint">{t("estimateFormula")}</p>
-            <p className="form-hint">{t("estimateDates")}</p>
+            <p className="form-hint">{t(foundation ? "foundationFormula" : "estimateFormula")}</p>
+            <p className="form-hint">{foundation ? t("foundationDates", { date: calendarDate(foundation) }) : t("estimateDates")}</p>
+            {foundation && latestAnchor?.referenceDate && <p className="form-hint">
+              {t("referenceAsOf", { date: calendarDate(latestAnchor.referenceDate) })}
+            </p>}
+            {foundation && latestAnchor?.referenceOverdue && <p role="status">{t("referenceOverdue")}</p>}
+            {foundation && !latestAnchor?.foundationNav && <p role="status">{t("pendingPairing")}</p>}
             <p className="form-hint">{t("estimateLimit")}</p>
           </section>
 
@@ -953,8 +959,11 @@ function MaintenanceContent({ selectedScope, isAdmin }: { selectedScope: boolean
                     <tr key={anchor.id}>
                       <td>{calendarDate(anchor.anchorDate)}</td>
                       <td className="numeric-cell">{formatDisplayPrice(anchor.kernelUnitPrice)}</td>
-                      <td>{anchor.proxyPriceDate ? calendarDate(anchor.proxyPriceDate) : anchor.pairingStatus === "paired" ? t("pairedReference") : t("pendingPairing")}</td>
-                      <td className="numeric-cell">{anchor.proxyClose === null ? "—" : t("proxyValue", { value: formatDisplayPrice(anchor.proxyClose), type: anchor.proxyValueType === "nta" ? t("nta") : t("historicalOpen") })}</td>
+                      <td>{anchor.foundationFrom && anchor.anchorDate >= anchor.foundationFrom && anchor.foundationNav ? calendarDate(anchor.anchorDate)
+                        : anchor.proxyPriceDate ? calendarDate(anchor.proxyPriceDate) : anchor.pairingStatus === "paired" ? t("pairedReference") : t("pendingPairing")}</td>
+                      <td className="numeric-cell">{anchor.foundationFrom && anchor.anchorDate >= anchor.foundationFrom && anchor.foundationNav
+                        ? t("proxyValue", { value: formatDisplayPrice(anchor.foundationNav), type: "FS_US_500" })
+                        : anchor.proxyClose === null ? "—" : t("proxyValue", { value: formatDisplayPrice(anchor.proxyClose), type: anchor.proxyValueType === "nta" ? t("nta") : t("historicalOpen") })}</td>
                       <td>{formatDateTime(anchor.createdAt)}</td>
                     </tr>
                   ))}

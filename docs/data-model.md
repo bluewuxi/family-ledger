@@ -97,6 +97,8 @@ Transactions are entered through the Lambda API and always reference an account 
 
 ## Market Data Foundation
 
+For [activated Foundation references](specs/2026-12-22-investment-market-calendars-design.md#historical-boundary), `kernel_nta_refresh_state` carries a frozen `foundation_from` and `foundation_id`, a dirty interval and exact calculation evidence by date. Legacy USF fields remain replay metadata. Only the newest applicable actual root and two exact matching FundRock unit prices qualify. The SQL writer derives NZD estimates once at ten decimals, records evidence changes and rejects legacy refreshes. Pre-boundary prices are protected. A dirty interval blocks mixed publication. Restore under [format 18](operations/backup-restore.md#kernel-foundation-reference-format-18). The USF writer description below applies before activation.
+
 The canonical valuation currency for stored market data is USD.
 
 `exchange_rates` stores provider-supplied calendar-date rates as:

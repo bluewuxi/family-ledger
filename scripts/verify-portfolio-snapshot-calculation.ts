@@ -349,6 +349,26 @@ assert.equal(fundCarry.accounts.find(row => row.accountId === "account-b")?.warn
 assert.equal(fundCarry.marketValueUsd, "234.200000");
 assert.deepEqual(withSnapshotEligibility(fundCarry, { holdings, instruments: fundInstruments, prices: fundPrices, fxRates: rates }), fundCarry,
   "Repeated ordinary historical calculation must keep the actual NAV date without duplicate notices");
+const kernelCarry = (day: string, refDate: string, legacy: boolean, enabled = true) => {
+  const kernelPrices = [{ ...price("estimate", "nzd-security", refDate, "39", "NZD",
+    legacy ? "Kernel Estimate (USF NTA)" : "Kernel Estimate (Foundation US 500)"),
+    sourceSymbol: legacy ? "USF.NZ" : "FS_US_500", isEstimated: true, isAdjusted: false }];
+  const input = { holdings: holdings.filter(row => row.instrumentId === "nzd-security"),
+    instruments: fundInstruments.map(i => ({ ...i, priceSource: "kernel_estimate" as const })),
+    prices: kernelPrices, fxRates: rates, evidence: { anchors: [], states: enabled
+      ? [{ instrument_id: "nzd-security", foundation_from: "2026-12-24" }] : [] } };
+  return calculateEligibleSnapshot({ ...input, accounts, snapshotDate: day,
+    prices: [...kernelPrices, { ...kernelPrices[0], id:"earlier",priceDate:"2026-12-22",closePrice:"35" }] });
+};
+assert.equal(kernelCarry("2026-12-24","2026-12-23",true,false).publicationStatus,"pending");
+assert.equal(kernelCarry("2026-12-24","2026-12-23",true).publicationStatus,"ready");
+assert.equal(kernelCarry("2026-12-25","2026-12-24",false).warnings.find(w => w.code === "FUND_NAV_AS_OF")?.priceKind,"estimate");
+assert.equal(kernelCarry("2026-12-25","2026-12-24",true).publicationStatus,"pending");
+assert.equal(kernelCarry("2026-12-25","2026-12-29",false).publicationStatus,"pending");
+for (const day of ["2026-12-24","2026-12-25"]) {
+  assert.equal(kernelCarry(day,"2026-12-23",true).dailyChangeUsd,"0.000000");
+}
+assert.equal(kernelCarry("2027-01-29","2026-12-29",false).publicationStatus,"ready");
 const historicalFundCases = [
   { snapshotDate: "2026-06-01", navDate: "2026-05-29" },
   { snapshotDate: "2026-07-10", navDate: "2026-07-09" },

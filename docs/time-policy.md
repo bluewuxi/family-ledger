@@ -1,5 +1,7 @@
 # Date and Time Policy
 
+For the [dated Kernel rule](specs/2026-12-22-investment-market-calendars-design.md#manual-actuals-and-dated-estimates), T+2 is the earliest authenticated dashboard publication day. Manual entry has no deadline. After activation, the 20:00 Auckland check derives estimates on the Foundation valuation date even when acquired later. Retain the original USF convention for legacy evidence.
+
 This document owns cross-layer date/time conventions for API, jobs, shared calculations, and UI defaults/display. Persistence-specific market-data and snapshot behavior belongs in the [data model](data-model.md#market-data-foundation); Scheduler configuration and event context belong in [deployment](deployment.md#scheduled-jobs).
 
 ## Instants and calendar dates

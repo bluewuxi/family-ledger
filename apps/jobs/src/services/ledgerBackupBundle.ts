@@ -1,13 +1,13 @@
 import { marketCalendars } from "@family-ledger/shared";
-import { validateKernelAnchorRestore } from "./kernelAnchorRestore";
+import { validateFoundationRestore, validateKernelAnchorRestore } from "./kernelAnchorRestore";
 import { validateBackupFinancialValues } from "./backupFinancialValues";
 import { accountLast4, sanitizeSpendingMetadata } from "@family-ledger/shared";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { LEDGER_BACKUP_TABLES, type LedgerBackupRows, type LedgerBackupTableName } from "../repositories/ledgerBackupRepository";
 
-export const LEDGER_BACKUP_VERSION = 17;
-export const LEDGER_BACKUP_MIGRATION_HIGH_WATER_MARK = "20261223090000_fund_calendars";
+export const LEDGER_BACKUP_VERSION = 18;
+export const LEDGER_BACKUP_MIGRATION_HIGH_WATER_MARK = "20261226090000_kernel_foundation";
 const HASH_ALGORITHM = "sha256";
 const JSON_SERIALIZATION = "stable-json-v1";
 
@@ -26,7 +26,7 @@ export interface LedgerBackupExternalDependencies {
 }
 
 export interface LedgerBackupManifest {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof LEDGER_BACKUP_VERSION;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | typeof LEDGER_BACKUP_VERSION;
   backupKind: "postgres_public_ledger";
   environment: string;
   generatedAt: string;
@@ -155,7 +155,7 @@ export function createLedgerBackupObject(input: {
 }
 
 export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, LEDGER_BACKUP_VERSION].includes(payload.manifest.version)) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, LEDGER_BACKUP_VERSION].includes(payload.manifest.version)) {
     throw new Error(`Unsupported backup version: ${String(payload.manifest.version)}.`);
   }
 
@@ -381,8 +381,21 @@ export function prepareLedgerRestoreRows(payload: LedgerBackupPayload, identityM
     ...(value as Record<string, unknown>), nta_mapping_version: 1
   }));
   validateKernelAnchorRestore(rows.kernel_price_anchors);
+  for (const p of rows.instrument_prices as Record<string,unknown>[]) {
+    if (p.provider === "Kernel Estimate (Foundation US 500)" && (payload.manifest.version < 18 ||
+      (rows.kernel_nta_refresh_state as Record<string,unknown>[]).filter(s =>
+        s.instrument_id === p.instrument_id && s.foundation_from).length !== 1)) {
+      throw new Error("Missing or ambiguous Kernel Foundation state.");
+    }
+  }
   rows.kernel_nta_refresh_state = rows.kernel_nta_refresh_state.map(value => {
     const state = value as Record<string, unknown>;
+    if (payload.manifest.version < 18) {
+      Object.assign(state, { foundation_from: null, foundation_id: null, foundation_dirty_from: null, foundation_basis: {} });
+    }
+    if (!state.foundation_basis || typeof state.foundation_basis !== "object" || Array.isArray(state.foundation_basis)
+      || Boolean(state.foundation_from) !== Boolean(state.foundation_id)) throw new Error("Invalid Kernel Foundation state.");
+    validateFoundationRestore(state,rows.instrument_prices,rows.kernel_price_anchors);
     if (payload.manifest.version < 14) return { ...state, nta_observations: {} };
     if (!state.nta_observations || typeof state.nta_observations !== "object" || Array.isArray(state.nta_observations)) {
       throw new Error("Invalid Kernel NTA observations.");

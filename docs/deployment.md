@@ -100,7 +100,7 @@ These legacy deploy-aws.ts commands are retired in the rebuilt lineage and must 
 
 ## Scheduled Jobs
 
-[Fund calendars](plans/2026-12-22-investment-market-calendars.md) require schema-first rollout under separate authorization. Preserve the Tuesday–Saturday 06:10 Shanghai standard USF run, 06:30 snapshot and daily 20:00 Auckland FundRock check. The expected 19:00 actual NAV time creates no invocation.
+[Fund calendars](plans/2026-12-22-investment-market-calendars.md) require schema-first rollout under separate authorization. Keep the Tuesday–Saturday 06:10 Shanghai standard job, 06:30 snapshot and daily 20:00 Auckland FundRock check. After [dated activation](specs/2026-12-22-investment-market-calendars-design.md#stage-f-repair), remove USF from standard acquisition and derive Kernel in the FundRock invocation. Require [format 18](operations/backup-restore.md#kernel-foundation-reference-format-18) schema and aligned writers first. The expected 19:00 actual NAV time creates no invocation.
 
 This section documents configured default schedules and retry policy. Release activation is tracked separately in the [PROD contract](prod-auto-deployment.md); activation/configuration checks are recorded in the [PROD schedules/domain receipt](releases/2026-12-08-prod-schedules-and-domains.md). Actual five-task execution is verified by the [December 9 read-only observation](releases/2026-12-09-isolation-runtime-acceptance.md#prod-scheduled-execution), including snapshot success after retries. Thirteen user-confirmed historical holiday dates remain pending and untouched; invocation success does not certify historical completeness.
 

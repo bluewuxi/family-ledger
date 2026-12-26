@@ -60,6 +60,7 @@ export async function exportLedgerTables(input: { excludedJobRunId?: string | nu
   if ((data as Record<string, unknown>)._kernel_anchor_schema !== "independent-actual-v1") throw new Error("Backup exporter requires independent Kernel actual anchors migration.");
   if ((data as Record<string, unknown>)._kernel_nta_mapping !== "same-date-v2") throw new Error("Backup exporter requires same-date Kernel NTA migration.");
   if ((data as Record<string, unknown>).__investment_groups_encoding !== "purpose-revisions-v1") throw new Error("Backup exporter requires investment groups migration.");
+  if ((data as Record<string, unknown>)._kernel_foundation !== "dated-v1") throw new Error("Backup exporter requires dated Kernel references.");
   return normalizeLedgerBackupRows(data);
 }
 

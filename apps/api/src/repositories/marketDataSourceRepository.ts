@@ -1,5 +1,5 @@
 import { logDependencyError } from "../utils/errorLogging";
-import { kernelNtaRpcArguments, type KernelNtaPlan } from "@family-ledger/shared";
+import { kernelNtaRpcArguments, isFoundationOverdue, type KernelNtaPlan } from "@family-ledger/shared";
 import type {
   CurrencyCode,
   CreateKernelPriceAnchorInput,
@@ -26,6 +26,11 @@ interface KernelInstrumentRow {
 interface KernelAnchorRow {
   nta_mapping_version: number;
   proxy_value_type: "open" | "nta" | "pending";
+  foundation_from?: string | null;
+  foundation_nav?: string | null;
+  reference_date?: string | null;
+  reference_exchange?: string | null;
+  reference_lag?: number;
   pairing_status: "pending" | "paired";
   actual_source: string | null;
   actual_price_precision: number | null;
@@ -135,6 +140,9 @@ function mapKernelAnchor(row: KernelAnchorRow): KernelPriceAnchor {
     instrumentId: row.instrument_id,
     anchorDate: row.anchor_date,
     kernelUnitPrice: row.kernel_unit_price,
+    foundationFrom: row.foundation_from, foundationNav: row.foundation_nav,
+    referenceDate: row.reference_date,
+    referenceOverdue: row.foundation_from ? isFoundationOverdue(row.reference_date, row.reference_exchange, row.reference_lag, new Date()) : undefined,
     proxySymbol: row.proxy_symbol,
     proxyCurrency: row.proxy_currency,
     proxyClose: row.proxy_close,
