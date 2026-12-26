@@ -1,8 +1,8 @@
 # Fund classification, investment calendars and price acquisition implementation plan
 
-**Status:** Approved for local F3.1 development and review, 2026-12-26 · [Issue #160](https://github.com/bluewuxi/family-ledger/issues/160) · [Confirmed design](../specs/2026-12-22-investment-market-calendars-design.md#stage-f-repair)
+**Status:** Approved for P6.1 local commit and read-only TEST preflight, 2026-12-27 · [Issue #160](https://github.com/bluewuxi/family-ledger/issues/160) · [Confirmed design](../specs/2026-12-22-investment-market-calendars-design.md#stage-f-repair)
 
-Branch `task/historical-market-closures` started from `main` at `6d5df6bb985e7ca347c297e833d1430b65195fa7`. Review baseline `8aa2deef9212893550d44b64c3076b06ccea9c29`. F2 was accepted. F3.1 covers the migration gate, focused verification and independent review. No commit, publication, deployment or shared changes. Earlier implementation and delivery decisions do not extend to this repair. Keep #160 open and PROD promotion blocked.
+Branch `task/historical-market-closures` started from `main` at `6d5df6bb985e7ca347c297e833d1430b65195fa7`. Review baseline `8aa2deef9212893550d44b64c3076b06ccea9c29`. TEST completed F3.7. PROD completed P5. P6 replay acceptance remains open. Keep #160 open. The operator released the manual write pause. No publication or environment changes are authorized.
 
 ## Stage F repair plan
 
@@ -32,7 +32,7 @@ The local [migration](../../supabase/migrations/20261226090000_kernel_foundation
 
 Two independent reviews covered financial timing, partial failure, revision handling, history and restoration. Corrections protect both sides of moved inputs, freeze mappings, retain combined legacy and current evidence in batch writes, avoid repeated daily movement, use one snapshot repair queue and preserve the exact reference basis. Format 18 restores prices before reference state, checks active identities and effective roots, and preserves JSON null retirements. Follow-up review found no outstanding blocker in those changes.
 
-Verification uses synthetic fixtures only. The disposable restore covered all 36 tables, rollback and exact re-export with active and retired estimates. Source acquisition, snapshot revision, signed snapshot, group and numeric backup database checks passed locally. Earlier TEST observations are historical evidence only. No environment has activated this repair. Authenticated bilingual, dual-theme five-viewport acceptance and the live 14-date comparison remain open.
+Verification uses synthetic fixtures only. The disposable restore covered all 36 tables, rollback and exact re-export with active and retired estimates. Source acquisition, snapshot revision, signed snapshot, group and numeric backup database checks passed locally. Earlier TEST observations are historical evidence only. At F2 neither environment was active. F3.7 subsequently verified protected TEST history. Authenticated bilingual, dual-theme five-viewport acceptance remains separate.
 
 ### F3 · Separately authorized TEST activation and recovery
 
@@ -50,7 +50,7 @@ F2 is accepted for review handoff. Local development, focused verification and i
 
 **Local verification, December 26.** The registered deployment and documentation checks passed, as did lint, typecheck, build and whitespace review. A disposable Git repository covered 101 entries beyond the old compressed size ceiling, with a 40-byte approval. Simulated lock tests covered migration record changes, disappearance and read failure. Independent review verified the gate, compatibility, failure handling and operator instructions. Follow-up found no material blocker. Infrastructure concurrency remains procedural by user decision. No external approval was written and no live release was exercised.
 
-#### F3.2 through F3.7 · Pending separate authority
+#### F3.2 through F3.7 · Completed on TEST
 
 | Stage | Scope and stop condition |
 | --- | --- |
@@ -69,7 +69,47 @@ Preview the affected dates and dependent changes at one revision. Require zero c
 
 Observe a real 20:00 run with a new eligible US 500 NAV and Kernel derivation, then the next applicable standard FX and security runs and 06:30 Shanghai snapshot maintenance. Check holiday skips separately. A skipped publication cannot demonstrate derivation. Apply [Stage F acceptance](../specs/2026-12-22-investment-market-calendars-design.md#recovery-and-acceptance-for-issue-160) and verify no USF calls, retries, duplicate writes, unsupported requests for covered dates or unresolved pending dates. Confirm true price dates, estimate labels, latest completed ledger date, account and family reconciliation and unchanged protected history. Record release, job identifiers, timestamps, revisions and before/after counts here. Report UI acceptance separately.
 
-Only after F4 passes, report TEST evidence and propose a separate PROD decision. Select any PROD boundary independently under fresh authority. Never copy TEST data, repair dates or activation settings.
+TEST accepted 2120c03 through automatic run 51917074973. F3.6 activated December 24 at revision 3204 and recovered December 24 and 25. F3.7 confirmed revision 3219, zero pending, 22 account rows reconciled and 216 previous headers unchanged. F4 still needs live scheduled evidence. The revised [release criteria](../specs/2026-12-22-investment-market-calendars-design.md#prod-release-criteria) allow independent PROD preparation and release before that cycle completes.
+
+## PROD rollout
+
+### P1 read-only evidence
+
+December 26, 2026, 23:44-23:47 NZDT. PROD accepted 6d5df6b matched remote main. No delivery lock was present. Migration approval v1 matched all 61 tracked entries (4,076 bytes). Delivery approval v2 used 3,060 bytes. The candidate delivery set has 49 files and measured about 3,168 bytes with existing metadata. Recalculate for the final commit. Both new migrations are absent by registry and schema checks. Four pie funds matched the approved identities, zero mutual funds existed and Total World downloads were disabled.
+
+Revision 5718 contained 131 transactions, 886 statement rows, 468 FX rows, 2,045 prices, 28 anchor records and 262 price revisions. Preserve these inputs and all 2,104 acquisition attempts. The most recent successful backup job finished at 12:00 NZDT. In-memory format 16 export passed the candidate restore preflight across 36 tables. No backup file was created or restored during P1.
+
+A memory-only preview applied the proposed four fund settings and dated boundary to PROD inputs. All 203 available dates through December 23 matched account and family amounts. Of these, 46 differed only in warnings. Protect all 203 without rewriting warnings. December 22 already matched. Do not repeat TEST stage C. Of 215 headers and 2,365 account rows, 12 unavailable dates retain prior snapshot evidence. Three dates have no header. All 15 pending dates produced ready valuations for 11 accounts each. Treat this list as a review baseline, never as automatic write authority.
+
+| Proposed scope in 2026 | Dates | Action after approval |
+| --- | --- | --- |
+| Unavailable | May 25, June 19, July 3, August 31, September 7 and 25, October 1, 2, 5, 6, 7 and 26 | Archive previous evidence and review each account delta before replacement. |
+| Missing historical header | November 26 | Insert only the missing closure valuation. |
+| Missing after cutover | December 24 and 25 | Carry December 23 prices with original dates and kinds. |
+
+December 24 is the PROD candidate because the last available snapshot and both latest fund prices were December 23. The latest December 1 actual (6.70 NZD) pairs with the exact FundRock US 500 NAV (2.2368 NZD). Preserve the old USF estimate including its source. October 26 and December 24-25 have unsupported Kernel history requests. Retain October evidence and reconcile only the two covered requests through normal publication. Never copy TEST data or clear queues by hand.
+
+### P2 through P7 rollout record
+
+1. **P2 preparation and migrations.** Schedule after the 20:00 Auckland job finishes and before the next morning jobs with a recovery margin. Confirm an operator-enforced pause on all interactive writes and manual tasks, no active jobs, retries or leases, and protect each database change with locks and revision checks. All five schedules were enabled. The PROD publisher rejects zero concurrency and has no TEST maintenance handshake. If isolation cannot be maintained through publication and recovery, stop before SQL and obtain a compatible maintenance plan. Refresh the baseline, review any new dates, verify a fresh format 16 backup and disposable restore, and rehearse rollback. Apply only 20261223090000_fund_calendars then 20261226090000_kernel_foundation in order. Check defaults, inactive boundary, unchanged source data and IDs. Verify format 18 recovery. Do not resume incompatible writers.
+2. **P3 approvals.** Under the PROD lock preserve previous records, register only the verified clean migration SHA and independently approve the complete delivery manifest. Verify both by readback under the [PROD contract](../prod-auto-deployment.md). Stop on drift or capacity failure.
+3. **P4 publication.** Integrate the approved ancestor into main and monitor automatic CI, accepted release, stack, runtime and lock removal. Never bypass a failed gate. Keep the write pause and reconcile actual state before any separately authorized recovery.
+4. **P5 activation and recovery.** Recheck the latest exact pair, protected dates and revision. Configure the four approved calendars per step 3 without changing download switches. Independently approve the historical batch and post-cutover batch. Rehearse with rollback. Activate the frozen boundary and publish only proven gaps via normal revision-guarded procedures. Stop on new dates, changed inputs or unrelated effects.
+5. **P6 reconciliation.** Compare source fingerprints, protected history, prior snapshots, account and family totals, FX, daily changes, provenance, attempts and pending state. At the unchanged baseline expect 218 available dates and 2,398 account rows, zero pending and zero additional writes on replay. Verify service readiness before ending the pause. Report authenticated UI acceptance separately.
+6. **P7 scheduled acceptance.** Observe PROD alongside TEST F4 using the same criteria and separate evidence. Investigate failures and protect inputs. Keep #160 open until both cycles are accepted and closure is authorized.
+
+### Kernel replay repair
+
+PROD completed P2 through P5. The two migrations took revision 5718 to 5719. The approved release 2120c03 passed automatic publication. P5 activated December 24 and restored 15 dates at revision 5803. P6 reconciled 218 available dates and 2,398 account rows, protected all 203 prior dates and found no pending snapshots. The 46 known warning-only differences remain frozen. Services were ready. Local replay against the pre-activation backup reproduced a three-step revision increase per unchanged call while all 36 exported tables matched.
+
+The user confirmed the [replay contract](../specs/2026-12-22-investment-market-calendars-design.md#identical-kernel-replays). P6.1 development was accepted. Stop after the local commit and read-only TEST assessment.
+
+1. Add 20261227010000_kernel_replay.sql replacing only public.reconcile_kernel_foundation(). Keep the deployed migration immutable, retain grants and locking, and change no stored data on installation.
+2. In the disposable Kernel database fixture reproduce the old statement triggers and verify clean empty and populated replays, delayed pairing, inserts, corrections, withdrawals, actual precedence, evidence-only changes, mixed batches, cross-session time zones and date styles, and protected history. Check permissions and baseline revision. Require independent L3 review before handoff.
+3. Stop for review. Ordinary entry can resume once the operator ends the pause. A concurrent save can encounter a revision conflict until patched. Refresh and verify the result before retrying. Never reuse revision 5803 as a future migration precondition after activity resumes.
+4. Under separate authority, refresh each baseline, check stored evidence for noncanonical timestamps or date keys, back up and rehearse rollback. Stop for review if normalization alone would rewrite existing evidence. Confirm the previous function and service-only execution grants before replacement. Then apply the function replacement to TEST first. Verify identical inputs cause no additional writes, confirm grants and recheck queues and source fingerprints. Follow the migration approval and delivery gates separately for each environment. Repeat in PROD only after TEST acceptance and explicit approval. Reopen P6 verification on fresh data. Keep F4 and P7 scheduled evidence and issue closure separate.
+
+**Local verification on December 27.** The disposable Kernel fixture reproduced a revision increase of three on the old function. Empty and populated replays of the replacement returned zero with identical revisions, prices, basis and audit rows. Mixed writes and evidence-only changes passed. Independent L3 review identified session-dependent timestamp serialization. Function-local UTC and ISO formatting, replay checks from Auckland and New York sessions and the preflight above resolved the finding on independent re-review. Lint, typecheck, build and documentation checks passed. No shared migration or live replay was performed for P6.1.
 
 ## Outcome and activation decisions
 
@@ -188,7 +228,7 @@ Obtain [independent review](../project-workflow.md#review) of L2 financial and d
 
 1. Obtain independent L3 review of the migration and data conversion, including old clients, scheduled writers and backup compatibility. Rehearse the cutover and rollback on disposable data. During conversion verify `underlying_exchange` is NULL and `price_publication_lag` is 0. Preserve existing source settings. Apply reviewed Foundation and Kernel values separately as described in step 3.
 2. Follow the [Windows migration procedure](../operations/project-workflow-procedures.md#applying-database-migrations-on-windows), [TEST gates](../test-auto-deployment.md#independent-changes) and [PROD gates](../prod-auto-deployment.md) under separate per-environment authority. Verify target, current backup, restore readiness and writer containment. Recheck the step 2 counts under lock. Stop if old writers could submit the retired type or if safe rollback is uncertain.
-3. Verify schema, constraints and reconciled rows before registering the complete migration manifest. Use the authorized automatic application delivery path. Check client compatibility, job reads, admin validation, backup round-trip and rejection of legacy writes before resuming normal activity. Never bypass failed automation. Review and authorize instrument settings separately before enabling them. Keep earlier dates protected until the recovery gate below.
+3. Verify schema, constraints and reconciled rows before registering the verified migration SHA. Use the authorized automatic application delivery path. Check client compatibility, job reads, admin validation, backup round-trip and rejection of legacy writes before resuming normal activity. Never bypass failed automation. Review and authorize instrument settings separately before enabling them. Keep earlier dates protected until the recovery gate below.
 
 ## Stage A implementation plan
 

@@ -336,6 +336,32 @@ async function main(): Promise<void> {
     const addNav = (day:string,value:number) => sql(`insert into instrument_prices(instrument_id,price_date,close_price,currency,provider,source_symbol,is_adjusted,is_estimated,fetched_at)
       values('${fsId}','${day}',${value},'NZD','FundRock','FS_US_500',false,false,now())`);
     const derive = () => sql("select reconcile_kernel_foundation()");
+    // Mirror the production statement trigger, including zero-row statements.
+    sql(`create function advance_ledger_write_revision() returns trigger language plpgsql as $$
+      begin update ledger_write_state set revision=revision+1 where id; return null; end $$;
+      create trigger advance_ledger_write_revision before insert or update or delete or truncate
+      on instrument_prices for each statement execute function advance_ledger_write_revision();`);
+    const revision = () => Number(sql("select get_ledger_write_revision()"));
+    const assertReplay = () => {
+      const fingerprint = () => sql(`select jsonb_build_array(get_ledger_write_revision(),
+        (select jsonb_agg(p order by id) from instrument_prices p),
+        (select jsonb_agg(s order by instrument_id) from kernel_nta_refresh_state s),
+        (select jsonb_agg(r order by lease_token) from instrument_price_revisions r))`);
+      const before = fingerprint();
+      assert.equal(derive(), "0");
+      assert.equal(sql("set timezone='Pacific/Auckland'; set datestyle='SQL, DMY'; select reconcile_kernel_foundation()"), "0");
+      assert.equal(sql("set timezone='America/New_York'; select reconcile_kernel_foundation()"), "0");
+      assert.equal(fingerprint(), before, "Replay must not write prices, basis, audit or ledger revision");
+    };
+    assert.equal(derive(), "0"); // Consume the initial activation marker.
+    const legacyRevision = revision();
+    assert.equal(derive(), "0");
+    assert.equal(revision(), legacyRevision + 3);
+    sql(readFileSync("supabase/migrations/20261227010000_kernel_replay.sql", "utf8"));
+    assert.equal(revision(), legacyRevision + 3);
+    assertReplay();
+    assert.equal(sql("select has_function_privilege('authenticated','public.reconcile_kernel_foundation()','execute')"), "f");
+    assert.equal(sql("select has_function_privilege('service_role','public.reconcile_kernel_foundation()','execute')"), "t");
     const actual = (day:string) => sql(`select save_kernel_actual_anchor('${instrumentId}','${day}',5,'Dashboard',2,'${actor}',now())`);
     assert.throws(()=>actual("2026-12-23"),/Protected Kernel/);
     assert.throws(()=>sql(newRefresh(amended)),/Legacy reference/);
@@ -344,17 +370,48 @@ async function main(): Promise<void> {
     assert.equal(JSON.parse(actual("2026-12-24")).pending_snapshot_from,null);
     addNav("2026-12-29",3);
     assert.equal(derive(),"0");
+    assertReplay();
     addNav("2026-12-24",2);
+    const beforeInsert = revision();
     assert.equal(derive(),"1");
-    assert.equal(derive(),"0");
+    assert.equal(revision(), beforeInsert + 2); // Price insert and changed basis.
+    assertReplay();
     assert.equal(sql("select close_price from instrument_prices where provider='Kernel Estimate (Foundation US 500)'"),"7.5000000000");
     assert.throws(()=>sql("update instrument_prices set close_price=1 where provider='Kernel Estimate (Foundation US 500)'"),/Unverified/);
     assert.equal(sql("select value->>'pairing_status' from jsonb_array_elements(list_kernel_nta_anchors()) where value->>'anchor_date'='2026-12-24'"),"paired");
     sql("update instrument_prices set close_price=4 where provider='FundRock' and price_date='2026-12-24'");
+    const beforeUpdate = revision();
     assert.equal(derive(),"1");
+    assert.equal(revision(), beforeUpdate + 2);
+    assertReplay();
     assert.equal(sql("select close_price from instrument_prices where provider='Kernel Estimate (Foundation US 500)'"),"3.7500000000");
+    sql("delete from instrument_prices where provider='FundRock' and price_date='2026-12-29'");
+    const beforeDelete = revision();
+    assert.equal(derive(), "1");
+    assert.equal(revision(), beforeDelete + 2);
+    assertReplay();
+    addNav("2026-12-29",3);
+    assert.equal(derive(), "1");
     actual("2026-12-29");
+    assertReplay();
     assert.equal(sql("select count(*) from instrument_prices where provider='Kernel Estimate (Foundation US 500)'"),"0");
+    addNav("2026-12-30", 6);
+    addNav("2026-12-31", 9);
+    assert.equal(derive(), "2");
+    sql("update instrument_prices set fetched_at=fetched_at+interval '1 hour' where provider='FundRock' and price_date='2026-12-31'");
+    const beforeEvidence = revision();
+    assert.equal(derive(), "0");
+    assert.equal(revision(), beforeEvidence + 1, "Changed evidence still updates the basis");
+    assertReplay();
+    sql("delete from instrument_prices where provider='FundRock' and price_date='2026-12-30'");
+    sql("update instrument_prices set close_price=12 where provider='FundRock' and price_date='2026-12-31'");
+    addNav("2027-01-05", 15);
+    const beforeMixed = revision();
+    assert.equal(derive(), "3");
+    assert.equal(revision(), beforeMixed + 4);
+    assert.equal(sql("select price_date,close_price from instrument_prices where provider='Kernel Estimate (Foundation US 500)' order by price_date").replaceAll("\r", ""),
+      "2026-12-31|20.0000000000\n2027-01-05|25.0000000000");
+    assertReplay();
     assert.equal(history(),frozen);
     console.log("Kernel price-estimation database verification: success");
   } finally {

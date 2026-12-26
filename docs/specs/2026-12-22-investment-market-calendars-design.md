@@ -4,7 +4,7 @@
 
 The household wants a reliable daily portfolio value even when markets close on different days. A user should be able to see which calendar applies, why a price came from an earlier date and whether a missing price still needs attention.
 
-The design confirmed through December 23 remains the baseline. The [Stage F repair](#stage-f-repair) is required before PROD promotion. Its proposed changes to Kernel sourcing, timing and daily valuation apply only from an approved cutover. The [existing rollout boundary](2026-12-14-market-closures-design.md#rollout-boundary) and [current snapshot contract](market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) remain in force. F2 local work was accepted. F3.1 is limited to local gate development and review. Activation and shared writes remain separate.
+The design confirmed through December 23 remains the baseline. The [Stage F repair](#stage-f-repair) is required before PROD promotion. Its proposed changes to Kernel sourcing, timing and daily valuation apply only from an approved cutover. The [existing rollout boundary](2026-12-14-market-closures-design.md#rollout-boundary) and [current snapshot contract](market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) remain in force. Both environments activated the repair. The [P6.1 plan](../plans/2026-12-22-investment-market-calendars.md#kernel-replay-repair) addresses revision changes on identical inputs.
 
 ## Migration approval for issue 160
 
@@ -46,9 +46,15 @@ For a completed ledger day S, both families use the latest eligible value dated 
 - A usable carry completes the snapshot without creating a Kernel historical fetch, `HISTORY_UNSUPPORTED` or a retry. Distinguish expected delay from overdue Foundation data, failed processing and unresolved pairing. Surface the latter separately. Missing all eligible prices, unresolved conflicts or required FX still block publication.
 - Late NAVs, reference corrections and actual entries change only dependent estimates and completed snapshots from cutover. A corrected anchor denominator can affect its whole interval up to the next actual. A changed valuation can affect later carries and adjacent daily changes. Use revision-checked invalidation and the next normal maintenance run. Never publish a partially refreshed dependency set. No change means no rewrite.
 
+### Identical Kernel replays
+
+An unchanged reconciliation with no dirty marker must return zero and leave the ledger revision, prices, timestamps, evidence, audit and snapshot queue unchanged. PostgreSQL statement triggers fire even for zero rows. Under the existing ledger and state locks, compare eligible estimates with the computed basis and issue only nonempty deletes, updates and inserts. Keep the global revision trigger and all existing guards. Do not skip comparison solely because the stored basis matches. A missing estimate may need repair. Actual, transaction-linked and pre-cutover prices remain protected.
+
+Use function-local UTC and ISO date formatting for stable acquisition timestamps and evidence keys across sessions. Keep the original calendar date and scheduled time policy. A genuine evidence change can leave the rounded price unchanged. Persist its basis and audit without rewriting the price. Clearing a dirty marker remains a real state transition. The guarantee covers reconciliation and excludes normal scheduled job bookkeeping.
+
 ### Historical boundary
 
-Freeze the valuation-date boundary separately per environment. TEST candidate **2026-12-24** assumes December 23 remains the last protected valuation. Recheck before activation. If later estimates or completed history would be overwritten, stop and review a later boundary. Leave PROD unset. Existing gaps before a revised boundary require a separate decision.
+Freeze the valuation-date boundary separately per environment. TEST candidate **2026-12-24** assumes December 23 remains the last protected valuation. Recheck before activation. If later estimates or completed history would be overwritten, stop and review a later boundary. PROD independently qualified at revision 5718 and activated the same date at P5. Existing gaps before a revised boundary require a separate decision.
 
 Preserve every earlier estimate, actual, anchor, USF observation, pairing, revision and snapshot. Resolve historical reads and replay by dated configuration, including the October 26 USF evidence. Do not globally replace the old mapping, retire old estimates on a new anchor save or start historical catch-up. Read a pre-cutover actual and matching Foundation NAV as calibration evidence only. Clip all resulting writes to the new interval. Reject operations that would change protected history, including backdated entry. Guard late corrections and retries at the write boundary.
 
@@ -175,7 +181,13 @@ The [TEST comparison](../plans/2026-12-22-investment-market-calendars.md#stage-a
 
 ### Recovery and acceptance for issue 160
 
-The [recovery plan](../plans/2026-12-22-investment-market-calendars.md#separately-authorized-historical-recovery) tracks the 13 historical dates separately from the December 22 Kernel repair. Stage B is cancelled. TEST completed C, D and E. Services resumed but the December 24 and 25 gaps keep F open. Require the [Stage F repair](#stage-f-repair) and renewed TEST acceptance before considering PROD.
+The [recovery plan](../plans/2026-12-22-investment-market-calendars.md#separately-authorized-historical-recovery) tracks the 13 historical dates separately from the December 22 Kernel repair. Stage B is cancelled. TEST completed C, D and E. TEST completed F3.7 and resumed scheduled observation. The approved holiday release decision moves the full scheduled cycle to post-release verification. F4 and P7 may run in parallel. Both remain mandatory for issue closure.
+
+### PROD release criteria
+
+Before publication prove that original inputs are protected and the affected derived values can be reconstructed. Preserve transactions, cash movements, imported records, FX, actual and manual prices, dated observations, anchor lineage, revisions and acquisition attempts. The four reviewed fund classifications and their calendar settings are explicit metadata changes. Preserve IDs, relationships and download switches. Keep all completed historical valuations and their stored warnings unchanged. Capture prior unavailable rows and pending evidence before replacing any approved gaps. A successful recalculation alone does not authorize replacement.
+
+Require a verified restorable backup, a bounded writer-free window, exact per-date previews at one revision and a tested rollback or forward recovery path. A missing reference, unexplained amount change, uncertain write or failure to isolate unrelated history stops the rollout. After activation keep the frozen boundary and repair only affected derived data from proven inputs. Code rollback alone cannot undo database changes. A delayed NAV may extend observation without blocking publication. It cannot prove derivation.
 
 | Stage | Approval boundary and acceptance evidence |
 | --- | --- |

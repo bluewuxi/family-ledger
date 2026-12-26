@@ -2,7 +2,7 @@
 
 ## Fund calendars and request efficiency
 
-[Issue #160](plans/2026-12-22-investment-market-calendars.md#stage-f-repair-plan) completed TEST A, C, D and E. The restored schedules exposed pending Kernel dates on December 24 and 25. The local F2 repair awaits review. TEST activation, recovery and scheduled acceptance remain open. PROD promotion is blocked.
+[Issue #160](plans/2026-12-22-investment-market-calendars.md#prod-rollout) completed TEST F3.7 and PROD P5. P6.1 addresses the ledger revision increase on unchanged Kernel replays. Scheduled acceptance proceeds independently in TEST and PROD and remains required for closure.
 
 See the [AI-native workflow optimization roadmap](roadmaps/ai-native-workflow-optimization.md) for Phase 6 priorities. The [cross-layer baseline](evaluations/2026-12-15-ai-native-workflow-evaluation.md) and [mobile UI field evaluation](evaluations/2026-12-17-mobile-ui-workflow-evaluation.md) document the evidence so far. The mobile refinement and its follow-up repair count as one product case.
 
