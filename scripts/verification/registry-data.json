@@ -3632,7 +3632,7 @@
     "scripts/verify-account-trading-passwords.ts": "775402e9c7c83f2c7167da3be607ff5fa4f976b0c9cd1c79ee87d107a84ee4d3",
     "apps/web/verify-i18n-phase3-state.ts": "01733fd60489571f10739aa8b9fc6e7a3ce430017a7110987d834a3cc146946d",
     "apps/web/src/pages/AccountsPage.tsx": "7fa605ce90b70218ba080389b9b929967a5a957fe669ce399c7251f30e6d96e1",
-    "apps/web/src/styles.css": "2fa281894a96348166524d2d39b33ad43bb0d1823186e1670c6878f190348ac2",
+    "apps/web/src/styles.css": "1f711fa777766e56a91ae685f7ebf467b602c1ccadcdff2d90c15be0be00eaae",
     "apps/web/src/i18n/investmentWarnings.ts": "5de207145657fb57cd330821aa85fa9a6a26034cdfd5a05be96aeda12831e8c4",
     "apps/web/src/fixtures/I18nPhase3Fixture.tsx": "63a81f49552375ff67048b4dd3971b305de08445a6af1e1a48016c7dd8e0b294",
     "apps/web/src/fixtures/i18n-phase3.css": "326759b13944ebf9f6e2da6c450fb244a14c83482414de7232eb6685bc7e793a",
