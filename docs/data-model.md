@@ -1,5 +1,7 @@
 # Data Model
 
+The [currency index](../supabase/migrations/20261228020000_unique_cash_currency.sql) enforces at most one row per currency in `public.instruments` where `asset_type = 'cash'`, including inactive rows. It covers inserts, currency edits and type changes. A currency may be unconfigured. Reuse the same instrument across accounts and track quantities by account and instrument. Non-cash rows are outside this index. The movement writer still checks the referenced ID, type, activity and currency for each new leg.
+
 ## Account authorization records
 
 Local migration 20261101090000_account_access.sql introduces account_access_policies (user identity, all/selected mode, revision), typed account_ledger_grants/account_spending_grants/account_education_grants with resource foreign keys, and account_access_audit. Grant pairs are unique; the audit records actor, target, time, and before/after scope. These are accessor policies, not ownership fields. Initialization grants no viewer accounts. Schema application and initial existing-user allocation remain separate operator-authorized steps. Scoped spending/cashflow reads and backup exporter changes follow in the three subsequent 20261101 migrations. No financial schema or formula is changed.

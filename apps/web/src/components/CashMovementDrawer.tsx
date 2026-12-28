@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { eligibleCash, getAppBusinessDate, type CashMovement, type Instrument, type InvestmentAccount, type MovementPreview } from "@family-ledger/shared";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getAppBusinessDate, type CashMovement, type Instrument, type InvestmentAccount, type MovementPreview } from "@family-ledger/shared";
+import { movementCurrencies } from "../lib/cashOptions";
 import { Drawer } from "./Drawer";
 import { apiPost, apiPut, apiDelete, ApiClientError } from "../lib/apiClient";
 import { useEditDismissal } from "../lib/useEditDismissal";
@@ -20,18 +21,10 @@ export function CashMovementDrawer({ readOnly, kind, initial, accounts, instrume
   const [target, setTarget] = useState(initial?.destinationAccountId ?? destinations[0]?.id);
   const from = sources.find(a => a.id === source);
   const to = exchange ? from : destinations.find(a => a.id === target) ?? destinations[0];
-  const currencies = (account?: InvestmentAccount) => {
-    const active = account ? eligibleCash(account, instruments).map(i => i.currency) : [];
-    if (initial && account) {
-      if (initial.sourceAccountId === account.id) active.push(initial.sourceCurrency);
-      if (initial.destinationAccountId === account.id) active.push(initial.destinationCurrency);
-    }
-    return [...new Set(active)];
-  };
-  const options = currencies(from).filter(c => exchange || currencies(to).includes(c));
+  const options = useMemo(() => movementCurrencies(from, to, instruments, initial), [from, to, instruments, initial]);
   const [sold, setSold] = useState<string>(initial?.sourceCurrency ?? "");
   const currency = options.find(c => c === sold) ?? options.find(c => c === from?.baseCurrency) ?? options[0];
-  const other = currencies(to).filter(c => c !== currency);
+  const other = exchange ? options.filter(c => c !== currency) : [];
   const [received, setReceived] = useState<string>(initial?.destinationCurrency ?? "");
   const destinationCurrency = exchange ? other.find(c => c === received) ?? other[0] : currency;
   const [amount, setAmount] = useState(initial?.amount ?? "");

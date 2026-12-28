@@ -43,7 +43,7 @@ globalThis.fetch = async (input) => {
 
 try {
   const result = await build({
-    stdin: { contents: 'export {cashMovement} from "./apps/api/src/services/cashMovementService"; export { getTransactions, getTransactionBalances, assertSingleOpeningBalance } from "./apps/api/src/services/transactionService";', resolveDir: process.cwd() },
+    stdin: { contents: 'export {createInstrument, updateInstrument} from "./apps/api/src/repositories/instrumentRepository"; export {cashMovement} from "./apps/api/src/services/cashMovementService"; export { getTransactions, getTransactionBalances, assertSingleOpeningBalance } from "./apps/api/src/services/transactionService";', resolveDir: process.cwd() },
     bundle: true, platform: "node", format: "cjs", write: false,
     plugins: [{ name: "test-database", setup(builder) {
       builder.onLoad({ filter: /[/\\]db[/\\]supabaseServer\.ts$/ }, () => ({
@@ -54,7 +54,7 @@ try {
   });
   const file = join(directory, "verification.cjs");
   await writeFile(file, result.outputFiles[0]!.text);
-  const { cashMovement, getTransactions, getTransactionBalances, assertSingleOpeningBalance } = createRequire(join(process.cwd(), "package.json"))(file);
+  const { createInstrument, updateInstrument, cashMovement, getTransactions, getTransactionBalances, assertSingleOpeningBalance } = createRequire(join(process.cwd(), "package.json"))(file);
   for (const sortBy of ["tradeDate", "settlementDate", "instrument", "transactionType"]) {
     for (const sortDirection of ["asc", "desc"]) {
       requests.length = 0;
@@ -137,6 +137,16 @@ try {
   assert.doesNotThrow(() => assertSingleOpeningBalance({ ...opening, accountId: "other" }, [existing]));
   assert.doesNotThrow(() => assertSingleOpeningBalance({ ...opening, transactionType: "deposit" }, [existing]));
   const balanceFetch = globalThis.fetch;
+  for (const constraint of ["instruments_unique_cash_currency", "instruments_symbol_key"]) {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      code: "23505", message: `duplicate key value violates unique constraint "${constraint}"`
+    }), { status: 409, headers: { "Content-Type": "application/json" } });
+    const expected = constraint === "instruments_unique_cash_currency"
+      ? { code: "VALIDATION_ERROR", statusCode: 400, details: { reason: "CASH_CURRENCY_DUPLICATE" } }
+      : { name: "InstrumentDuplicateError" };
+    await assert.rejects(() => createInstrument({ name: "Cash", assetType: "cash", currency: "USD" }, "actor"), expected);
+    await assert.rejects(() => updateInstrument("other", { currency: "USD" }, "actor"), expected);
+  }
   globalThis.fetch = async (input, init) => new URL(String(input)).pathname.endsWith("instruments")
     ? new Response("[]", { headers: { "Content-Type": "application/json" } }) : balanceFetch(input, init);
   await assert.rejects(() => getTransactionBalances(), { code: "INTERNAL_ERROR" });

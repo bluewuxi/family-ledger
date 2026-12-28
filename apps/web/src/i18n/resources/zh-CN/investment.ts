@@ -75,6 +75,7 @@ export default {
     "positiveAmount": "{{field}}必须大于零。",
     "accountInUse": "账户已有记录，不能删除。",
     "instrumentInUse": "标的已有记录，不能删除。",
+    "cashCurrencyDuplicate": "该币种已有现金标的。如已停用，请重新启用原标的。",
     "instrumentDuplicate": "标的简称已存在。",
     "classifiedCash": "请先将标的移出分组，再改为现金。",
     "legacyEducation": "历史教育账户仅供查看。",

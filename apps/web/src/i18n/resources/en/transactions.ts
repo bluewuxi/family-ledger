@@ -90,7 +90,6 @@ export default {
   "cashSettlement": "Cash settlement",
   "readFailure": "Unable to load transactions. Try again later.",
   "missingCash": "No {{currency}} cash instrument. Configure one first.",
-  "duplicateCash": "Multiple {{currency}} cash instruments. Keep one valid cash instrument.",
   "availableCash": "Available cash: {{currency}} {{amount}}",
   "availablePosition": "Available position: {{quantity}}",
   "confirmDelete": "Delete transaction “{{label}}”? Linked cash legs will be deleted and affected snapshots recalculated.",

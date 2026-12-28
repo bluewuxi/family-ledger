@@ -56,9 +56,8 @@ export async function getTransactionBalances(): Promise<import("@family-ledger/s
   const editableAccounts = accounts.filter(account => account.purpose !== "education");
   const accountCashInstruments = editableAccounts.flatMap(account => {
     const eligible = eligibleCash(account,instruments);
-    const cash = eligible.filter(i => i.currency === account.baseCurrency);
-    if (cash.length !== 1) {
-      const error = new Error("Transaction balance cash instrument is missing or ambiguous.");
+    if (!eligible.some(item => item.currency === account.baseCurrency)) {
+      const error = new Error("Transaction balance cash instrument is missing.");
       logCaughtError("transactionService.getTransactionBalances", error);
       throw new ApiRequestError("INTERNAL_ERROR", "账户现金标的数据异常，无法读取余额，请联系管理员。", 500);
     }
@@ -442,8 +441,7 @@ export function buildGeneratedCashLegInput(
 
 async function findCashInstrument(currency: CurrencyCode): Promise<Instrument> {
   const instruments = await listInstruments();
-  const matches = instruments.filter(i=>i.assetType==="cash" && i.currency===currency);
-  const cashInstrument = matches.length===1 ? matches[0] : null;
+  const cashInstrument = instruments.find(item => item.assetType === "cash" && item.currency === currency);
 
   if (!cashInstrument) {
     throw new ApiRequestError("VALIDATION_ERROR", `No ${currency} cash instrument is configured.`, 400, { reason: "MISSING_CASH_INSTRUMENT", currency });
@@ -828,7 +826,7 @@ async function validateTransaction(
 
   assertInstrumentActivity(instrument, retainedInstrumentId);
   if ((account.accountType === "bank" && instrument.assetType !== "cash") ||
-      (instrument.assetType === "cash" && !eligibleCash(account, await listInstruments()).some(i => i.id === instrument.id))) {
+      (instrument.assetType === "cash" && account.accountType !== "bank" && instrument.currency !== account.baseCurrency)) {
     throw new ApiRequestError("VALIDATION_ERROR", "此账户不支持所选标的或币种。", 400);
   }
 

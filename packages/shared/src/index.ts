@@ -2183,10 +2183,15 @@ export function fixedPurpose(type: AccountType): AccountPurpose | undefined {
   return type === "bank" ? "daily_expense" : type === "brokerage" ? "investment" : undefined;
 }
 
-export function eligibleCash(account: Pick<InvestmentAccount, "accountType" | "baseCurrency">, instruments: Instrument[]) {
-  return instruments.filter(i => i.assetType === "cash" && i.active !== false &&
-    (account.accountType === "bank" || account.baseCurrency === i.currency) &&
-    instruments.filter(other => other.assetType === "cash" && other.currency === i.currency).length === 1);
+type CashAccount = Pick<InvestmentAccount, "accountType" | "baseCurrency">;
+
+export function isEligibleCash(account: CashAccount, item: Instrument) {
+  return item.assetType === "cash" && item.active !== false &&
+    (account.accountType === "bank" || item.currency === account.baseCurrency);
+}
+
+export function eligibleCash(account: CashAccount, instruments: Instrument[]) {
+  return instruments.filter(item => isEligibleCash(account, item));
 }
 
 export interface CashMovementInput {

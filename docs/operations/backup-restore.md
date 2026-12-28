@@ -1,5 +1,7 @@
 # Backup And Restore
 
+The [cash currency index](../../supabase/migrations/20261228020000_unique_cash_currency.sql) changes no backup fields or format markers. Before loading, confirm at most one cash instrument per currency across all activity states. The target index enforces this rule during restore. A successful format check alone does not verify target constraints.
+
 ## Cash movement format 20
 
 Require [paired movements](../../supabase/migrations/20261228010000_cash_movements.sql) and exporter marker _cash_movements=paired-v1. Check bank and brokerage purpose, bank securities, all non-bank cash and settlement history, currency instruments and openings independently in each environment before enforcement. Stop on discrepancies for a separate decision. Keep writes contained until API, web, jobs and recovery tooling support this format. Older exporters omit headers and receipts.

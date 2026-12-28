@@ -89,6 +89,14 @@ export async function findInstrumentById(id: string): Promise<Instrument | null>
   return data ? mapInstrumentRow(data) : null;
 }
 
+function throwDuplicateInstrument(message: string): never {
+  if (message.includes("instruments_unique_cash_currency")) {
+    throw new ApiRequestError("VALIDATION_ERROR", "该币种已有现金标的。如已停用，请重新启用原标的。", 400,
+      { reason: "CASH_CURRENCY_DUPLICATE" });
+  }
+  throw new InstrumentDuplicateError();
+}
+
 export async function createInstrument(input: CreateInstrumentInput, userId: string): Promise<Instrument> {
   const supabase = await getSupabaseAdmin();
   const { data, error } = await supabase
@@ -104,7 +112,7 @@ export async function createInstrument(input: CreateInstrumentInput, userId: str
   if (error) {
     logDependencyError("instrumentRepository.createInstrument", error, ["23505"]);
     if (error.code === "23505") {
-      throw new InstrumentDuplicateError();
+      throwDuplicateInstrument(error.message);
     }
 
     throw new Error("Failed to create instrument.");
@@ -134,7 +142,7 @@ export async function updateInstrument(
     if(error.code === "23514") throw new ApiRequestError("VALIDATION_ERROR", "请先移除证券的分组，再修改为现金类型。", 400, { reason: "CLASSIFIED_INSTRUMENT_CASH" });
     if(error.code === "40001") throw new ApiRequestError("CONFLICT", "证券或分组已变化，请刷新后重试。", 409, { reason: "LEDGER_REVISION_CONFLICT" });
     if (error.code === "23505") {
-      throw new InstrumentDuplicateError();
+      throwDuplicateInstrument(error.message);
     }
 
     throw new Error("Failed to update instrument.");

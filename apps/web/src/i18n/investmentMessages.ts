@@ -11,6 +11,7 @@ export const investmentErrorKeys = {
   "POSITIVE_AMOUNT_REQUIRED": "errors.positiveAmount",
   "ACCOUNT_IN_USE": "errors.accountInUse",
   "INSTRUMENT_IN_USE": "errors.instrumentInUse",
+  "CASH_CURRENCY_DUPLICATE": "errors.cashCurrencyDuplicate",
   "INSTRUMENT_DUPLICATE": "errors.instrumentDuplicate",
   "CLASSIFIED_INSTRUMENT_CASH": "errors.classifiedCash",
   "LEGACY_EDUCATION_READ_ONLY": "errors.legacyEducation",
@@ -60,7 +61,7 @@ export function translateInvestmentError(details: InvestmentErrorDetails, langua
 
 export type InvestmentMessage =
  | { kind: "transaction"; key: "chooseBank" | "invalidCash" | "insufficientCash" | "insufficientPosition" | "balanceNotReady" | "generatedReadOnly" | "selectInstrument" | "unresolved" | "invalidForm" }
- | { kind: "transaction"; key: "missingCash" | "duplicateCash"; currency: string };
+ | { kind: "transaction"; key: "missingCash"; currency: string };
 export function translateInvestmentMessage(message: InvestmentMessage, language: UiLanguage): string {
  const t = i18n.getFixedT(language,"transactions");
  return "currency" in message ? t(message.key, {currency:message.currency}) : t(message.key);

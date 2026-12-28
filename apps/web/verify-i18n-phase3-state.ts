@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { createRequire } from "node:module";
 import { ApiClientError } from "./src/lib/apiClient";
+import { eligibleCash, type CurrencyCode, type Instrument } from "@family-ledger/shared";
+import { includeHistoricalCash, movementCurrencies } from "./src/lib/cashOptions";
 import { getDisplayLocale, type UiLanguage } from "./src/i18n/language";
 const require = createRequire(new URL("./package.json", import.meta.url));
 type Element = {type:unknown;props:Record<string,unknown>};
@@ -67,6 +69,49 @@ const review={month:"2026-10",familyNotes:"Original family notes",reviewStatus:"
  resolve({user,monthlyReview:{...review,familyNotes:draft}});await tick();tree=h.render();assert(text(tree).includes("Family notes saved."));assert.equal(writes.length,2);
 }
 const balances={cashBalances:[{accountId:account.id,instrumentId:cash.id,currency:cash.currency,quantity:"100000.00",warnings:[]}],holdings:[]};
+{
+ const bank = { ...account, accountType: "bank", baseCurrency: "USD", purpose: "daily_expense" } as const;
+ const broker = { id: "broker", accountType: "brokerage", baseCurrency: "NZD" } as const;
+ const item = (id: string, currency: CurrencyCode, active = true) => ({ ...cash, id, currency, active } as Instrument);
+ const usd = item("cash", "USD"), old = item("old", "HKD", false), nzd = item("nzd", "NZD");
+ const list = [usd, old, item("a", "CNY", false), item("b", "GBP", false), nzd, item("other", "EUR", false)];
+ const eligible = eligibleCash(bank, list);
+ assert.deepEqual(eligible, [usd, nzd]);
+ assert.deepEqual(eligibleCash(broker, list), [nzd]);
+ assert.equal(includeHistoricalCash(eligible, list), eligible);
+ assert.deepEqual(includeHistoricalCash(eligible, list, old.id), [usd, old, nzd]);
+ assert.deepEqual(includeHistoricalCash(eligible, list, usd.id), eligible);
+ assert.deepEqual(movementCurrencies(bank, broker, list), ["NZD"]);
+ assert.deepEqual(movementCurrencies(bank, undefined, list), []);
+ const original = { sourceAccountId: bank.id, destinationAccountId: bank.id, sourceCurrency: "HKD", destinationCurrency: "USD" } as const;
+ assert.deepEqual(movementCurrencies(bank, bank, list, original), ["USD", "NZD", "HKD"]);
+ assert.deepEqual(movementCurrencies(bank, broker, list, original), ["NZD"]);
+ assert.deepEqual(movementCurrencies(bank, bank, list), ["USD", "NZD"]);
+
+ // Count reads, not elapsed time. Repeating a full eligibility scan per row must fail even on fast hosts.
+ let reads = 0;
+ const instruments = [...list, ...Array.from({ length: 494 }, (_, i) => ({
+   ...security, id: "stock-" + i, get assetType() { reads++; return "stock" as const; }
+ }))] as Instrument[];
+ assert.deepEqual(movementCurrencies(bank, bank, instruments), ["USD", "NZD"]);
+ assert.equal(reads, 494);
+ reads = 0;
+ assert.deepEqual(movementCurrencies(bank, broker, instruments), ["NZD"]);
+ assert.equal(reads, 988);
+ const h = await harness("TransactionsPage", { apiGet: async path => {
+   if (path === "/transactions/balances") return balances;
+   if (path.startsWith("/transactions?")) return {user,transactions:[],linkedCashLegs:[],pagination:{total:0,limit:50,offset:0,hasMore:false}};
+   if (path === "/accounts") return {user,accounts:[bank]};
+   if (path === "/instruments") return {instruments};
+   throw Error("Unexpected cash fixture request");
+ }});
+ click(await h.settle(), "New transaction");
+ click(h.render(), bank.name);
+ reads = 0;
+ const form = transactionForm(h.render());
+ assert.deepEqual(nodes(form).filter(n => n.type === "option" && ["USD","NZD","CNY","HKD","EUR"].includes(text(n))).map(text), ["USD","NZD"]);
+ assert(reads > 0 && reads < 10 * instruments.length, "Cash choices must not rescan the catalog per instrument");
+}
 for(const validationFailure of [false,true]){
  const reads:string[]=[],writes:Array<{path:string;body:unknown;key:string|undefined}>=[];
  let reject!:(error:unknown)=>void,resolve!:(value:unknown)=>void;

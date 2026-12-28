@@ -1,4 +1,4 @@
-import { eligibleCash, fixedPurpose } from "@family-ledger/shared";
+import { isEligibleCash, fixedPurpose } from "@family-ledger/shared";
 import { describeUiError, translateUiError, type UiErrorDescriptor } from "../i18n/uiErrors";
 import { i18n } from "../i18n/instance";
 import { getInvestmentLabel } from "../i18n/investmentLabels";
@@ -375,8 +375,9 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
   }
 
   function openingOptions(values: typeof form) {
-    const cash = eligibleCash(values, instruments);
-    return instruments.filter(i => i.active !== false && (i.assetType === "cash" ? cash.includes(i) : values.accountType !== "bank"));
+    return instruments.filter(item => item.assetType === "cash"
+      ? isEligibleCash(values, item)
+      : item.active !== false && values.accountType !== "bank");
   }
 
   function changeAccountType(accountType: AccountType, baseCurrency = form.baseCurrency) {

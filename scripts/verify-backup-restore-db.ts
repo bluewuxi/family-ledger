@@ -55,6 +55,19 @@ async function main() {
 
     assert.throws(() => sql("update instruments set asset_type='pie_fund'"), /instruments_asset_type_check/);
     assert.throws(() => sql("update instruments set price_publication_lag=-1"), /check constraint/);
+    const cashFixture = `begin;
+      insert into instruments(symbol,short_name,name,market_region,exchange,currency,asset_type,active) values
+        ('C1','First','First','US','CASH','USD','cash',false),
+        ('C2','Second','Second','US','CASH','NZD','cash',true),
+        ('S1','Stock','Stock','US','TEST','USD','stock',true),
+        ('S2','Other','Other','US','TEST','USD','stock',true);`;
+    for (const statement of [
+      "update instruments set currency='USD' where symbol='C2'",
+      "update instruments set asset_type='cash' where symbol='S1'",
+      ...["true","false"].map(active => `insert into instruments(symbol,short_name,name,market_region,exchange,currency,asset_type,active)
+        values ('C3','Third','Third','US','CASH','USD','cash',${active})`)
+    ]) assert.throws(() => sql(cashFixture + statement + "; rollback;"), /instruments_unique_cash_currency/);
+    assert.equal(sql(cashFixture + "update instruments set active=true where symbol='C1' returning currency; rollback;"), "USD");
     sql('create database restore_target template postgres');
     const targetArgs = args.map((v,i)=>i>0 && args[i-1]==='-d' ? 'restore_target' : v);
     const targetSql = (input: string) => {

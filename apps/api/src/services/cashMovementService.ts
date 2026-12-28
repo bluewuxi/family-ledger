@@ -1,7 +1,7 @@
 import BaseDecimal from "decimal.js";
 import { randomUUID, createHash } from "node:crypto";
 import {
-  movementIntentJson, eligibleCash, calculateHoldings, compareTransactionOrder, validateTransactionTimeline,
+  movementIntentJson, isEligibleCash, calculateHoldings, compareTransactionOrder, validateTransactionTimeline,
   type CashMovement, type InvestmentTransaction, type CurrencyCode
 } from "@family-ledger/shared";
 import { listAccounts } from "../repositories/accountRepository";
@@ -83,9 +83,12 @@ export async function cashMovement(op: "preview" | "lookup" | "create" | "update
       const currency = credit ? movement.destinationCurrency : movement.sourceCurrency;
       const account = accounts.find(a => a.id === accountId && a.purpose !== "education");
       if (!account || (movement.kind === "exchange" && account.accountType !== "bank")) invalid();
-      const instrument = noteOnly ? instruments.find(i => i.id === old.find(t => t.movementRole === role)?.instrumentId) : eligibleCash(account, instruments).find(i => i.currency === currency);
+      const original = old.find(t => t.movementRole === role);
+      const instrument = noteOnly
+        ? instruments.find(i => i.id === original?.instrumentId)
+        : instruments.find(i => i.currency === currency && isEligibleCash(account, i));
       if (!instrument) invalid();
-      const row = previewTransaction(old.find(t => t.movementRole === role)?.id ?? randomUUID(), {
+      const row = previewTransaction(original?.id ?? randomUUID(), {
         accountId, instrumentId: instrument.id, currency, tradeDate: movement.tradeDate, transactionSource: "movement",
         transactionType: credit ? "deposit" : role === "fee" ? "fee" : "withdrawal",
         grossAmount: credit ? movement.receipt : role === "fee" ? null : movement.amount, fee: role === "fee" ? movement.fee : "0"

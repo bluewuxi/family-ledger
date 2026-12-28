@@ -2,7 +2,7 @@
 
 ## Bank cash and transfers
 
-[Issue #162](plans/2026-12-28-bank-cash-transfers.md) is implemented and checked locally. The [TEST database migration](releases/2026-12-28-test-cash-movements.md) passed verification. Application delivery is tracked separately. Authenticated acceptance is deferred.
+[Issue #162](plans/2026-12-28-bank-cash-transfers.md) reached [TEST through b49f862](releases/2026-12-28-test-cash-movements.md). The [global cash currency index and selection optimization](plans/2026-12-28-bank-cash-transfers.md#cash-selection-performance-review) has passed [TEST database migration and verification](releases/2026-12-28-test-cash-movements.md#scheme-a-database-follow-up). Application delivery remains pending.
 
 ## Observed market sessions
 

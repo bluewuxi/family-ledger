@@ -41,8 +41,8 @@ export async function writeTransactionAtomically(input: {
     const instrument = parent ? instruments.find(item => item.id === parent.instrumentId) : null;
     if (parent && !instrument) throw new ApiRequestError("VALIDATION_ERROR", "投资标的不存在，本次操作未保存。", 400, { reason: "REFERENCE_UNAVAILABLE" });
     if (parent?.settlementCurrency && parent.settlementAmount) {
-      const matches = instruments.filter(item => item.assetType === "cash" && item.currency === parent.settlementCurrency);
-      const cashInstrument = matches.length===1 && matches[0].active!==false ? matches[0] : null;
+      const cashInstrument = instruments.find(item => item.assetType === "cash" &&
+        item.currency === parent.settlementCurrency && item.active !== false);
       if (!cashInstrument && !/^0(?:\.0+)?$/.test(parent.settlementAmount)) {
         throw new ApiRequestError("VALIDATION_ERROR", "未配置结算币种的现金标的，本次操作未保存。", 400, { reason: "MISSING_CASH_INSTRUMENT", currency: parent.settlementCurrency });
       }

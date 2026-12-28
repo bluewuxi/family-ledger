@@ -1,4 +1,5 @@
 import { CashMovementDrawer } from "../components/CashMovementDrawer";
+import { includeHistoricalCash } from "../lib/cashOptions";
 import { eligibleCash, type CashMovement, CURRENCY_CODES } from "@family-ledger/shared";
 import { useUiLanguage } from "../i18n/LanguageProvider";
 import { i18n } from "../i18n/instance";
@@ -180,34 +181,35 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
   const [error, setError] = useState<TransactionError | null>(null);
 
   const isAdmin = user?.role === "admin";
+  const selectedAccount = accounts.find(account => account.id === form.accountId);
   const eligibleInstruments = useMemo(
-    () => instruments.filter((instrument) => isCompatibleInstrument(form.transactionType, instrument) && instrument.active !== false && (instrument.assetType !== "cash" || instrument.currency === accounts.find(a => a.id === form.accountId)?.baseCurrency)),
-    [form.transactionType, instruments, accounts, form.accountId]
+    () => instruments.filter(instrument => isCompatibleInstrument(form.transactionType, instrument) &&
+      instrument.active !== false && (instrument.assetType !== "cash" || instrument.currency === selectedAccount?.baseCurrency)),
+    [form.transactionType, instruments, selectedAccount]
   );
   const accountNames = useMemo(() => new Map(accounts.map((account) => [account.id, account.name])), [accounts]);
   const instrumentNames = useMemo(
     () => new Map(instruments.map((instrument) => [instrument.id, formatInstrument(instrument)])),
     [instruments]
   );
-  const selectedAccount = accounts.find((account) => account.id === form.accountId);
   const isBankCashAccount = selectedAccount?.accountType === "bank";
+  const accountCashInstruments = useMemo(
+    () => selectedAccount ? eligibleCash(selectedAccount, instruments) : [],
+    [selectedAccount, instruments]
+  );
+  const historicalCashId = isBankCashAccount && editingTransactionId !== null ? form.instrumentId : undefined;
   const bankCashInstruments = useMemo(
-    () => (selectedAccount ? instruments.filter(i=>eligibleCash(selectedAccount,instruments).includes(i) ||
-      (editingTransactionId!==null && i.id===form.instrumentId && i.assetType==="cash")) : []),
-    [selectedAccount, instruments, editingTransactionId, form.instrumentId]
+    () => includeHistoricalCash(accountCashInstruments, instruments, historicalCashId),
+    [accountCashInstruments, instruments, historicalCashId]
   );
   const bankCashInstrument = bankCashInstruments.find(i => i.id === form.instrumentId)
     ?? bankCashInstruments.find(i => i.currency === selectedAccount?.baseCurrency) ?? bankCashInstruments[0];
   const bankCashInstrumentError = isBankCashAccount
-    ? getBankCashInstrumentError(selectedAccount, bankCashInstrument ? [bankCashInstrument] : [])
+    ? getBankCashInstrumentError(selectedAccount, bankCashInstrument)
     : null;
   const selectedInstrument = instruments.find((instrument) => instrument.id === form.instrumentId);
   const editingTransaction = transactions.find((transaction) => transaction.id === editingTransactionId);
-  const accountCashInstruments = useMemo(
-    () => (selectedAccount ? getBankCashInstruments(selectedAccount, instruments) : []),
-    [selectedAccount, instruments]
-  );
-  const accountCashInstrument = isBankCashAccount ? bankCashInstrument ?? null : accountCashInstruments.length === 1 ? accountCashInstruments[0] : null;
+  const accountCashInstrument = isBankCashAccount ? bankCashInstrument ?? null : accountCashInstruments[0] ?? null;
   const tradeAvailability = getTradeAvailability({
     form,
     holdingsSummary,
@@ -403,7 +405,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
     setCreateMenuOpen(false);
     const account = accounts.find((item) => item.id === accountId);
     const isBankAccount = account?.accountType === "bank";
-    const matchingCashInstruments = account ? getBankCashInstruments(account, instruments) : [];
+    const matchingCashInstruments = account ? eligibleCash(account, instruments) : [];
     const matchingCashInstrument = matchingCashInstruments.length === 1 ? matchingCashInstruments[0] : null;
 
     setEditingTransactionId(null);
@@ -971,24 +973,16 @@ function getTransactionTypeOptions(isBankCashAccount: boolean, currentTransactio
   return baseOptions.includes(currentTransactionType) ? baseOptions : [currentTransactionType, ...baseOptions];
 }
 
-function getBankCashInstruments(account: InvestmentAccount, instruments: Instrument[]): Instrument[] {
-  return eligibleCash(account,instruments);
-}
-
 function getBankCashInstrumentError(
   account: InvestmentAccount | undefined,
-  matchingCashInstruments: Instrument[]
+  cashInstrument: Instrument | undefined
 ): InvestmentMessage | null {
   if (!account) {
     return {kind:"transaction", key:"chooseBank"};
   }
 
-  if (matchingCashInstruments.length === 0) {
+  if (!cashInstrument) {
     return {kind:"transaction", key:"missingCash", currency:account.baseCurrency};
-  }
-
-  if (matchingCashInstruments.length > 1) {
-    return {kind:"transaction", key:"duplicateCash", currency:account.baseCurrency};
   }
 
   return null;

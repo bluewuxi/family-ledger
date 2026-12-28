@@ -90,7 +90,6 @@ export default {
   "cashSettlement": "现金结算",
   "readFailure": "交易记录请求失败，请稍后重试。",
   "missingCash": "未找到 {{currency}} 现金标的，请先维护对应现金标的。",
-  "duplicateCash": "{{currency}} 现金标的不唯一，请先保留一个有效现金标的。",
   "availableCash": "可用资金：{{currency}} {{amount}}",
   "availablePosition": "可用持仓：{{quantity}}",
   "confirmDelete": "确定删除交易记录“{{label}}”？关联现金流水会同步删除，受影响日期之后的资产快照会重新计算。",

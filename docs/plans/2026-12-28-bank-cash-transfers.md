@@ -1,6 +1,6 @@
 # Implement bank cash, transfers and exchange
 
-**Status:** Implemented and [migrated in TEST](../releases/2026-12-28-test-cash-movements.md) on 2026-12-28. The owner approved the [design](../specs/2026-12-28-bank-cash-transfers-design.md) including the brokerage purpose lock. [Issue #162](https://github.com/bluewuxi/family-ledger/issues/162) tracks this work. TEST registration and automatic delivery are separately authorized. Authenticated acceptance is deferred. PROD remains outside this delivery.
+**Status:** Implemented and [migrated in TEST](../releases/2026-12-28-test-cash-movements.md) on 2026-12-28. The owner approved the [design](../specs/2026-12-28-bank-cash-transfers-design.md) including the brokerage purpose lock. [Issue #162](https://github.com/bluewuxi/family-ledger/issues/162) tracks this work. TEST delivery and authenticated checks are recorded in the release evidence. The [Scheme A migration](../releases/2026-12-28-test-cash-movements.md#scheme-a-database-follow-up) is complete on TEST. Application changes remain local.
 
 Reuse local `task/bank-cash-transfers` from the selected `test` at `c1d7830ee33d0b7fb2bef933f216e778b13583d9`. The design was the sole untracked file at planning entry. Preserve both documents at implementation entry and recheck the working tree, revision, issue, branch, [workflow](../project-workflow.md) and applicable directory instructions.
 
@@ -24,7 +24,7 @@ Work through these dependencies locally after authorization. Start each change w
 ### 2. Support bank balances and openings by currency
 
 - After 1, replace the single opening guard in SQL and API with bank uniqueness by account/currency and single opening per non-bank. Verify duplicate races, non-bank exceptions and ordinary opening edits. Keep the existing create-account and opening requests separate with explicit partial success.
-- Extend `TransactionBalancesResponse` in `packages/shared/src/index.ts`, `getTransactionBalances`, `apps/web/src/lib/transactionBalances.ts`, account opening and `TransactionsPage.tsx`. Return explicit eligible native balances including confirmed zeros. Reject missing or ambiguous instruments. Select the actual currency for deposits, withdrawals, interest and adjustments. Keep inactive history readable.
+- Extend `TransactionBalancesResponse` in `packages/shared/src/index.ts`, `getTransactionBalances`, `apps/web/src/lib/transactionBalances.ts`, account opening and `TransactionsPage.tsx`. Return explicit eligible native balances including confirmed zeros. Reject missing active base cash. Enforce cash currency uniqueness in PostgreSQL. Select the actual currency for deposits, withdrawals, interest and adjustments. Keep inactive history readable.
 - Update `accountDetailService.ts`, `holdingService.ts`, `AccountDetailPage.tsx` and `AccountPurposePage.tsx` for bank cash by currency, available converted totals and asset history without investment labels.
 - **Exit** — a second bank currency can open or receive a first deposit independently. Missing FX leaves native data usable. A bank never enters investment totals. Base-currency brokerage cash stays invested after a full sale.
 
@@ -65,13 +65,13 @@ Local changes are based on c1d7830. Verified the open issue and existing task br
 | 3 | The disposable database restored 42 tables after 65 migrations and matched the full format 20 export. Tests include competing bank openings, duplicate movement creation, incomplete pairs, snapshot failure, stale versions, immutable note edits, replay after deletion and tampered receipts. The format 19 fixture normalizes to empty movement tables after checksum validation. |
 | 4 | The service preview fixture exchanged NZD 10,000 plus NZD 2 for USD 5,850. Timeline checks cover later buys, deleted funds and an overdrawn high-precision fee. |
 | 5 | Scoped principal tests cover both sides and each side separately in USD, NZD and CNY, with exact FX and missing rates. The worked example uses actual holding calculations after the full sale. It ends with USD 3,500 and USD 3,000 principal. A USD 3 brokerage fee changes USD 500 profit to USD 497. |
-| 6 | Bilingual workflow and client checks use synthetic data. The owner deferred authenticated browser acceptance to a separate session. No real-user viewing, live data inspection, shared migration, commit, push or deployment. |
+| 6 | The implementation phase used synthetic data. Subsequent [TEST delivery and browser checks](../releases/2026-12-28-test-cash-movements.md) cover the original implementation and mobile follow-up. |
 
 Author and independent L3 review covered the working tree including new files. Corrected missing opening keys, bank currency selection, cash instrument identity, precision in service and job reads, fee arithmetic, consistent scoped grouping, concurrent replay recovery and validation of retained receipts. The follow-up review confirmed the receipt fix. Reviewed changed fixture effects and updated specific fingerprints for the same synthetic adapters and local execution boundary. The expanded local batch identified a catch path needing an explicit replay diagnostic. The fix distinguishes successful readback from a propagated error.
 
 The release preflight must include historical non-base cash and settlement activity on **all** non-bank types. The owner baseline covers brokerage cash only. No synthetic test establishes either environment's compatibility. Use the [format 20 procedure](../operations/backup-restore.md#cash-movement-format-20) before any separately authorized rollout.
 
-**Final local results.** All 75 local-fixture checks selected by the changed-path planner passed across batches. The planner has unmapped paths and supplies a conservative fallback. Link creation in synthetic tool and coding-environment fixtures required running those checks outside the sandbox. All five listed disposable PostgreSQL checks passed. Root lint, typecheck, build and diff whitespace checks passed. Vite flagged the main web chunk above 500 kB. No live checks or environment compatibility claims. Browser acceptance remains user-deferred.
+**Original local results before TEST delivery.** All 75 local-fixture checks selected by the changed-path planner passed across batches. The planner has unmapped paths and supplies a conservative fallback. Link creation in synthetic tool and coding-environment fixtures required running those checks outside the sandbox. All five listed disposable PostgreSQL checks passed. Root lint, typecheck, build and diff whitespace checks passed. Vite flagged the main web chunk above 500 kB. The subsequent [TEST release](../releases/2026-12-28-test-cash-movements.md) records the separate environment and browser checks.
 
 **Local checks for implementation.** Re-evaluate [registered effects](../local-testing.md#verification-entry-point) after fixture edits, including audit fingerprints. Extend existing fixtures for movement assertions. Resolve stale or blocked checks through their owners. Include additional applicable checks from the final plan. The core profile covers holdings, dashboard, trend, authorization, timeline, retries, settlement, snapshots and backup among others.
 
@@ -99,3 +99,29 @@ corepack pnpm verify:backup-restore-db
 **Browser and data boundaries.** Follow [authenticated acceptance](../local-testing.md#authenticated-browser-acceptance) with the user's real login and readiness, bypass disabled, at 320×740, 393×852, 430×932, 768×1024 and desktop (record actual size, target 1440×1000). Use isolated synthetic data for writes. Check admin creation, edit and delete, viewer and partial visibility, errors and currency switching.
 
 The [owner's baseline](../specs/2026-12-28-bank-cash-transfers-design.md#baseline-supplied-by-the-owner) supports zero planned rewrites. It does not establish historical brokerage purpose or identical ledger activity. With separate authority, verify each environment independently before enforcement, including non-investment brokerages and legacy exceptions. Stop affected enforcement on a mismatch, quantify historical report impact and obtain a separate decision. Never infer corrections, copy TEST data to PROD or overwrite old transactions. Require compatible recovery tools and readers before new-format writes. After such writes, avoid incompatible downgrades. No shared migration, repair, commit, push or deployment is authorized here.
+
+## Cash selection performance review
+
+[Issue #162](https://github.com/bluewuxi/family-ledger/issues/162) follow-up against TEST commit `b49f862`. The previous transaction filter called `eligibleCash` for every instrument. That helper scanned the full catalog again for each eligible cash candidate. The transfer drawer repeated destination selection for each source currency.
+
+- [x] Add the [Scheme A migration](../../supabase/migrations/20261228020000_unique_cash_currency.sql) after the original movement migration. One cash instrument can serve multiple accounts. The unique currency index includes inactive cash and excludes securities. Remove the per-leg count while retaining all write guards and privileges.
+- [x] Filter cash by account and activity. Share the predicate across openings and movements. Preserve catalog order, object identity and non-bank base currency. Use direct settlement lookup. Map currency conflicts on create and update to an actionable bilingual message.
+- [x] Verify the disposable PostgreSQL fixture, apply the TEST migration and compare data before and after.
+- [ ] Register the verified migration commit and deliver the application with separate authorization. PROD remains pending.
+- [x] Memoize eligibility by account and catalog on the transaction page. Reuse the result for settlement and the bank selector. Only merge a missing historical cash selection when editing, in catalog order.
+- [x] Derive transfer options once per endpoint and reuse one result for a same-account exchange. Include original currencies only at the original endpoints. Recompute on account, instrument list or original movement changes.
+- [x] Exercise the real transaction page with a synthetic catalog and check deterministic access counts in `verify:i18n-phase3-state`. The test hook runs memo factories on every render, so reuse between renders was assessed by dependency review.
+- [ ] Measure actual device interaction separately if needed. No mobile latency claim or release follows from this local comparison.
+
+Local Node.js v24.14.0 comparison in milliseconds per call. Use two banks, four active cash instruments (USD, NZD, HKD, CNY in that order) and fill the remaining catalog with stocks. Compare the prior nested filter and drawer currency selection with the updated helpers on the same objects. Discard the first batch and take the median of nine batches. Exclude rendering, network, form submission and warm-cache reuse. The old page case uses the original create filter without the additional settlement lookup.
+
+| Instruments | Page before | Page after | Transfer before | Transfer after |
+| ---: | ---: | ---: | ---: | ---: |
+| 50 | 0.1379 | 0.0008 | 0.0191 | 0.0022 |
+| 200 | 1.8970 | 0.0018 | 0.0626 | 0.0052 |
+| 500 | 11.5520 | 0.0027 | 0.1660 | 0.0088 |
+| 1,000 | 47.9148 | 0.0052 | 0.2683 | 0.0122 |
+
+A getter counter over all 500 rows measured 1,250,000 to 500 asset-type reads for new-entry selection and 15,000 to 1,000 for the two-bank transfer. The state fixture counts its 494 stocks alongside six distinct cash currencies, including inactive rows.
+
+A separate differential check covered 640 four-row catalogs satisfying the index, including securities, active cash, inactive cash and legacy rows without an active flag. All 19,200 comparisons against the previous eligibility, history and endpoint expressions matched in content and order.
