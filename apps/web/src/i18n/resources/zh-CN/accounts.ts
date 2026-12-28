@@ -87,7 +87,6 @@ export default {
   "fiveYears": "5年",
   "inception": "成立以来",
   "trendFailed": "账户趋势加载失败，请重试。",
-  "investmentAccounts": "投资账户",
   "performance": "账户表现",
   "noBroker": "未填写平台",
   "detailHelp": "查看单个账户的当前估值、趋势、持仓、现金余额和最近交易。",

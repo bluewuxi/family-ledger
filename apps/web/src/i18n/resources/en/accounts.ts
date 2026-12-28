@@ -87,7 +87,6 @@ export default {
   "fiveYears": "5 years",
   "inception": "Since inception",
   "trendFailed": "Account trend could not be loaded. Try again.",
-  "investmentAccounts": "Investment accounts",
   "performance": "Account performance",
   "noBroker": "Platform not specified",
   "detailHelp": "View an account's current valuation, trends, holdings, cash balances and recent transactions.",

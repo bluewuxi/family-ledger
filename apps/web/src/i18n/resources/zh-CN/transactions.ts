@@ -52,6 +52,8 @@ export default {
   "close": "关闭",
   "saving": "保存中...",
   "saveChanges": "保存修改",
+  "recordTransfer": "记录转账",
+  "recordExchange": "记录换汇",
   "cancel": "取消",
   "amountHelp": "买入和卖出的成交总额按数量和价格计算。",
   "editHelp": "修改交易记录可能会自动更新关联现金流水，并重新计算受影响日期之后的资产快照。交易类型不可在编辑时修改，如需更换类型请删除后重新新增。",

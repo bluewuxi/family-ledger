@@ -546,7 +546,8 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
               </div> : null}
             </div>
           ) : null}
-          <button className="secondary-button" type="button" onClick={() => observeAsync(loadPageData())} disabled={loading || saving}>
+          <button className="secondary-button" type="button" aria-label={t("refresh")} title={t("refresh")}
+            onClick={() => observeAsync(loadPageData())} disabled={loading || saving}>
             <RefreshCw size={17} aria-hidden="true" />
             <span>{t("refresh")}</span>
           </button>

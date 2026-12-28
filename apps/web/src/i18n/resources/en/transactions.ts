@@ -52,6 +52,8 @@ export default {
   "close": "Close",
   "saving": "Saving…",
   "saveChanges": "Save changes",
+  "recordTransfer": "Record transfer",
+  "recordExchange": "Record exchange",
   "cancel": "Cancel",
   "amountHelp": "Trade amount is calculated from quantity and price.",
   "editHelp": "Edits may update linked cash legs and recalculate snapshots from the affected date. To change the transaction type, delete this entry and create another.",

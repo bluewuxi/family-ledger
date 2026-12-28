@@ -102,7 +102,9 @@ export function CashMovementDrawer({ readOnly, kind, initial, accounts, instrume
   </Drawer>;
   return <Drawer open title={t(kind)} onClose={dismiss} busy={busy} footer={<>
     {initial && <button type="button" className="secondary-button" disabled={busy || unknown} onClick={() => observeAsync(save(true))}>{t("delete")}</button>}
-    <button type="submit" form="movement" className="primary-button" disabled={busy || unknown || !preview}>{t("saveChanges")}</button>
+    <button type="submit" form="movement" className="primary-button" disabled={busy || unknown || !preview}>
+      {initial ? t("saveChanges") : exchange ? t("recordExchange") : t("recordTransfer")}
+    </button>
   </>}>
     <form id="movement" className="transaction-form drawer-form" onSubmit={event => { event.preventDefault(); observeAsync(save()); }}>
       <label>{t("sourceAccount")}<select value={source} onChange={e => { setSource(e.target.value); setSold(""); }}>

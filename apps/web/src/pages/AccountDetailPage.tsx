@@ -103,7 +103,7 @@ return (
     <section>
       <header className="page-header account-header holding-detail-header account-detail-header">
         <div>
-          <PageBackLink to="/accounts" label={a("investmentAccounts")} />
+          <PageBackLink to="/accounts" label={a("directory")} />
           <PageTitle route="/accounts">{bank?a("accountInfo"):a("performance")}</PageTitle>
           <p>
             {detail

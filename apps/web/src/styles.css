@@ -4837,9 +4837,23 @@ tr.editing-row td {
   .transaction-form label { min-width: 0; }
 }
 @media (max-width: 600px) {
+  .header-actions > .transaction-create-menu,
+  .transaction-create-menu + .secondary-button {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .transaction-create-menu > .primary-button { width: 100%; }
+  .transaction-account-menu { left: 0; right: auto; max-width: calc(100vw - 52px); }
   .transaction-filter-bar { grid-template-columns: minmax(0, 1fr); }
   .transaction-pagination { gap: 8px; }
   .transaction-pagination > span { flex-basis: 100%; }
+}
+
+@media (max-width: 374px) {
+  .transaction-create-menu + .secondary-button:lang(en) {
+    flex: 0 0 44px;
+  }
+  .transaction-create-menu + .secondary-button:lang(en) span { display: none; }
 }
 
 /* Query controls and dense ledger tables share readable touch targets. */
