@@ -1,4 +1,5 @@
-import { getTimeZoneDateString, resolveMarketCalendar } from "@family-ledger/shared";
+import { loadListedEvidence } from "../repositories/priceRepository";
+import { suppressListedRequest, type ListedEvidence, getTimeZoneDateString, resolveMarketCalendar } from "@family-ledger/shared";
 import type { DashboardQuoteRecord, HoldingSummary, Instrument, PriceSource, CurrencyCode } from "@family-ledger/shared";
 import { listDashboardQuotes, upsertDashboardQuote, upsertDashboardQuotes, saveClaimedDashboardQuote, type UpsertDashboardQuoteInput } from "../repositories/dashboardQuoteRepository";
 import { EastMoneyInstrumentQuoteProvider } from "../providers/EastMoneyInstrumentQuoteProvider";
@@ -44,8 +45,9 @@ export async function getQuotes(input: {
   const existingQuotes = (await dashboardQuoteRepository.listDashboardQuotes(quoteInstruments.map((instrument) => instrument.id))).filter(quote => quoteInstruments.some(instrument => instrument.id === quote.instrumentId && quote.provider === providerNameForPriceSource(instrument.priceSource) && quote.currency === instrument.currency && (!quote.sourceSymbol || quote.sourceSymbol === instrument.priceSourceSymbol)));
   const existingQuotesByInstrument = new Map(existingQuotes.map((quote) => [dashboardQuoteKey(quote.instrumentId, quote.provider), quote]));
   if (parseQuoteMode(input.quoteMode) === "cached") return existingQuotes.filter(quote => !isQuoteStale(quote, input.now));
+  const policy = input.dashboardQuoteRepository ? undefined : await quoteSessions(quoteInstruments, input.now);
   const staleInstruments = quoteInstruments.filter((instrument) =>
-    instrument.active !== false && !isMarketClosed(instrument, input.now) && isQuoteDue(existingQuotesByInstrument.get(dashboardQuoteKey(instrument.id, providerNameForPriceSource(instrument.priceSource))), input.now, input.quoteMode === "refresh")
+    instrument.active !== false && !isMarketClosed(instrument, input.now, policy) && isQuoteDue(existingQuotesByInstrument.get(dashboardQuoteKey(instrument.id, providerNameForPriceSource(instrument.priceSource))), input.now, input.quoteMode === "refresh")
   );
   const refreshedQuotes = await fetchAndStoreDashboardQuotes({
     instruments: staleInstruments,
@@ -285,6 +287,7 @@ function isQuoteDue(quote: DashboardQuoteRecord | undefined, now: Date, forced: 
 export async function getNextQuoteRefreshAt(holdings: HoldingSummary[], instruments: Instrument[], quotes: DashboardQuoteRecord[], now: Date): Promise<string | null> {
  const targets = getDashboardQuoteInstruments(holdings, instruments).filter(instrument => instrument.active !== false);
  if (!targets.length) return null;
+ const policy = await quoteSessions(targets, now);
  const states = new Map<string, {nextAttemptAt: string | null; status: string}>();
  for (const [source, members] of groupInstrumentsByPriceSource(targets)) {
   const rows = await listPriceAcquisitionDueTimes({source, instrumentIds: members.map(instrument => instrument.id), queryKind: "latest_quote"});
@@ -296,28 +299,33 @@ export async function getNextQuoteRefreshAt(holdings: HoldingSummary[], instrume
   const quote = quotes.find(row => row.instrumentId === instrument.id && row.provider === providerNameForPriceSource(instrument.priceSource));
   const due = state?.nextAttemptAt ? Date.parse(state.nextAttemptAt) :
     quote ? Date.parse(quote.fetchedAt) + DASHBOARD_QUOTE_CACHE_TTL_MS : now.getTime();
-  return [nextQuoteWindow(instrument, Math.max(now.getTime(), due))];
+  return [nextQuoteWindow(instrument, Math.max(now.getTime(), due), policy)];
  });
  return times.length ? new Date(Math.min(...times)).toISOString() : null;
 }
 
-export function nextQuoteWindow(instrument: Instrument, due: number) {
-  if (!isMarketClosed(instrument, new Date(due))) return due;
+function quoteSessions(targets: Instrument[], now: Date) {
+  const date = (offset: number) => new Date(now.getTime() + offset * 86400000).toISOString().slice(0,10);
+  return loadListedEvidence(date(1), targets.map(i => i.id), date(-1));
+}
+
+export function nextQuoteWindow(instrument: Instrument, due: number, policy?: ListedEvidence) {
+  if (!isMarketClosed(instrument, new Date(due), policy)) return due;
   // Find the local day boundary without assuming a 24-hour DST transition day.
   let end = due;
-  do { end += 6 * 3600000; } while (isMarketClosed(instrument, new Date(end)));
+  do { end += 6 * 3600000; } while (isMarketClosed(instrument, new Date(end), policy));
   let start = end - 6 * 3600000;
   while (end - start > 1) {
     const mid = Math.floor((start + end) / 2);
-    if (isMarketClosed(instrument, new Date(mid))) start = mid;
+    if (isMarketClosed(instrument, new Date(mid), policy)) start = mid;
     else end = mid;
   }
   return end;
 }
 
-function isMarketClosed(instrument: Instrument, now: Date): boolean {
+function isMarketClosed(instrument: Instrument, now: Date, policy?: ListedEvidence): boolean {
  const zone = instrument.priceSource === "eastmoney" ? "Asia/Shanghai" : (instrument.priceSourceExchange ?? instrument.exchange) === "LSE" ? "Europe/London" : (instrument.priceSourceExchange ?? instrument.exchange) === "NZX" ? "Pacific/Auckland" : instrument.currency === "HKD" ? "Asia/Hong_Kong" : "America/New_York";
  const date = getTimeZoneDateString(now.toISOString(), zone);
  const day = new Date(date + "T00:00:00Z").getUTCDay();
- return day === 0 || day === 6 || resolveMarketCalendar(instrument, date).closures.length > 0;
+ return day === 0 || day === 6 || (suppressListedRequest(policy, instrument.id, date) ?? resolveMarketCalendar(instrument, date).closures.length > 0);
 }

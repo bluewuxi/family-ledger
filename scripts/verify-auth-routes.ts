@@ -36,6 +36,9 @@ async function main() {
  AuthStateRepository.prototype.consumeAttempt=async()=>rateAllowed;
  globalThis.fetch=async input=>{
   const url=String(input instanceof Request ? input.url : input);
+  if(url.includes('/rpc/market_session_report')) return Response.json({date:"2025-11-03",sessions:[],listings:[],effectiveFrom:null});
+  if(url.includes('/rpc/manage_market_session')) return rpcError ? Response.json({code:rpcError,message:"private reason"},{status:409})
+    : Response.json({ledger:"1",listings:1,funds:0,snapshots:2,through:null});
   if(url.includes('/app_users')) return new Response(JSON.stringify({id:userId,email:"fixture@example.invalid",created_at:"2026-01-01T00:00:00Z"}),{status:200,headers:{"content-type":"application/json"}});
   if(url.includes('/user_roles')) return new Response(JSON.stringify(!targetHasRole && new URL(url).searchParams.get('user_id')===`eq.${targetId}` ? null : {role,user_id:userId,is_active:true,access_revision:0}),{status:200,headers:{"content-type":"application/json"}});
   if(url.includes('/rpc/update_managed_access')) return new Response(JSON.stringify({code:rpcError,message:'fixture'}),{status:400,headers:{"content-type":"application/json"}});
@@ -107,6 +110,16 @@ async function main() {
  }
  assert.equal(privateReads,0,'Restricted sessions must fail before private-data queries');
  restricted=false;
+ const marketPath='/data-maintenance/market-sessions';
+ const marketRead=event('GET',marketPath,{token});
+ marketRead.queryStringParameters={date:"2025-11-03"};
+ const marketResult=await handler(marketRead);
+ assert.equal(marketResult.statusCode,200,marketResult.body);
+ assert.deepEqual(JSON.parse(marketResult.body!).data.markets.sessions,[]);
+ const decision={date:"2025-11-03",venue:"NASDAQ",action:"CLOSED",revision:1,reason:"fixture"};
+ for(const operation of ["check","preview","apply"]) {
+  await check('POST',marketPath,403,'FORBIDDEN',{token,body:JSON.stringify({...decision,operation})});
+ }
  await check('POST',`/settings/users/${targetId}/reset-password`,403,'FORBIDDEN',{token,body:JSON.stringify({adminPassword:'fixture-password',temporaryPassword:'temporary-password'})});
  const full=await check('GET','/auth/session',200,undefined,{token});assert.equal(JSON.parse(full.body!).data.user.role,'viewer');
  rateAllowed=false;
@@ -118,10 +131,21 @@ async function main() {
  assert.ok(!unavailable.body?.includes('stack'));
  assert.equal(privateReads,0);
  role='admin';outage=false;
+ const preview={...decision,operation:"preview"};
+ for(const body of [{...preview,actor:userId},{...preview,date:"2025-02-29"},{...preview,reason:" "},
+   {...preview,operation:"apply"},{...preview,venue:"ALL"},{...preview,action:"CONFIRMED"}]) {
+  await check('POST',marketPath,400,'VALIDATION_ERROR',{token,body:JSON.stringify(body)});
+ }
+ await check('POST',marketPath,200,undefined,{token,body:JSON.stringify(preview)});
+ rpcError="40001";
+ const stale=await check('POST',marketPath,409,'CONFLICT',{token,body:JSON.stringify({...preview,operation:"apply",impact:{}})});
+ assert.ok(!stale.body?.includes("private reason"));
+ rpcError=null;
  await check('GET','/auth/session',200,undefined,{token});
  for(const code of ['23503','23514','22P02']) {rpcError=code;await check('PATCH',`/users/${targetId}`,400,'VALIDATION_ERROR',{token,body:JSON.stringify({accountScope:{mode:'selected',resources:[]},expectedScopeRevision:0})});}
  targetHasRole=false;await check('PATCH',`/users/${targetId}`,400,'VALIDATION_ERROR',{token,body:JSON.stringify({role:'viewer',accountScope:{mode:'selected',resources:[]},expectedScopeRevision:0})});targetHasRole=true;
  role='viewer'; scopeMode='selected';scopeRevision=1;assertScoped=true;
+ assert.equal((await handler(marketRead)).statusCode,403);
  const accounts=await check('GET','/accounts',200,undefined,{token});
  assert.equal(JSON.parse(accounts.body!).data.accounts.length,1);
  assert.equal(accounts.headers?.['x-account-scope'],`${userId}:1`);

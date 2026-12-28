@@ -281,6 +281,20 @@ Full viewer and admin sessions can request `GET /portfolio-snapshots?purpose=inv
 
 Full-account coverage includes per-venue products, source, review and expiry dates, urgency against the current app business day and expected Auckland publication for the last completed valuation date when known. Selected scopes receive no global diagnostics.
 
+The [market report](../packages/shared/src/marketCalendar.ts) in `snapshotCoverage.markets` covers the last completed date. Full-account readers can request `GET /data-maintenance/market-sessions?date=YYYY-MM-DD` for a completed date and receive `{markets}`. Each venue shows the decision method, revision, check time, attempts, next check, both source outcomes and target-day activity, any legacy comparison and up to five earlier decisions. A history containing other dates alone proves nothing about that day. Missing rows mean unchecked. Earlier unresolved dates are grouped by venue with the oldest date. Active listings include identity, latest matching close or manual price, missing-session count, dated review and recovery status. A manual price applies only on its date. No actor, notes, raw histories, cache identifiers or provider errors are returned.
+
+`POST /data-maintenance/market-sessions` requires a full administrator. Use a completed date and one of the six [venue codes](specs/2026-12-27-market-sessions-design.md). The server derives the actor.
+
+| Operation | JSON fields besides `operation` | Result inside the standard response envelope |
+| --- | --- | --- |
+| `check` | `date`, `venue` (also accepts `ALL`) | 202 with `{queued:true}` on asynchronous acceptance. Refresh to inspect the result. Protected decisions are skipped. |
+| `preview` | `date`, `venue`, current `revision`, `action` and nonblank `reason` up to 500 characters | 200 with normalized `command`, decimal string `ledger`, affected `listings`, potential fund timing changes in `funds`, `snapshots` and inclusive `through` (null for no upper bound). No writes. |
+| `apply` | Same command fields plus the entire preview as `impact` | 200 with `{applied:true,revision}`. A price retry queues recovery and has null revision. Refresh after an uncertain response. |
+
+Venue actions are `OPEN` and `CLOSED`. Listing actions `CONFIRMED`, `REVOKED`, `UNSAFE` and `RETRY` also require `instrumentId`, `symbol`, `currency` and `gapRevision` (zero if absent). Each applies to one date. Only active listed decisions can be changed. Invalid fields return 400 `VALIDATION_ERROR`, insufficient access 403 `FORBIDDEN`, stale revisions, mismatched impact, conflicting evidence or ineligible work 409 `CONFLICT`, and dependency failures 503 `DEPENDENCY_UNAVAILABLE`. On conflict reload and review before previewing again.
+
+Under the effective observed policy, each fund in `snapshotCoverage.publications` carries its own `valuationDate` independently of snapshot `through`. A null valuation or publication `date` means the applicable session is unresolved or no subsequent valuation is known. Preserve `lag` while waiting. A manual Kernel entry has `manual: true` and null `time`. Its date is the earliest expected dashboard availability. Foundation includes the latest eligible `latestNav` date when available and a grace-adjusted `overdue` flag. A Kernel anchor's `referenceOverdue` concerns only the underlying Foundation reference.
+
 Full-account data-source reads also return `snapshotCoverage` or null when unavailable. Report completed-through date, available/pending/other counts, earliest gap, latest available, calendar coverage reminders, counts of calendar-covered requests, separately labeled closures and other requests, and the latest correlated scheduled maintenance event. Its attempt count includes every recorded attempt for that scheduled instant. Status and processed days belong to the latest attempt only. Original source counters still include retained requests. Selected grants remain excluded. A valid carried close includes the [actual dates](specs/market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) in scoped snapshot warnings.
 
 ### Dashboard Read API

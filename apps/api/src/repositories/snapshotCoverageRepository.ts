@@ -1,4 +1,4 @@
-import { snapshotEventPrefix, type SnapshotCoverage } from "@family-ledger/shared";
+import { type FundSessions, snapshotEventPrefix, type SnapshotCoverage } from "@family-ledger/shared";
 import { getSupabaseAdmin } from "../db/supabaseServer";
 import { readAllRows } from "./readAllRows";
 
@@ -36,7 +36,8 @@ export async function readLatestScheduledEvent(
 /** Global maintenance data. The route denies selected account access before reading. */
 export async function readCoverageInputs(through: string) {
   const db = await getSupabaseAdmin();
-  const [first, headers, pending, targets, gaps, event] = await Promise.all([
+  const [funds, first, headers, pending, targets, gaps, event] = await Promise.all([
+    db.rpc("fund_session_evidence"),
     db.from("transactions").select("trade_date").lte("trade_date",through).order("trade_date").limit(1),
     readAllRows(db.from("portfolio_snapshot_headers").select("snapshot_date,is_available").lte("snapshot_date", through)
       .order("snapshot_date").returns<{snapshot_date:string;is_available:boolean}[]>()),
@@ -58,7 +59,7 @@ export async function readCoverageInputs(through: string) {
       return data ?? [];
     })
   ]);
-  if ([first, headers, pending, targets, gaps].some(r=>r.error)) throw new Error("Failed to read snapshot coverage.");
+  if ([funds, first, headers, pending, targets, gaps].some(r=>r.error)) throw new Error("Failed to read snapshot coverage.");
   return { first: first.data?.[0]?.trade_date as string | undefined, headers:headers.data, pending:pending.data,
-    targets:targets.data, gaps:gaps.data, event };
+    targets:targets.data, gaps:gaps.data, event, ...(funds.data ? { funds: funds.data as FundSessions } : {}) };
 }

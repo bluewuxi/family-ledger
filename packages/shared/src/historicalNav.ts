@@ -58,7 +58,10 @@ export interface ClosureDecision {
 }
 
 export function historicalNav(date: string, instrument: Instrument, instruments: readonly Instrument[],
-  candidates: PriceRecord[], winner?: PriceRecord, evidence?: KernelClosureEvidence): ClosureDecision | null {
+  candidates: PriceRecord[], winner?: PriceRecord, evidence?: KernelClosureEvidence,
+  effectiveFrom?: string): ClosureDecision | null {
+  // The two dated exceptions cannot grant a new entitlement under observed sessions.
+  if (effectiveFrom && date >= effectiveFrom) return null;
   const kernel = date === kernelClosureDate && instrument.symbol === "KN_SP500";
   if (!kernel && !(date === nasdaqFundClosureDate && instrument.symbol === "FS_NASDAQ_100")) return null;
   if ((winner?.priceDate === date && actual(winner)) || (!kernel && winner?.priceDate !== date && winner?.source === "FundRock" && instrument.priceUpdateEnabled)) return null;

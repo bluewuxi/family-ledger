@@ -7,7 +7,7 @@ import {
 } from "@family-ledger/shared";
 import { listAccounts } from "../repositories/accountRepository";
 import { listInstruments } from "../repositories/instrumentRepository";
-import { listPricesForTransactionWrite, loadKernelClosureEvidence } from "../repositories/priceRepository";
+import { listPricesForTransactionWrite, loadListedEvidence, loadKernelClosureEvidence } from "../repositories/priceRepository";
 import { listSnapshotDatesFrom } from "../repositories/portfolioSnapshotRepository";
 import { commitTransactionWrite, listTransactions } from "../repositories/transactionRepository";
 import { ApiRequestError } from "../utils/apiError";
@@ -68,6 +68,7 @@ export async function writeTransactionAtomically(input: {
         isAdjusted: false, isEstimated: false, createdAt: now, updatedAt: now });
     }
     snapshots = [];
+    const listed = await loadListedEvidence(toDate, instruments.map(i => i.id));
     const evidence = instruments.some(i => i.priceSource === "kernel_estimate")
       ? await loadKernelClosureEvidence(dates.includes(kernelClosureDate)) : undefined;
     for (const snapshotDate of dates) {
@@ -77,7 +78,7 @@ export async function writeTransactionAtomically(input: {
         holdings: preliminaryHoldings, extraCurrencies: ["NZD", "CNY"] });
       const holdings = calculateHoldings(datedTransactions, accounts, instruments, { fxRates });
       snapshots.push(calculateEligibleSnapshot({ snapshotDate, holdings, instruments, accounts, prices, fxRates,
-        evidence }));
+        listed, evidence }));
     }
   } catch (error) {
     logCaughtError("atomicTransactionWriteService.writeTransactionAtomically", error);

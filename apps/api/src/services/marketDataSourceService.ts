@@ -1,5 +1,7 @@
 import Decimal from "decimal.js";
 import {
+  getAppBusinessDate, isSessionDate, sessionBenchmarks, sessionWindowComplete,
+  type MarketDecision, type MarketCheck, type SessionVenue,
   MARKET_DATA_SOURCE_DEFINITIONS,
   type AuthenticatedUser,
   type CreateKernelPriceAnchorInput,
@@ -9,6 +11,7 @@ import {
   type MarketDataSourceStatus,
 } from "@family-ledger/shared";
 import {
+  loadMarketReport, manageMarketSession,
   countEnabledPriceTargets,
   findKernelEstimateInstrument,
   findLatestProviderRun,
@@ -19,6 +22,56 @@ import {
 } from "../repositories/marketDataSourceRepository";
 import { ApiRequestError } from "../utils/apiError";
 import { recalculateSnapshotsFrom } from "./snapshotRecalculationService";
+import { queueMarketCheck } from "./dataMaintenanceService";
+import { isSelectedAccountRequest } from "../auth/accountAccessContext";
+
+function invalidMarketRequest(): never {
+  throw new ApiRequestError("VALIDATION_ERROR","请检查日期、市场、版本和更正说明。",400);
+}
+
+function marketDate(value: unknown, now:Date) {
+  if (typeof value!=="string" || !isSessionDate(value) || value<"0001-01-01" || value>=getAppBusinessDate(now)) {
+    invalidMarketRequest();
+  }
+  return value;
+}
+
+export function readMarketHistory(date:unknown) {
+  if (isSelectedAccountRequest()) throw new ApiRequestError("FORBIDDEN","需要全部账户权限。",403);
+  return loadMarketReport(marketDate(date,new Date()));
+}
+
+export async function maintainMarket(body:unknown,user:AuthenticatedUser,requestId:string,
+  deps={queueMarketCheck,manageMarketSession},now=new Date()) {
+  if (user.role!=="admin" || isSelectedAccountRequest()) throw new ApiRequestError("FORBIDDEN","需要管理员权限。",403);
+  if (!body || typeof body!=="object" || Array.isArray(body)) invalidMarketRequest();
+  const input = body as Record<string,unknown>;
+  const date = marketDate(input.date,now);
+  const venue = input.venue;
+  const check = input.operation==="check";
+  if (typeof venue!=="string" || !(check && venue==="ALL") && !Object.hasOwn(sessionBenchmarks,venue)) invalidMarketRequest();
+  const venues = venue==="ALL" ? Object.keys(sessionBenchmarks) : [venue];
+  if (venues.some(v=>!sessionWindowComplete(v as SessionVenue,date,now.toISOString()))) invalidMarketRequest();
+  if (check) {
+    if (Object.keys(input).length!==3) invalidMarketRequest();
+    await deps.queueMarketCheck({date,venue:venue as MarketCheck["venue"]},user.id,requestId);
+    return {queued:true};
+  }
+  const {operation,impact,...fields} = input;
+  const {action,revision,reason,instrumentId,symbol,currency,gapRevision} = fields;
+  const listing = action!=="OPEN" && action!=="CLOSED";
+  const version = (v:unknown) => typeof v==="number" && Number.isSafeInteger(v) && v>=0 && v<=2147483647;
+  if ((operation!=="preview" && operation!=="apply") ||
+      (operation==="apply" ? !impact || typeof impact!=="object" || Array.isArray(impact) : impact!==undefined) ||
+      Object.keys(fields).length!==(listing?9:5) || !version(revision) || !revision ||
+      typeof reason!=="string" || !reason.trim() || reason.length>500 || reason.includes("\0") ||
+      (listing && (typeof action!=="string" || !["CONFIRMED","REVOKED","UNSAFE","RETRY"].includes(action) ||
+        typeof instrumentId!=="string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(instrumentId) ||
+        typeof symbol!=="string" || !symbol || typeof currency!=="string" || !version(gapRevision)))) {
+    invalidMarketRequest();
+  }
+  return deps.manageMarketSession(user.id,{...fields,reason:reason.trim()} as MarketDecision,impact ?? null);
+}
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 

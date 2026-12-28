@@ -1,23 +1,55 @@
-import { historicalListingCandidate, listedClosure, resolveMarketCalendar, getTimeZoneDateString } from "@family-ledger/shared";
+import { loadListedEvidence } from "../repositories/portfolioSnapshotRepository";
+import { sessionWindows, suppressListedRequest, historicalListingCandidate, listedClosure, resolveMarketCalendar, getTimeZoneDateString } from "@family-ledger/shared";
 import type { CreateInstrumentPriceInput, CurrencyCode } from "@family-ledger/shared";
 import * as acquisitionRepository from "../repositories/priceAcquisitionRepository";
 import type { DuePriceGap, PriceAcquisitionLease } from "../repositories/priceAcquisitionRepository";
 import { yahooHistoricalRecoveryProvider } from "../providers/YahooFinanceInstrumentPriceProvider";
+import { compareMarketSession, recheckInferred, runSessionComparison, type SessionComparison } from "./sessionComparison";
+
+/** No operator policy means no scheduled targets. Manual comparison does not publish. */
+export async function checkMarkets(date:string,followUp:boolean,budgetMs:number,
+  manual?:{actor:string;venue:string},
+  repository:Pick<typeof acquisitionRepository,"listMarketChecks"|"saveSessionRecheck">=acquisitionRepository,
+  transport:SessionComparison["transport"]=(url,signal)=>fetch(url,{signal})) {
+  const deadline = Date.now()+budgetMs;
+  const rows = await repository.listMarketChecks(date,manual?.venue ?? "ALL",manual?.actor ?? null,followUp);
+  const failures:string[] = [];
+  async function check(row:typeof rows[number]) {
+    const remaining = deadline-Date.now();
+    if (remaining<=0) { failures.push(row.exchange); return; }
+    const signal = AbortSignal.timeout(Math.min(4500,remaining));
+    try {
+      const result = await compareMarketSession({
+        venue:row.exchange,toDate:row.session_date,attempt:row.attempt+1,expectedRevision:row.revision,
+        checkedAt:new Date().toISOString(),ruleVersion:row.rule_version,predecessor:row.predecessor ?? undefined,
+        arcaDisputed:row.arca_disputed,
+        fromDate:row.predecessor ?? new Date(Date.parse(row.session_date)-14*86400000).toISOString().slice(0,10)
+      },url=>transport(url,signal));
+      if (Date.now()>=deadline) throw new Error("Check expired.");
+      await repository.saveSessionRecheck(result,row.revision);
+    } catch { failures.push(row.exchange); }
+  }
+  for (let i=0;i<rows.length;i+=2) await Promise.all(rows.slice(i,i+2).map(check));
+  return failures;
+}
 
 export interface HistoricalRecoveryProvider {
   source: string;
-  fetchHistory(input: { instrumentId: string; sourceSymbol: string; currency: CurrencyCode; sourceExchange: string | null; fromDate: string; toDate: string; fetchedAt: string; signal: AbortSignal }): Promise<CreateInstrumentPriceInput[]>;
+  fetchHistory(input: { sessionRevision?: number; instrumentId: string; sourceSymbol: string; currency: CurrencyCode; sourceExchange: string | null; fromDate: string; toDate: string; fetchedAt: string; signal: AbortSignal }): Promise<CreateInstrumentPriceInput[]>;
 }
 export interface PriceRecoveryRepository {
+  loadFundSessions?: typeof acquisitionRepository.loadFundSessions;
+  loadListedEvidence?: typeof loadListedEvidence;
   listDuePriceGaps: typeof acquisitionRepository.listDuePriceGaps;
   claimPriceAcquisition: typeof acquisitionRepository.claimPriceAcquisition;
   completePriceAcquisition: typeof acquisitionRepository.completePriceAcquisition;
   countUnresolvedPriceGaps?: typeof acquisitionRepository.countUnresolvedPriceGaps;
 }
-export interface PriceRecoveryResult { attempted: number; resolved: number; pending: number; needsAttention: number; incomplete: boolean; }
+export interface PriceRecoveryResult { comparisonFailures?: string[]; attempted: number; resolved: number; pending: number; needsAttention: number; incomplete: boolean; }
 
 /** Missing historical coverage is durable work, independent of a successful Lambda execution. */
 export async function recoverHistoricalPrices(input: {
+  sessionComparison?: SessionComparison;
   manual?: boolean; throughDate: string; budgetMs: number; limit?: number; repository?: PriceRecoveryRepository;
   providers?: HistoricalRecoveryProvider[]; now?: () => number;
 }): Promise<PriceRecoveryResult> {
@@ -27,22 +59,48 @@ export async function recoverHistoricalPrices(input: {
   const deadline = now() + Math.max(0, input.budgetMs);
   const limit = input.limit ?? 100;
   const asOf = new Date(now()).toISOString();
+  const failures: string[] = [];
+  if (!input.repository && !input.manual && now() < deadline) {
+    const rechecks = await acquisitionRepository.listSessionRechecks(input.throughDate);
+    const stop = Math.min(deadline,now()+10000);
+    for (const row of rechecks) {
+      if (now() >= stop) { failures.push(row.exchange); break; }
+      const signal = AbortSignal.timeout(Math.max(1,Math.floor(stop-now())));
+      try {
+        const observation = await recheckInferred(row,input.throughDate,asOf,url=>fetch(url,{signal}));
+        if (signal.aborted) throw new Error("Expired recheck.");
+        await acquisitionRepository.saveSessionRecheck(observation,row.revision);
+        if (observation.recheck_status==="RETRY") failures.push(row.exchange);
+      } catch { failures.push(row.exchange); }
+    }
+  }
+  let fundSessions: ReturnType<typeof acquisitionRepository.loadFundSessions> | undefined;
   const gaps: DuePriceGap[] = [];
   const pageSize = 500;
   for (let offset = 0; gaps.length < limit && now() < deadline; offset += pageSize) {
     const page = await repository.listDuePriceGaps({throughDate:input.throughDate, asOf, offset, limit:pageSize});
+    const policy = await (input.repository ? input.repository.loadListedEvidence : loadListedEvidence)?.(
+      input.throughDate, [...new Set(page.rows.map(row => row.instrumentId))], page.rows.map(row => row.targetDate).sort()[0]);
+    if (!input.manual && page.rows.some(gap => gap.source === "fundrock")) {
+      fundSessions ??= (input.repository ? input.repository.loadFundSessions : acquisitionRepository.loadFundSessions)?.();
+    }
+    const funds = await fundSessions;
     for (const gap of page.rows) {
-      const rule = gap.calendarTarget && resolveMarketCalendar(gap.calendarTarget, gap.targetDate);
-      if (gap.calendarTarget && historicalListingCandidate(gap.calendarTarget, gap.targetDate)) continue;
-      if (rule ? rule.requiredClose : listedClosure(gap.source, gap.sourceExchange, gap.targetDate)) continue;
+      const rule = gap.calendarTarget && resolveMarketCalendar(gap.calendarTarget, gap.targetDate, funds);
+      const suppressed = suppressListedRequest(policy, gap.instrumentId, gap.targetDate);
+      if (suppressed ?? (gap.calendarTarget && historicalListingCandidate(gap.calendarTarget, gap.targetDate) ||
+          (rule ? rule.requiredClose : listedClosure(gap.source, gap.sourceExchange, gap.targetDate)))) continue;
       // Only defer redundant direct NAV work. The daily document and USF run independently.
       const publication = rule?.expectedPublication;
-      if (!input.manual && gap.source === "fundrock" && publication) {
+      if (!input.manual && gap.source === "fundrock" && publication?.date && publication.time) {
         const local = getTimeZoneDateString(asOf, publication.zone);
         const hour = new Intl.DateTimeFormat("en-GB", { timeZone: publication.zone, hour: "2-digit", hourCycle: "h23" }).format(new Date(asOf));
         if (local < publication.date || (local === publication.date && hour < publication.time.slice(0, 2))) continue;
       }
-      gaps.push(gap);
+      const observed = policy?.days.find(d => d.date === gap.targetDate && d.instrumentId === gap.instrumentId);
+      const governed = suppressed !== undefined && Object.hasOwn(sessionWindows, gap.sourceExchange ?? "") &&
+        ["eastmoney","yahoo_finance"].includes(gap.source);
+      gaps.push(governed ? {...gap,sessionRevision:observed?.revision ?? 0} : gap);
       if (gaps.length >= limit) break;
     }
     if (!page.hasMore) break;
@@ -78,6 +136,7 @@ export async function recoverHistoricalPrices(input: {
       const ownPrices = prices.filter(p => p.instrumentId === gap.instrumentId && p.priceDate === gap.targetDate && p.currency === gap.currency);
       const status = !provider ? "unsupported" : failed ? "failed" : ownPrices.length ? "success" : "unavailable";
       const saved = await repository.completePriceAcquisition({ leaseToken: lease.leaseToken, status,
+        ...(gap.sessionRevision !== undefined ? {listing:gap} : {}),
         reason: status === "success" ? undefined : status === "unsupported" ? "HISTORY_UNSUPPORTED" : status === "unavailable" ? "DATE_NOT_PUBLISHED" : retryAfterSeconds ? "SOURCE_COOLDOWN" : "ACQUISITION_FAILED",
         prices: status === "success" ? ownPrices : [], retryAfterSeconds });
       if (saved && status === "success") result.resolved++;
@@ -91,6 +150,13 @@ export async function recoverHistoricalPrices(input: {
     result.needsAttention = outstanding.needsAttention;
   }
   result.incomplete ||= result.pending > 0 || result.needsAttention > 0 || result.attempted < gaps.length;
+  if (input.sessionComparison && !input.manual) {
+    result.comparisonFailures = await runSessionComparison(input.sessionComparison,input.throughDate,"followup",deadline-now());
+  }
+  if (failures.length) {
+    result.comparisonFailures = [...(result.comparisonFailures ?? []), ...failures];
+    result.incomplete = true;
+  }
   return result;
 }
 
@@ -100,7 +166,7 @@ function groupConsecutiveGaps(gaps: DuePriceGap[]): DuePriceGap[][] {
   for (const gap of sorted) {
     const current = groups[groups.length - 1];
     const previous = current?.[current.length - 1];
-    if (previous && previous.source === gap.source && previous.instrumentId === gap.instrumentId
+    if (previous && (previous.sessionRevision === undefined) === (gap.sessionRevision === undefined) && previous.source === gap.source && previous.instrumentId === gap.instrumentId
       && previous.sourceExchange === gap.sourceExchange && previous.sourceSymbol === gap.sourceSymbol && previous.currency === gap.currency
       && Date.parse(gap.targetDate) - Date.parse(previous.targetDate) === 86_400_000) current.push(gap);
     else groups.push([gap]);

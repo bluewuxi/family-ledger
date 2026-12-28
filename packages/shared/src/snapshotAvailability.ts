@@ -1,3 +1,4 @@
+import { compareListedClose, type ListedEvidence } from "./listedSessionPrice";
 import { historicalNav, type ClosureDecision, type KernelClosureEvidence } from "./historicalNav";
 export type { ClosureDecision, KernelClosureEvidence } from "./historicalNav";
 import { closurePolicyStart, kernelClosureDate, nasdaqFundClosureDate, historicalRuleVersion, calendarVersion, historicalListingCandidate, resolveMarketCalendar } from "./marketCalendar";
@@ -21,6 +22,7 @@ export class SnapshotPendingError extends Error {
 
 /** Apply the same publication gate to jobs, transaction plans, and manual repairs. */
 interface SnapshotInputs {
+  listed?: ListedEvidence;
   evidence?: KernelClosureEvidence;
   holdings: readonly HoldingSummary[]; instruments: readonly Instrument[]; prices: readonly PriceRecord[]; fxRates: readonly ExchangeRateRecord[];
 }
@@ -47,6 +49,7 @@ function evaluateInputs(snapshotDate: string, input: SnapshotInputs, policy: "ba
   const replaced = new Set<PriceRecord>();
   const currencies = new Set(["NZD", "CNY", ...input.holdings.map(row => row.currency)]);
   currencies.delete("USD");
+  const carried = new Map<string,string>();
   const notices: SnapshotWarning[] = [];
   const evidenceBlockers: Record<string, string> = {};
   const missingPriceDates: Record<string, string> = {};
@@ -62,7 +65,32 @@ function evaluateInputs(snapshotDate: string, input: SnapshotInputs, policy: "ba
       const kernel = policy === "current" && boundary && snapshotDate >= boundary && row.currency === "NZD";
       const candidates = input.prices.filter(item => item.instrumentId === row.instrumentId && item.currency === row.currency && item.priceDate <= snapshotDate);
       const venue = instrument?.priceSourceExchange ?? instrument?.exchange;
-      const priorSession = instrument ? resolveMarketCalendar(instrument, snapshotDate).requiredClose
+      const listed = policy === "current" && input.listed && instrument && compareListedClose({
+        instrument, prices: input.prices, snapshotDate, effectiveFrom: input.listed.effectiveFrom,
+        days: input.listed.days.filter(day => day.instrumentId === row.instrumentId),
+        // The common eligibility gate below checks all required snapshot FX.
+        fxReady: true
+      });
+      if (listed) {
+        const { basis, trail, conflict, attention, missingSessions } = listed;
+        if (!basis) {
+          if (!listed.retry) evidenceBlockers[row.instrumentId] = listed.blocker ?? "invalid_basis";
+          if ("retryDate" in listed) missingPriceDates[row.instrumentId] = listed.retryDate;
+          return { instrumentId: row.instrumentId, priceDate: null, requiresDailyPrice: true };
+        }
+        if (basis.priceDate < snapshotDate) carried.set(row.instrumentId, basis.priceDate);
+        const facts = {
+          instrumentId: row.instrumentId, instrumentName: row.instrumentName, instrumentShortName: row.instrumentShortName,
+          accountId: row.accountId, accountName: row.accountName, currency: row.currency, snapshotDate,
+          venue: venue ?? undefined, priceDate: basis.priceDate, priceSource: basis.source ?? undefined,
+          priceKind: "close" as const, basisPriceId: basis.id, ruleVersion: input.listed?.ruleVersion,
+          missingSessions, attention
+        };
+        if (conflict) notices.push({...facts, code:"SESSION_TRADE_CONFLICT", sessionDate:basis.priceDate});
+        for (const day of trail) notices.push({...facts, code:day.reason, sessionDate:day.date, sessionRevision:day.revision, gapRevision:day.gapRevision});
+        return { instrumentId: row.instrumentId, priceDate: basis.priceDate, requiresDailyPrice: false };
+      }
+      const priorSession = instrument && instrument.assetType !== "mutual_fund" ? resolveMarketCalendar(instrument, snapshotDate).requiredClose
         ?? (policy !== "baseline" ? historicalListingCandidate(instrument, snapshotDate) : null) : null;
       // A lower-priority unadjusted row cannot authorize a different valuation winner.
       const governed = kernel || applyNavPolicy || Boolean(priorSession) || (policy === "current" && (
@@ -90,7 +118,7 @@ function evaluateInputs(snapshotDate: string, input: SnapshotInputs, policy: "ba
           return { instrumentId: row.instrumentId, priceDate: null, requiresDailyPrice: true };
         }
       }
-      const nav = policy === "current" && instrument ? historicalNav(snapshotDate, instrument, input.instruments, candidates, price, input.evidence) : null;
+      const nav = policy === "current" && instrument ? historicalNav(snapshotDate, instrument, input.instruments, candidates, price, input.evidence, input.listed?.effectiveFrom) : null;
       if (nav) {
         decisions.push(nav);
         if (!nav.basis || !price) {
@@ -143,8 +171,10 @@ function evaluateInputs(snapshotDate: string, input: SnapshotInputs, policy: "ba
   // Provenance travels through the existing persisted warnings JSON for every writer.
   // A carried NAV contributes today's value but cannot repeat the last observed move.
   const active = input.evidence?.states.some(s => typeof s.foundation_from === "string" && snapshotDate >= s.foundation_from);
-  const carried = new Map(active ? notices.filter(n => n.code === "FUND_NAV_AS_OF")
-    .map(n => [n.instrumentId, n.priceDate]) : []);
+  const observed = input.listed && snapshotDate >= input.listed.effectiveFrom;
+  if (active || observed) for (const n of notices) {
+    if (n.code === "FUND_NAV_AS_OF" && n.priceDate) carried.set(n.instrumentId,n.priceDate);
+  }
   const raw = calculate(input.prices.filter(row => !replaced.has(row) &&
     (!carried.has(row.instrumentId) || row.priceDate === carried.get(row.instrumentId))));
   const valuation = { ...raw,
@@ -156,7 +186,7 @@ function evaluateInputs(snapshotDate: string, input: SnapshotInputs, policy: "ba
 }
 
 function isOtherWarning(row: SnapshotWarning) {
-  return row.code !== "FUND_NAV_AS_OF" && row.code !== "MARKET_CLOSED_AS_OF";
+  return !row.sessionDate && row.code !== "FUND_NAV_AS_OF" && row.code !== "MARKET_CLOSED_AS_OF";
 }
 
 export type SnapshotEligibility =

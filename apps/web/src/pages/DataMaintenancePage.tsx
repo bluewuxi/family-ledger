@@ -8,6 +8,7 @@ import { PaginationControls } from "../components/PaginationControls";
 import { MaintenanceFilters, MaintenanceTableScroll } from "../components/MaintenanceFilters";
 import { AssetSnapshotsTab } from "../components/AssetSnapshotsTab";
 import { ApiErrorsTab } from "../components/ApiErrorsTab";
+import { MarketSessions } from "../components/MarketSessions";
 import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { CloudDownload, Eye, Filter, RefreshCw } from "lucide-react";
 import type {
@@ -521,9 +522,20 @@ function MaintenanceContent({ selectedScope, isAdmin }: { selectedScope: boolean
           <p>{t("coverageDates",{latest:calendarDate(coverage.latestAvailable),gap:calendarDate(coverage.earliestGap)})}</p>
           <p>{coverage.event ? t("snapshotAttempt",{time:formatDateTime(coverage.event.time),attempts:coverage.event.attempts,
             status:formatStatus(coverage.event.status as JobRunStatus),processed:coverage.event.status==="succeeded"?coverage.event.processed:"—"}) : t("snapshotNoEvent")}</p>
-          {coverage.publications?.map((item,index) => <p key={index}>{t("navSchedule", {
-            name:item.name, lag:item.lag, day:calendarDate(coverage.through), date:calendarDate(item.date), time:item.time
-          })}</p>)}
+          {coverage.publications?.map((item,index) => {
+            const facts = {name:item.name, lag:item.lag, day:calendarDate(item.valuationDate ?? coverage.through)};
+            const schedule = item.valuationDate === null
+              ? t(item.manual ? "navManualUnconfirmed" : "navUnconfirmed", facts)
+              : !item.date
+              ? t(item.manual ? "navManualWaiting" : "navWaiting", facts)
+              : item.manual ? t("navManualReady", {...facts, date:calendarDate(item.date)})
+              : t("navSchedule", {...facts, date:calendarDate(item.date), time:item.time ?? ""});
+            return <p key={index}>{schedule}
+              {item.latestNav && <> · {t("navActualDate",{date:calendarDate(item.latestNav)})}</>}
+              {item.overdue && <> · <strong role="status">{t("navOverdue")}</strong></>}
+            </p>;
+          })}
+          {coverage.markets && <MarketSessions initial={coverage.markets} admin={isAdmin} />}
           {coverage.calendars?.map(item => <details key={item.venue}>
             <summary>{item.venue} · <strong>{t(`calendarStatus.${item.urgency}` as const)}</strong>
               {item.annualUpdate && <> · {t("calendarStatus.update")}</>}

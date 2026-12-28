@@ -1,5 +1,6 @@
 import type { Context, ScheduledEvent } from "aws-lambda";
-import { recoverHistoricalPrices } from "../services/priceRecoveryService";
+import { checkMarkets, recoverHistoricalPrices } from "../services/priceRecoveryService";
+import { isSessionDate, sessionBenchmarks, type MarketCheck } from "@family-ledger/shared";
 import { retryHistoricalPriceGaps } from "../repositories/priceAcquisitionRepository";
 import { completedSnapshotDate } from "../services/snapshotRepairService";
 import {
@@ -12,6 +13,7 @@ import {
 import { logScheduledJob, sanitizeScheduledJobError } from "../utils/scheduledJobLogging";
 
 interface MarketDataJobEvent extends Partial<ScheduledEvent> {
+  marketCheck?: MarketCheck;
   detail?: { providerScope?: unknown };
   triggerSource?: IngestLatestInstrumentPricesOptions["triggerSource"];
   triggeredByUserId?: string | null;
@@ -19,13 +21,14 @@ interface MarketDataJobEvent extends Partial<ScheduledEvent> {
 }
 
 export interface UpdatePricesHandlerDependencies {
+  checkMarkets?:typeof checkMarkets;
   ingestLatestInstrumentPrices: (options?: IngestLatestInstrumentPricesOptions) => Promise<InstrumentPriceIngestionResult>;
   recoverHistoricalPrices?: typeof recoverHistoricalPrices;
   retryHistoricalPriceGaps?: typeof retryHistoricalPriceGaps;
 }
 
 export function createUpdatePricesHandler(
-  dependencies: UpdatePricesHandlerDependencies = { ingestLatestInstrumentPrices, recoverHistoricalPrices, retryHistoricalPriceGaps }
+  dependencies: UpdatePricesHandlerDependencies = { ingestLatestInstrumentPrices, recoverHistoricalPrices, retryHistoricalPriceGaps, checkMarkets }
 ): (event?: MarketDataJobEvent, context?: Pick<Context, "getRemainingTimeInMillis">) => Promise<void> {
   return async (event: MarketDataJobEvent = {}, context?: Pick<Context, "getRemainingTimeInMillis">): Promise<void> => {
     const providerScope = parsePriceProviderScope(event.detail?.providerScope);
@@ -40,6 +43,20 @@ export function createUpdatePricesHandler(
     });
 
     try {
+      if ("marketCheck" in event) {
+        const check = event.marketCheck;
+        if (!check || !event.triggeredByUserId || event.triggerSource!=="manual" || !dependencies.checkMarkets ||
+            !isSessionDate(check.date) || check.date>completedSnapshotDate(new Date().toISOString()) ||
+            !(check.venue==="ALL" || Object.hasOwn(sessionBenchmarks,check.venue))) throw new Error("Invalid market check.");
+        const failed = await dependencies.checkMarkets(check.date,false,18000,{actor:event.triggeredByUserId,venue:check.venue});
+        if (failed.length) throw new Error("Market checks incomplete.");
+        logScheduledJob({jobName:UPDATE_PRICES_JOB_NAME,eventId,eventTime,status:"succeeded"});
+        return;
+      }
+      if (dependencies.checkMarkets && event.time && event.triggerSource!=="manual" && providerScope!=="fundrock") {
+        const failed = await dependencies.checkMarkets(completedSnapshotDate(eventTime),false,15000).catch(()=>["batch"]);
+        if (failed.length) console.warn("Market checks incomplete.",failed);
+      }
       const acquisition = await Promise.allSettled([dependencies.ingestLatestInstrumentPrices({
         providerScope,
         scheduledThrough: event.time && event.triggerSource !== "manual" ? completedSnapshotDate(eventTime) : undefined,

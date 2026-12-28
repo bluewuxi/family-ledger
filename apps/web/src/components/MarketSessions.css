@@ -1,0 +1,11 @@
+.market-sessions, .market-sessions details, .market-reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.market-sessions summary { cursor: pointer; padding-block: 6px; }
+.market-sessions h3 { margin: 12px 0 8px; }
+.market-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; }
+.market-controls > *, .market-controls input, .market-reason textarea { min-width: 0; max-width: 100%; }
+.market-controls button { white-space: normal; height: auto; }
+.market-listing { padding: 10px 0 6px 12px; border-inline-start: 2px solid currentColor; margin-block: 10px; }
+.market-reason { display: grid; gap: 6px; }

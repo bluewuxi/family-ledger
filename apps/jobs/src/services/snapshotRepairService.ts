@@ -2,10 +2,11 @@ import { getAppBusinessDate, snapshotEventPrefix, SnapshotPendingError } from "@
 import { getSupabaseAdmin } from "../db/supabaseServer";
 import { createJobRun, finishJobRun } from "../repositories/jobRunRepository";
 import { generatePortfolioSnapshot } from "./portfolioSnapshotGenerationService";
-import { recoverHistoricalPrices } from "./priceRecoveryService";
+import { checkMarkets, recoverHistoricalPrices } from "./priceRecoveryService";
 
 export interface SnapshotMaintenanceDate { snapshot_date: string; repair_token: string; pending_from: string | null }
 export interface SnapshotMaintenanceDependencies {
+  checkMarkets?:typeof checkMarkets;
   requestCatchup(fromDate: string): Promise<void>;
   listDates(throughDate: string, catchupFrom?: string): Promise<SnapshotMaintenanceDate[]>;
   generate(snapshotDate: string, remainingMs?: number): Promise<unknown>;
@@ -17,6 +18,7 @@ export interface SnapshotMaintenanceDependencies {
 }
 
 const defaults: SnapshotMaintenanceDependencies = {
+  checkMarkets,
   async requestCatchup(fromDate) {
     const db = await getSupabaseAdmin();
     const {error} = await db.rpc("request_snapshot_catchup", {from_date: fromDate});
@@ -77,6 +79,10 @@ export async function maintainPortfolioSnapshots(input: {eventTime: string; sche
     await dependencies.requestCatchup(input.catchupFrom);
   }
   await dependencies.assertUpstreamReady(through, Math.max(0, deadline - dependencies.now()));
+  if (input.scheduled && dependencies.checkMarkets && deadline>dependencies.now()) {
+    const failed = await dependencies.checkMarkets(through,true,Math.min(15000,deadline-dependencies.now())).catch(()=>["batch"]);
+    if (failed.length) console.warn("Market follow-up incomplete.",failed);
+  }
   const dates = await dependencies.listDates(through,input.catchupFrom);
   for(const date of dates) {
     if(dependencies.now()>=deadline) break;

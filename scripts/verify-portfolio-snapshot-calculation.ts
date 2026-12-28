@@ -88,6 +88,38 @@ const rates = [
   rate("future-rate", "NZD", "2026-05-23", "0.9")
 ];
 
+function verifyListedCorrection() {
+  const listing = {...instruments[0], priceSource:"yahoo_finance" as const, active:true, priceUpdateEnabled:true,
+    exchange:"NASDAQ", priceSourceSymbol:"FIX"};
+  const positions = calculateHoldings([transactions[0]],accounts,[listing]);
+  const close = (day:string,value:string) => ({...price(day,listing.id,"2027-03-"+day,value,"USD","Yahoo Finance"),sourceSymbol:"FIX"});
+  const days = ["02","03","04"].map(day=>({instrumentId:listing.id,sourceSymbol:"FIX",date:"2027-03-"+day,
+    venue:"NASDAQ" as const,status:"OPEN" as const,lookup:"missing" as const,revision:1}));
+  const prices = [close("01","10"),close("05","11")];
+  const run = (day:string,fx=true) => calculateEligibleSnapshot({
+    holdings:positions,accounts,instruments:[listing],prices,snapshotDate:"2027-03-"+day,
+    listed:{days,effectiveFrom:"2027-03-02",ruleVersion:"listed-v1"},
+    fxRates:fx ? [rate("a","NZD","2027-03-"+day,"0.6"),rate("b","CNY","2027-03-"+day,"0.14")] : []
+  });
+  assert.equal(run("04",false).publicationStatus,"pending");
+  assert.equal(run("04").marketValueUsd,"20.000000");
+  assert.equal(run("04").warnings[0].attention,"reminder");
+  assert.equal(run("04").accounts[1].warnings.length,0);
+  prices.push(close("02","10.50"));
+  for (const day of ["02","03","04"]) {
+    const result = run(day);
+    assert.equal(result.publicationStatus,"ready");
+    assert.equal(result.marketValueUsd,"21.000000");
+    assert.equal(result.accounts[0].marketValueUsd,result.marketValueUsd);
+    assert.equal(result.dailyChangeUsd,day==="02" ? "1.000000" : "0.000000");
+    assert.deepEqual(run(day),result);
+  }
+  assert.equal(run("05").marketValueUsd,"22.000000");
+  assert.equal(run("05").dailyChangeUsd,"1.000000");
+  assert.equal(prices.length,3);
+}
+verifyListedCorrection();
+
 const holdings = calculateHoldings(
   transactions.filter((record) => record.tradeDate <= snapshotDate),
   accounts,
@@ -137,6 +169,23 @@ const november = { accounts, snapshotDate:"2026-11-26", instruments:[foundation,
   holdings:holdings.filter(h=>h.assetType!=="cash"), fxRates:rates.slice(0,3),
   prices:[{...close, priceDate:"2026-11-25"},adminis,fundrock] };
 const frozen = JSON.stringify(november);
+const effective = {effectiveFrom:"2026-12-24",ruleVersion:"listed-v1",days:[]};
+const navInput = {...november,listed:effective,snapshotDate:"2026-12-29",instruments:[foundation],
+  holdings:november.holdings.filter(h=>h.instrumentId===foundation.id)};
+const delayed = {...fundrock,priceDate:"2026-12-24"};
+const early = {...fundrock,id:"early",priceDate:"2026-12-29",closePrice:"41"};
+const carriedNav = calculateEligibleSnapshot({...navInput,prices:[{...delayed,id:"older",priceDate:"2026-12-23",closePrice:"37"},delayed]});
+assert.equal(carriedNav.publicationStatus,"ready");
+assert.equal(carriedNav.dailyChangeUsd,"0.000000");
+assert.equal(carriedNav.warnings[0]?.priceDate,delayed.priceDate);
+assert.equal(carriedNav.warnings[0]?.priceKind,"nav");
+const exactNav = calculateEligibleSnapshot({...navInput,prices:[delayed,early]});
+assert.equal(exactNav.publicationStatus,"ready");
+assert.equal(exactNav.dailyChangeUsd,"1.800000");
+assert.deepEqual(exactNav.warnings,[]);
+assert.equal(calculateEligibleSnapshot({...navInput,prices:[{...adminis,priceDate:delayed.priceDate}]}).publicationStatus,"pending");
+assert.equal(calculateEligibleSnapshot({...navInput,prices:[early],fxRates:[]}).publicationStatus,"pending");
+assert.deepEqual(calculateEligibleSnapshot({...november,listed:effective}),calculateEligibleSnapshot(november));
 const result = calculateEligibleSnapshot(november);
 assert.equal(result.publicationStatus,"ready");
 assert.equal(result.marketValueUsd,"212.000000");

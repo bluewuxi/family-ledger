@@ -1,5 +1,5 @@
 import { logDependencyError } from "../utils/errorLogging";
-import { kernelNtaRpcArguments, isFoundationOverdue, type KernelNtaPlan } from "@family-ledger/shared";
+import { kernelNtaRpcArguments, isFoundationOverdue, type FundSessions, type KernelNtaPlan } from "@family-ledger/shared";
 import type {
   CurrencyCode,
   CreateKernelPriceAnchorInput,
@@ -109,11 +109,31 @@ export async function findLatestProviderRun(provider: string): Promise<DataProvi
   return data ? mapProviderRun(data) : null;
 }
 
+export async function loadMarketReport(date:string): Promise<import("@family-ledger/shared").MarketReport> {
+  const db = await getSupabaseAdmin();
+  const {data,error} = await db.rpc("market_session_report",{day_date:date});
+  if (error || !data) throw new ApiRequestError("DEPENDENCY_UNAVAILABLE","市场状态暂不可用。",503);
+  return data;
+}
+
+export async function manageMarketSession(actor:string,command:import("@family-ledger/shared").MarketDecision,
+  impact:unknown) {
+  const db = await getSupabaseAdmin();
+  const {data,error} = await db.rpc("manage_market_session",{actor,command,expected_impact:impact});
+  if (error?.code==="42501") throw new ApiRequestError("FORBIDDEN","需要管理员权限。",403);
+  if (error && ["40001","23514","P0001"].includes(error.code)) {
+    throw new ApiRequestError("CONFLICT","记录已更改或存在冲突，请刷新后重新预览。",409);
+  }
+  if (error || !data) throw new ApiRequestError("DEPENDENCY_UNAVAILABLE","市场维护暂不可用。",503);
+  return data;
+}
+
 export async function listKernelPriceAnchors(): Promise<KernelPriceAnchor[]> {
   const supabase = await getSupabaseAdmin();
-  const { data, error } = await supabase.rpc("list_kernel_nta_anchors");
-  if (error || !Array.isArray(data)) { logDependencyError("marketDataSourceRepository.listKernelPriceAnchors", error, []); throw new Error("Failed to load Kernel price anchors."); }
-  return (data as KernelAnchorRow[]).map(mapKernelAnchor);
+  const { data, error } = await supabase.rpc("kernel_anchor_publication");
+  if (error || !Array.isArray(data?.anchors) || !("evidence" in data)) { logDependencyError("marketDataSourceRepository.listKernelPriceAnchors", error, []); throw new Error("Failed to load Kernel price anchors."); }
+  const now = new Date();
+  return (data.anchors as KernelAnchorRow[]).map(row => mapKernelAnchor(row, now, data.evidence ?? undefined));
 }
 
 const providerRunSelect = [
@@ -131,7 +151,7 @@ const providerRunSelect = [
   "updated_at"
 ].join(", ");
 
-function mapKernelAnchor(row: KernelAnchorRow): KernelPriceAnchor {
+function mapKernelAnchor(row: KernelAnchorRow, now?: Date, sessions?: FundSessions): KernelPriceAnchor {
   return {
     ntaMappingVersion: row.nta_mapping_version, pairingStatus: row.pairing_status, actualSource: row.actual_source, actualPricePrecision: row.actual_price_precision,
     proxyValueType: row.proxy_value_type, proxyAnnouncementId: row.proxy_announcement_id,
@@ -142,7 +162,7 @@ function mapKernelAnchor(row: KernelAnchorRow): KernelPriceAnchor {
     kernelUnitPrice: row.kernel_unit_price,
     foundationFrom: row.foundation_from, foundationNav: row.foundation_nav,
     referenceDate: row.reference_date,
-    referenceOverdue: row.foundation_from ? isFoundationOverdue(row.reference_date, row.reference_exchange, row.reference_lag, new Date()) : undefined,
+    referenceOverdue: now && row.foundation_from ? isFoundationOverdue(row.reference_date, row.reference_exchange, row.reference_lag, now, sessions) : undefined,
     proxySymbol: row.proxy_symbol,
     proxyCurrency: row.proxy_currency,
     proxyClose: row.proxy_close,

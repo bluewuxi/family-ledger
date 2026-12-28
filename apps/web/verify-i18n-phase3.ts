@@ -23,6 +23,11 @@ const h = module.exports;
 const holding = Object.freeze({warnings:["NEGATIVE_POSITION"],valuationWarnings:[],assetType:"stock",quantity:"1234.12345678",latestPrice:"12.345678",latestPriceIsEstimated:true,latestPriceDate:"2025-12-31",latestPriceKind:"quote",latestPriceSource:"Original source",quoteFetchedAt:null}) as unknown as ValuedHoldingSummary;
 const before = JSON.stringify(holding);
 const navNotice = { code: "FUND_NAV_AS_OF" as const, priceDate: "2026-11-13", accountId: "account", accountName: "Fund account", instrumentId: "fund", instrumentName: "Fund", instrumentShortName: "FS", currency: "NZD" as const };
+const presumed = {...navNotice,code:"INSTRUMENT_ASSUMED_SUSPENDED_AS_OF" as const,
+  sessionDate:"2026-11-16",missingSessions:3,attention:"reminder"};
+assert.match(translateSnapshotWarning(presumed,"zh-CN"),/疑似停牌.*连续 3 个交易日/);
+assert.match(translateSnapshotWarning({...presumed,missingSessions:6,attention:"review"},"en"),/Administrator review/);
+assert.doesNotMatch(translateSnapshotWarning({...presumed,missingSessions:2},"en"),/Check the price feed/);
 assert.match(translateSnapshotWarning(navNotice, "zh-CN"), /2026-11-13/);
 assert.match(translateSnapshotWarning(navNotice, "en"), /13 Nov 2026/);
 assert.match(translateAccountDetailWarning({ ...navNotice, origin: "snapshot", message: "ignored" }, "en"), /13 Nov 2026/);
@@ -59,11 +64,41 @@ for (const language of ["en", "zh-CN"] as const) {
  }
 }
 
-const countsBundle = await build({stdin:{contents:
-  `import {renderToStaticMarkup} from 'react-dom/server'; import {LanguageProvider} from './apps/web/src/i18n/LanguageProvider'; import {setUiLanguage} from './apps/web/src/i18n/instance'; import {ValuationStatus} from './apps/web/src/components/ValuationStatus'; import {DistributionPanel} from './apps/web/src/components/DistributionPanel'; import {PaginationControls} from './apps/web/src/components/PaginationControls'; export {setUiLanguage}; export function render(count){return renderToStaticMarkup(<LanguageProvider><ValuationStatus metadata={{quotedHoldingCount:0,storedPriceHoldingCount:0,valuedAt:'2026-11-27T00:00:00Z'}} warnings={Array.from({length:count},(_,i)=>({code:'MISSING_PRICE',instrumentId:String(i)}))}/><DistributionPanel title="Source" rows={[{id:'group',name:'Original',marketValue:'0',members:Array.from({length:count},(_,i)=>({instrumentId:String(i),shortName:'Source'}))}]} total="0" loading={false}/><PaginationControls pagination={{total:count,limit:20,offset:0,hasMore:false}} loading={false} onPageChange={()=>{throw Error('Unexpected pagination')}}/></LanguageProvider>);}`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',define:{'import.meta.env':JSON.stringify({DEV:false})},external:['react','react/jsx-runtime','react-dom/server','recharts']});
-const countModule={exports:{} as {setUiLanguage:(language:UiLanguage)=>Promise<void>;render:(count:number)=>string}};
+const countsBundle = await build({
+  loader:{".css":"empty"},
+  plugins:[{name:"offline-maintenance",setup(builder) {
+    builder.onLoad({filter:/[\\/]apiClient\.ts$/},()=>({contents:
+      "export class ApiClientError extends Error {} export function apiGet(){throw Error('Unexpected read')} export const apiPost=apiGet;"}));
+  }}],
+  stdin:{contents:
+  `import {MarketSessions} from './apps/web/src/components/MarketSessions';
+  export function market(initial,admin){return renderToStaticMarkup(<LanguageProvider><MarketSessions initial={initial} admin={admin}/></LanguageProvider>);}
+  import {renderToStaticMarkup} from 'react-dom/server'; import {LanguageProvider} from './apps/web/src/i18n/LanguageProvider'; import {setUiLanguage} from './apps/web/src/i18n/instance'; import {ValuationStatus} from './apps/web/src/components/ValuationStatus'; import {DistributionPanel} from './apps/web/src/components/DistributionPanel'; import {PaginationControls} from './apps/web/src/components/PaginationControls'; export {setUiLanguage}; export function render(count){return renderToStaticMarkup(<LanguageProvider><ValuationStatus metadata={{quotedHoldingCount:0,storedPriceHoldingCount:0,valuedAt:'2026-11-27T00:00:00Z'}} warnings={Array.from({length:count},(_,i)=>({code:'MISSING_PRICE',instrumentId:String(i)}))}/><DistributionPanel title="Source" rows={[{id:'group',name:'Original',marketValue:'0',members:Array.from({length:count},(_,i)=>({instrumentId:String(i),shortName:'Source'}))}]} total="0" loading={false}/><PaginationControls pagination={{total:count,limit:20,offset:0,hasMore:false}} loading={false} onPageChange={()=>{throw Error('Unexpected pagination')}}/></LanguageProvider>);}`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',define:{'import.meta.env':JSON.stringify({DEV:false})},external:['react','react/jsx-runtime','react-dom/server','recharts']});
+const countModule={exports:{} as {
+  market:(initial:import("@family-ledger/shared").MarketReport,admin:boolean)=>string;
+  setUiLanguage:(language:UiLanguage)=>Promise<void>;render:(count:number)=>string}};
 new Function('module','exports','require',countsBundle.outputFiles[0].text)(countModule,countModule.exports,require);
-await countModule.exports.setUiLanguage('en');
+const report: import("@family-ledger/shared").MarketReport = {
+  date:"2026-11-10",effectiveFrom:"2026-11-01",outstanding:[],
+  sessions:[{venue:"NASDAQ",revision:3,active:true,attempt:2,checkedAt:"2026-11-10T22:30:00Z",status:"OPEN",
+    method:"BENCHMARK",legacy:"OPEN",history:null,nextCheckAt:null,recheck:null,yahoo:"bars",eastmoney:"skipped",
+    yahooActivity:true,eastmoneyActivity:false}],
+  listings:[{id:"fixture",venue:"NASDAQ",symbol:"TEST",currency:"USD",revision:1,name:"Original name",
+    basisDate:"2026-11-02",manual:false,close:"10",missing:6,gap:"PRESUMED",retry:"needs_attention",
+    nextAttemptAt:null,canRetry:true}]
+};
+for(const language of ["zh-CN","en"] as const) {
+  await countModule.exports.setUiLanguage(language);
+  for(const admin of [false,true]) {
+    const markup=countModule.exports.market(report,admin);
+    const labels=resources[language].maintenance.market;
+    assert(markup.includes(labels.reviewRequired) && markup.includes(labels.source.activity));
+    assert.equal(markup.includes(labels.action.confirmed),admin);
+    assert.equal(markup.includes(labels.action.retry),admin);
+    assert.equal(markup.includes(labels.all),admin);
+    assert(!markup.includes("market.") && !markup.includes("{{"));
+  }
+}
 for(const count of [0,1,2,45]) {
   const output=countModule.exports.render(count);
   if(count) {assert(output.includes(count+' '+(count===1?'notice;':'notices;')));assert(output.includes(count+' '+(count===1?'security ·':'securities ·')));}

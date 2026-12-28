@@ -25,8 +25,8 @@ async function main(): Promise<void> {
   const result = await provider.fetchLatestPrices({
     fetchedAt: "2026-05-23T01:00:00.000Z",
     instruments: [
-      { sourceSymbol: "AMD", providerInstrumentName: "Advanced Micro Devices, Inc.", currency: "USD" },
-      { sourceSymbol: "1810.HK", providerInstrumentName: "Xiaomi Corporation", currency: "HKD" }
+      { instrumentId: "fixture-AMD", sourceSymbol: "AMD", providerInstrumentName: "Advanced Micro Devices, Inc.", currency: "USD" },
+      { instrumentId: "fixture-1810.HK", sourceSymbol: "1810.HK", providerInstrumentName: "Xiaomi Corporation", currency: "HKD" }
     ]
   });
 
@@ -54,14 +54,14 @@ async function main(): Promise<void> {
       fetchFn: async () => ({ ok: false, status: 503, async json() { return {}; } })
     }).fetchLatestPrices({
       fetchedAt: "2026-05-23T01:00:00.000Z",
-      instruments: [{ sourceSymbol: "AMD", providerInstrumentName: "Advanced Micro Devices, Inc.", currency: "USD" }]
+      instruments: [{ instrumentId: "fixture-AMD", sourceSymbol: "AMD", providerInstrumentName: "Advanced Micro Devices, Inc.", currency: "USD" }]
     }),
     /status 503/
   );
   await assert.rejects(
     new YahooFinanceInstrumentPriceProvider().fetchLatestPrices({
       fetchedAt: "2026-05-23T01:00:00.000Z",
-      instruments: [{ sourceSymbol: "161128", providerInstrumentName: "Unsupported", currency: "CNY" }]
+      instruments: [{ instrumentId: "fixture-161128", sourceSymbol: "161128", providerInstrumentName: "Unsupported", currency: "CNY" }]
     }),
     /unsupported currency/
   );
@@ -75,7 +75,7 @@ async function providerWithResponse(response: unknown): Promise<void> {
 
   await provider.fetchLatestPrices({
     fetchedAt: "2026-05-23T01:00:00.000Z",
-    instruments: [{ sourceSymbol: "AMD", providerInstrumentName: "Advanced Micro Devices, Inc.", currency: "USD" }]
+    instruments: [{ instrumentId: "fixture-AMD", sourceSymbol: "AMD", providerInstrumentName: "Advanced Micro Devices, Inc.", currency: "USD" }]
   });
 }
 

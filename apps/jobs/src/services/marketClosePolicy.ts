@@ -1,4 +1,4 @@
-import type { PriceSource } from "@family-ledger/shared";
+import { sessionWindows, type PriceSource } from "@family-ledger/shared";
 
 interface MarketCloseRule {
   timeZone: string;
@@ -26,13 +26,13 @@ export interface SuspectMarketClosePrice {
 }
 
 const marketCloseRulesByExchange = new Map<string, MarketCloseRule>([
-  ["SSE", { timeZone: "Asia/Shanghai", cutoffHour: 15, cutoffMinute: 10, label: "SSE/SZSE 15:10 Asia/Shanghai" }],
-  ["SZSE", { timeZone: "Asia/Shanghai", cutoffHour: 15, cutoffMinute: 10, label: "SSE/SZSE 15:10 Asia/Shanghai" }],
+  ["SSE", { ...sessionWindows.SSE, label: "SSE/SZSE 15:10 Asia/Shanghai" }],
+  ["SZSE", { ...sessionWindows.SZSE, label: "SSE/SZSE 15:10 Asia/Shanghai" }],
   ["HKEX", { timeZone: "Asia/Hong_Kong", cutoffHour: 16, cutoffMinute: 15, label: "HKEX 16:15 Asia/Hong_Kong" }],
-  ["NASDAQ", { timeZone: "America/New_York", cutoffHour: 16, cutoffMinute: 15, label: "US 16:15 America/New_York" }],
+  ["NASDAQ", { ...sessionWindows.NASDAQ, label: "US 16:15 America/New_York" }],
   ["NYSE", { timeZone: "America/New_York", cutoffHour: 16, cutoffMinute: 15, label: "US 16:15 America/New_York" }],
-  ["NYSE_ARCA", { timeZone: "America/New_York", cutoffHour: 16, cutoffMinute: 15, label: "US 16:15 America/New_York" }],
-  ["NZX", { timeZone: "Pacific/Auckland", cutoffHour: 17, cutoffMinute: 15, label: "NZX 17:15 Pacific/Auckland" }]
+  ["NYSE_ARCA", { ...sessionWindows.NYSE_ARCA, label: "US 16:15 America/New_York" }],
+  ["NZX", { ...sessionWindows.NZX, label: "NZX 17:15 Pacific/Auckland" }]
 ]);
 
 export function getUnconfirmedMarketCloseReason(input: MarketCloseConfirmationInput): string | null {

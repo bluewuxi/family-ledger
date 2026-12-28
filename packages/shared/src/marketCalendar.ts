@@ -1,15 +1,16 @@
 /** Only flag a newer eligible NAV after its evening collection window. */
 export function isFoundationOverdue(latest: string | null | undefined, exchange: string | null | undefined,
-  lag: number | undefined, now: Date): boolean {
-  if (!latest) return true;
-  if (!exchange || lag === undefined) return false;
+  lag: number | undefined, now: Date, sessions?: FundSessions): boolean {
+  if (!latest) return !sessions;
+  if ((!sessions && !exchange) || lag === undefined || lag < 0 || !Number.isSafeInteger(lag)) return false;
   const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Pacific/Auckland",year:"numeric",month:"2-digit",
     day:"2-digit",hour:"2-digit",hourCycle:"h23"}).formatToParts(now);
   const part = (type: string) => local.find(p => p.type === type)?.value;
   const today = [part("year"),part("month"),part("day")].join("-");
-  const venues = ["NZX",exchange];
-  const next = walkSessions(venues,latest,1,1);
-  const due = next && walkSessions(venues,next,lag,1);
+  const venues = exchange ? ["NZX",exchange] : ["NZX"];
+  const due = sessions
+    ? publicationDate(venues, latest, lag + 1, sessions)
+    : walkSessions(venues,latest,lag + 1,1);
   return Boolean(due && (due < today || (due === today && Number(part("hour")) >= 21)));
 }
 
@@ -17,6 +18,7 @@ export function isFoundationOverdue(latest: string | null | undefined, exchange:
 export const snapshotEventPrefix = "snapshot:";
 
 export interface SnapshotCoverage {
+  markets?: MarketReport;
   through: string;
   available: number;
   pending: number;
@@ -24,7 +26,8 @@ export interface SnapshotCoverage {
   earliestGap: string | null;
   latestAvailable: string | null;
   calendars?: CalendarStatus[];
-  publications?: { name: string; date: string; time: string; zone: string; lag: number }[];
+  publications?: { name: string; date: string | null; time: string | null; zone: string; lag: number;
+    valuationDate?: string | null; manual?: boolean; overdue?: boolean; latestNav?: string | null }[];
   calendarsDue: string[];
   expectedClosures: number;
   labeledClosures: number;
@@ -54,6 +57,153 @@ function calendar(from: string, through: string, source: string, dates: string[]
       new Date(d + "T00:00:00Z").toISOString().slice(0, 10) !== d)) throw new Error("Invalid exchange calendar");
   return { from, through, source, reviewed: reviewDate, closed };
 }
+/** Observation identities survive expiry of the legacy holiday tables. */
+export const sessionBenchmarks = {
+  NASDAQ: { yahoo: "^IXIC", eastmoney: "100.NDX", currency: "USD", primary: "yahoo" },
+  NYSE_ARCA: { yahoo: "^GSPC", eastmoney: "100.SPX", currency: "USD", primary: "yahoo" },
+  LSE: { yahoo: "^FTSE", eastmoney: "100.FTSE", currency: "GBP", primary: "yahoo" },
+  NZX: { yahoo: "^NZ50", eastmoney: "100.NZ50", currency: "NZD", primary: "eastmoney" },
+  SSE: { yahoo: "000001.SS", eastmoney: "1.000001", currency: "CNY", primary: "eastmoney" },
+  SZSE: { yahoo: "399001.SZ", eastmoney: "0.399001", currency: "CNY", primary: "eastmoney" }
+} as const;
+export type SessionVenue = keyof typeof sessionBenchmarks;
+export interface MarketCheck { date:string; venue:SessionVenue | "ALL" }
+export type MarketAction = "OPEN" | "CLOSED" | "CONFIRMED" | "REVOKED" | "UNSAFE" | "RETRY";
+export interface MarketDecision {
+  date:string; venue:SessionVenue; revision:number; action:MarketAction; reason:string;
+  instrumentId?:string; symbol?:string; currency?:string; gapRevision?:number;
+}
+export interface MarketImpact {
+  command:MarketDecision; ledger:string; listings:number; funds:number; snapshots:number; through:string|null;
+}
+type MarketRevision = {
+  revision:number; status:"OPEN"|"CLOSED"|"PENDING"|"ERROR"; checkedAt:string;
+  method:"BENCHMARK"|"VENUE_TRADE"|"REVIEWED"|"WEEKEND"|"DUAL_SOURCE_INFERRED"|
+    "INSUFFICIENT_EVIDENCE"|"VENUE_CONTROL_REQUIRED"|"CONFLICT"|"INVALID_HISTORY"|"UNAVAILABLE";
+};
+type FeedOutcome = "bars"|"empty"|"invalid"|"unavailable"|"skipped";
+export interface MarketReport {
+  date:string; effectiveFrom:string|null;
+  outstanding:{venue:SessionVenue;date:string;total:number}[];
+  sessions:(MarketRevision & {
+    venue:SessionVenue; active:boolean; attempt:number; nextCheckAt:string|null;
+    recheck:"COVERED"|"COMPLETE"|"RETRY"|null; legacy:"OPEN"|"CLOSED"|"UNKNOWN"|null;
+    yahoo:FeedOutcome; eastmoney:FeedOutcome; yahooActivity:boolean; eastmoneyActivity:boolean;
+    history:MarketRevision[]|null;
+  })[];
+  listings:{
+    id:string; venue:SessionVenue; symbol:string; name:string; currency:string; revision:number;
+    gap:"PRESUMED"|"CONFIRMED"|"UNAVAILABLE"|"RESOLVED"|"UNSAFE"|"REVOKED"|null;
+    missing:number; basisDate:string|null; close:string|null; manual:boolean; canRetry:boolean;
+    retry:"pending"|"retry"|"needs_attention"|"resolved"|null; nextAttemptAt:string|null;
+  }[];
+}
+const usWindow = { timeZone: "America/New_York", cutoffHour: 16, cutoffMinute: 15 };
+const chinaWindow = { timeZone: "Asia/Shanghai", cutoffHour: 15, cutoffMinute: 10 };
+export const sessionWindows = {
+  NASDAQ: usWindow, NYSE_ARCA: usWindow, SSE: chinaWindow, SZSE: chinaWindow,
+  LSE: { timeZone: "Europe/London", cutoffHour: 16, cutoffMinute: 45 },
+  NZX: { timeZone: "Pacific/Auckland", cutoffHour: 17, cutoffMinute: 15 }
+} as const;
+
+export const sessionDelayMinutes = 30;
+export const minimumRecheckMs = 15 * 60_000;
+
+export function sessionWindowComplete(venue: SessionVenue, date: string, checkedAt: string, absence = false): boolean {
+  if (!Object.hasOwn(sessionWindows, venue) || !isSessionDate(date) ||
+      !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?Z$/.test(checkedAt) ||
+      !isSessionDate(checkedAt.slice(0, 10))) return false;
+  const rule = sessionWindows[venue];
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: rule.timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date(checkedAt));
+  const part = (key: string) => parts.find(p => p.type === key)?.value;
+  const day = [part("year"), part("month"), part("day")].join("-");
+  if (day !== date) return day > date;
+  const closeMinute = venue === "LSE" ? 30 : 0;
+  const minute = absence ? closeMinute + sessionDelayMinutes : rule.cutoffMinute;
+  return Number(part("hour")) * 60 + Number(part("minute")) >= rule.cutoffHour * 60 + minute;
+}
+
+type SessionSignal =
+  | { result: "bar" | "failed" | "invalid" | "unknown" }
+  | { result: "absent"; observationId: string; fresh: boolean; complete: boolean; predecessorSeen: boolean };
+
+/** Only validated evidence for this venue and date. A proxy is never a verified venue trade. */
+export interface SessionObservation {
+  venue: SessionVenue;
+  date: string;
+  ruleVersion: string;
+  checkedAt: string;
+  predecessor?: string;
+  yahoo: SessionSignal;
+  eastmoney: SessionSignal;
+  verifiedTrade?: boolean;
+  arcaDisputed?: boolean;
+  override?: "OPEN" | "CLOSED";
+}
+
+/** A corrected venue decision changes every joint calendar that includes it. */
+export function jointSessionStatus(venues: readonly SessionVenue[], date: string,
+  sessions: readonly {exchange: SessionVenue; session_date: string; status: string}[]) {
+  if (!venues.length || !isSessionDate(date)) return "PENDING";
+  let pending = false;
+  for (const venue of new Set(venues)) {
+    const rows = sessions.filter(row => row.exchange === venue && row.session_date === date);
+    if (rows.length === 1 && rows[0].status === "CLOSED") return "CLOSED";
+    if (rows.length !== 1 || rows[0].status !== "OPEN") pending = true;
+  }
+  return pending ? "PENDING" : "OPEN";
+}
+
+function verifiedAbsence(signal: SessionSignal) {
+  return signal.result === "absent" && signal.fresh && signal.complete && signal.predecessorSeen
+    ? signal.observationId.trim() : "";
+}
+
+/** The delay assumption never establishes source freshness. */
+export function resolveObservedSession(current: SessionObservation, prior?: SessionObservation, delayMs = minimumRecheckMs) {
+  const { venue, date, checkedAt, ruleVersion, yahoo, eastmoney, override, verifiedTrade } = current;
+  const decision = (status: "OPEN" | "CLOSED" | "PENDING" | "ERROR", reason: string) =>
+    ({ venue, date, ruleVersion, status, reason });
+  if (!isSessionDate(date) || !Number.isFinite(Date.parse(checkedAt)) || !ruleVersion.trim() ||
+      !Object.hasOwn(sessionBenchmarks, venue)) return decision("ERROR", "INVALID_INPUT");
+  if (!sessionWindowComplete(venue, date, checkedAt)) return decision("PENDING", "BEFORE_CUTOFF");
+  const disputed = venue === "NYSE_ARCA" && current.arcaDisputed;
+  const benchmark = yahoo.result === "bar" || eastmoney.result === "bar";
+  const trade = verifiedTrade || (benchmark && !disputed);
+  if (override === "CLOSED" && trade) return decision("ERROR", "CONFLICT");
+  if (override) return decision(override, "REVIEWED");
+  if ([0, 6].includes(new Date(date).getUTCDay())) {
+    return trade ? decision("ERROR", "CONFLICT") : decision("CLOSED", "WEEKEND");
+  }
+  if (verifiedTrade) return decision("OPEN", "VENUE_TRADE");
+  if (yahoo.result === "invalid" || eastmoney.result === "invalid") return decision("ERROR", "INVALID_HISTORY");
+  if (yahoo.result === "failed" && eastmoney.result === "failed") return decision("ERROR", "UNAVAILABLE");
+  if (disputed) return decision("PENDING", "VENUE_CONTROL_REQUIRED");
+  if (benchmark) return decision("OPEN", "BENCHMARK");
+
+  const predecessor = current.predecessor;
+  if (prior && prior.venue === venue && prior.date === date && prior.ruleVersion === ruleVersion &&
+      sessionWindowComplete(venue, date, prior.checkedAt, true) && !prior.verifiedTrade && !prior.override && !prior.arcaDisputed &&
+      predecessor && predecessor === prior.predecessor && isSessionDate(predecessor) && predecessor < date &&
+      delayMs && Number.isSafeInteger(delayMs) && delayMs > 0 &&
+      Date.parse(checkedAt) - Date.parse(prior.checkedAt) >= Math.max(delayMs, minimumRecheckMs) &&
+      (["yahoo", "eastmoney"] as const).every(source => {
+        const first = verifiedAbsence(prior[source]);
+        const second = verifiedAbsence(current[source]);
+        return first && second && first !== second;
+      })) return decision("CLOSED", "DUAL_SOURCE_INFERRED");
+  return decision("PENDING", "INSUFFICIENT_EVIDENCE");
+}
+
+export function isSessionDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(value + "T00:00:00Z");
+  return Number.isFinite(day.getTime()) && day.toISOString().startsWith(value);
+}
+
 export const marketCalendars = new Map([
   ["NASDAQ", calendar("2026-01-01", "2027-12-31", "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule", us)],
   ["NYSE_ARCA", calendar("2026-01-01", "2027-12-31", "https://www.nyse.com/trade/hours-calendars", us)],
@@ -142,19 +292,84 @@ function walkSessions(venues: string[], date: string, count: number, step: 1 | -
   return date;
 }
 
+export interface FundSessions {
+  effectiveFrom: string;
+  sessions: {exchange: SessionVenue; session_date: string; status: "OPEN" | "CLOSED" | "PENDING" | "ERROR"}[];
+  latestNav?: Record<string, string>;
+}
+
+/** Count after T. A single confirmed closure settles a date even if its other venue is unknown. */
+export function publicationDate(venues: string[], valuation: string, lag: number, evidence: FundSessions) {
+  if (!venues.length || !isSessionDate(valuation) || !isSessionDate(evidence.effectiveFrom) ||
+      !Number.isSafeInteger(lag) || lag < 0) return null;
+  if (lag === 0) return valuation;
+  if (venues.some(venue => !Object.hasOwn(sessionWindows,venue))) return null;
+  const unique = [...new Set(venues)] as SessionVenue[];
+  const cursor = new Date(valuation + "T00:00:00Z");
+  while (lag > 0) {
+    cursor.setUTCDate(cursor.getUTCDate()+1);
+    const day = cursor.toISOString().slice(0,10);
+    if (!isSessionDate(day)) return null;
+    if (day < evidence.effectiveFrom) {
+      if (!covered(unique,day)) return null;
+      if (cursor.getUTCDay()%6 && !unique.some(v => marketCalendars.get(v)?.closed.has(day))) lag--;
+      continue;
+    }
+    if (cursor.getUTCDay()%6 === 0) continue;
+    const joint = jointSessionStatus(unique,day,evidence.sessions);
+    if (joint === "PENDING") return null;
+    if (joint === "OPEN") lag--;
+  }
+  return cursor.toISOString().slice(0,10);
+}
+
+/** Keep the next unreported valuation in view as the snapshot horizon advances.
+ * Manual funds have no backlog. Show their latest mature date or the first one still waiting. */
+export function fundValuationDate(venues: string[], through: string, lag: number, evidence: FundSessions,
+  latestNav?: string | null) {
+  if (latestNav) {
+    const next = publicationDate(venues,latestNav,1,evidence);
+    return next && next <= through ? next : null;
+  }
+  const byDay = new Map<string,FundSessions["sessions"]>();
+  for (const row of evidence.sessions) {
+    const day = row.session_date;
+    if (day < evidence.effectiveFrom || day > through || !venues.includes(row.exchange)) continue;
+    const rows = byDay.get(day) ?? [];
+    rows.push(row);
+    byDay.set(day,rows);
+  }
+  const open = [...byDay.keys()].sort().filter(day => new Date(day).getUTCDay()%6 &&
+    jointSessionStatus(venues as SessionVenue[],day,byDay.get(day)!) === "OPEN");
+  return open[Math.max(0,open.length-1-lag)] ?? null;
+}
+
 /** Joint publication days are planning evidence only. A delayed NAV never authorizes carry. */
-export function resolveMarketCalendar(target: CalendarTarget, date: string) {
+export function resolveMarketCalendar(target: CalendarTarget, date: string, evidence?: FundSessions) {
   const venues = calendarVenues(target);
+  if (evidence && date >= evidence.effectiveFrom && target.assetType === "mutual_fund" && venues.length) {
+    const rows = evidence.sessions.filter(s => s.session_date === date && venues.includes(s.exchange));
+    const closures = rows.filter(s => s.status === "CLOSED").map(s => s.exchange);
+    const complete = jointSessionStatus(venues as SessionVenue[],date,rows) !== "PENDING";
+    const manual = target.priceSource === "kernel_estimate";
+    const expected = publicationDate(venues,date,target.pricePublicationLag ?? 0,evidence);
+    return { venues, complete, closures, calendarVersion, previousOpen:null, requiredClose:null,
+      expectedPublication: { date:expected, time:manual || !expected ? null : "19:00",
+        zone:"Pacific/Auckland",manual } };
+  }
   const complete = covered(venues, date);
   const closures = complete ? venues.filter(v => marketCalendars.get(v)?.closed.has(date)) : [];
   const fund = target.assetType === "mutual_fund";
-  const expectedDate = fund && !closures.length && new Date(date + "T00:00:00Z").getUTCDay() % 6
-    ? walkSessions(venues, date, target.pricePublicationLag ?? 0, 1) : null;
+  const eligible = fund && venues.length > 0 && complete && !closures.length && new Date(date + "T00:00:00Z").getUTCDay() % 6;
+  const lag = target.pricePublicationLag ?? 0;
+  const expectedDate = !eligible ? null : evidence ? publicationDate(venues,date,lag,evidence)
+    : walkSessions(venues,date,lag,1);
   return {
     venues, complete, closures, calendarVersion,
     previousOpen: closures.length ? walkSessions(venues, date, 1, -1) : null,
     requiredClose: fund ? null : listedClosure(target.priceSource, venues[0] ?? null, date),
-    expectedPublication: expectedDate ? { date: expectedDate, time: "19:00", zone: "Pacific/Auckland" } : null
+    expectedPublication: expectedDate || (evidence && eligible)
+      ? { date: expectedDate, time: expectedDate ? "19:00" : null, zone: "Pacific/Auckland" } : null
   };
 }
 

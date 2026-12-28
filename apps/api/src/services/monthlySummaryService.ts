@@ -1018,7 +1018,7 @@ function uniqueSnapshotWarnings(warnings: SnapshotWarning[]): SnapshotWarning[] 
         warning.accountId,
         warning.instrumentId,
         warning.currency,
-        warning.priceDate ?? "", warning.snapshotDate ?? ""
+        warning.priceDate ?? "", warning.snapshotDate ?? "", warning.sessionDate ?? ""
       ].join(":"),
       warning
     );

@@ -2,7 +2,7 @@ import { calculateHoldings, calculateEligibleSnapshot, kernelClosureDate } from 
 import { listAccounts } from "../repositories/accountRepository";
 import { listInstruments } from "../repositories/instrumentRepository";
 import { historicalClosureDates } from "@family-ledger/shared";
-import { listLatestPricesForDates, listPricesForTransactionWrite, loadKernelClosureEvidence } from "../repositories/priceRepository";
+import { listLatestPricesForDates, listPricesForTransactionWrite, loadListedEvidence, loadKernelClosureEvidence } from "../repositories/priceRepository";
 import { getSnapshotWriteRevision, listSnapshotDatesFrom, upsertPortfolioSnapshot } from "../repositories/portfolioSnapshotRepository";
 import { listTransactionsUntil } from "../repositories/transactionRepository";
 import { listValuationRatesForHoldings } from "./valuationMarketDataService";
@@ -34,6 +34,7 @@ export async function recalculateSnapshotsFrom(fromDate: string): Promise<void> 
     ]);
     const holdings = calculateHoldings(snapshotTransactions, accounts, instruments, { fxRates });
     const valuation = calculateEligibleSnapshot({ snapshotDate, holdings, instruments, accounts, prices, fxRates,
+      listed: await loadListedEvidence(snapshotDate, instruments.map(i => i.id)),
       evidence: instruments.some(i => i.priceSource === "kernel_estimate") ? await loadKernelClosureEvidence(snapshotDate === kernelClosureDate) : undefined });
 
     try { await upsertPortfolioSnapshot(valuation,revision); break; }

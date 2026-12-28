@@ -1,3 +1,4 @@
+import { sessionWindowComplete, sessionWindows, type SessionVenue } from "@family-ledger/shared";
 import {
   fetchYahooFinanceDailyBars,
   runPriceBatch,
@@ -87,8 +88,12 @@ export class YahooFinanceInstrumentPriceProvider implements IInstrumentPriceProv
 /** Uses the existing daily chart endpoint; missing dates stay unresolved. */
 export const yahooHistoricalRecoveryProvider = {
  source: "yahoo_finance",
- async fetchHistory(input: { instrumentId: string; sourceSymbol: string; currency: CurrencyCode; sourceExchange: string | null; fromDate: string; toDate: string; fetchedAt: string; signal: AbortSignal }) {
-  const result = await fetchYahooFinanceDailyBars({ sourceSymbol: input.sourceSymbol, expectedCurrency: input.currency, fetchedAt: input.fetchedAt, fromDate: input.fromDate, toDate: input.toDate,
+ async fetchHistory(input: { sessionRevision?: number; instrumentId: string; sourceSymbol: string; currency: CurrencyCode; sourceExchange: string | null; fromDate: string; toDate: string; fetchedAt: string; signal: AbortSignal }) {
+  const venue = input.sourceExchange as SessionVenue;
+  const governed = input.sessionRevision !== undefined;
+  if (governed && !sessionWindowComplete(venue,input.toDate,input.fetchedAt)) throw new Error("Session not complete.");
+  const result = await fetchYahooFinanceDailyBars({ allowMissingClose:governed,
+   ...(governed ? {expectedExchangeTimeZone:sessionWindows[venue].timeZone} : {}), sourceSymbol: input.sourceSymbol, expectedCurrency: input.currency, fetchedAt: input.fetchedAt, fromDate: input.fromDate, toDate: input.toDate,
    ...(input.sourceExchange === "NZX" ? { expectedExchangeTimeZone: "Pacific/Auckland", confirmationCutoff: { timeZone: "Pacific/Auckland", hour: 17, minute: 15 } } : {}) }, {fetchFn: url => fetch(url, {signal: input.signal})});
   return result.bars.flatMap(bar => bar.closePrice && !getUnconfirmedMarketCloseReason({priceDate: bar.priceDate, fetchedAt: input.fetchedAt, priceSource: "yahoo_finance", sourceExchange: input.sourceExchange}) ? [{instrumentId: input.instrumentId, priceDate: bar.priceDate, closePrice: bar.closePrice, currency: input.currency, provider: "Yahoo Finance", sourceSymbol: input.sourceSymbol, isAdjusted: false, isEstimated: false, fetchedAt: input.fetchedAt}] : []);
  }

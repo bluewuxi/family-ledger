@@ -1,5 +1,6 @@
-import { resolveMarketCalendar, selectLatestPriceRecordsByDistinctDates } from "@family-ledger/shared";
-import { listSnapshotPrices } from "../repositories/portfolioSnapshotRepository";
+import { runSessionComparison, type SessionComparison } from "./sessionComparison";
+import { suppressListedRequest, resolveMarketCalendar, selectLatestPriceRecordsByDistinctDates } from "@family-ledger/shared";
+import { loadListedEvidence, listSnapshotPrices } from "../repositories/portfolioSnapshotRepository";
 import { applyKernelNtaPlan } from "./kernelNtaRefreshService";
 import { foundationEnabled, reconcileFoundation } from "../repositories/kernelNtaRefreshRepository";
 import Decimal from "decimal.js";
@@ -55,6 +56,7 @@ const INSTRUMENT_PRICE_DATA_KIND: DataKind = "instrument_prices";
 interface InstrumentPriceRepository {
   foundationEnabled?: typeof foundationEnabled;
   reconcileFoundation?: typeof reconcileFoundation;
+  loadListedEvidence?: typeof loadListedEvidence;
   listSnapshotPrices?: typeof listSnapshotPrices;
   listExistingFundRockPrices?(inputs: CreateInstrumentPriceInput[]): Promise<InstrumentPriceRecord[]>;
   listPriceEnabledInstrumentsBySource(input: {
@@ -127,6 +129,7 @@ export interface InstrumentPriceProviderRunFailure {
 }
 
 export interface InstrumentPriceIngestionResult {
+  comparisonFailures?: string[];
   jobRun: JobRun;
   providerRuns: InstrumentPriceProviderRunResult[];
   providerFailures: InstrumentPriceProviderRunFailure[];
@@ -137,6 +140,7 @@ export interface InstrumentPriceIngestionResult {
 }
 
 export interface IngestLatestInstrumentPricesOptions {
+  sessionComparison?: SessionComparison;
   scheduledThrough?: string;
   providerScope?: PriceProviderScope;
   fetchedAt?: string;
@@ -157,7 +161,7 @@ export async function ingestLatestInstrumentPrices(
   const scope = parsePriceProviderScope(options.providerScope);
   const instrumentPriceRepository: InstrumentPriceRepository = options.instrumentPriceRepository ?? {
     foundationEnabled, reconcileFoundation,
-    listSnapshotPrices,
+    loadListedEvidence, listSnapshotPrices,
     listPriceEnabledInstrumentsBySource: defaultListPriceEnabledInstrumentsBySource,
     insertInstrumentPriceIfNotExists: defaultInsertInstrumentPriceIfNotExists,
     listExistingFundRockPrices
@@ -242,6 +246,9 @@ export async function ingestLatestInstrumentPrices(
     throw new InstrumentPriceIngestionError(errorMessage ?? "Instrument price ingestion failed.", result);
   }
 
+  if (options.sessionComparison && options.scheduledThrough && options.triggerSource !== "manual" && scope !== "fundrock") {
+    result.comparisonFailures = await runSessionComparison(options.sessionComparison, options.scheduledThrough, "initial");
+  }
   return result;
 }
 
@@ -424,8 +431,11 @@ async function runProvider(input: {
     const listed = ["yahoo_finance","eastmoney"].includes(providerConfig.priceSource);
     if (listed && input.scheduledThrough && instrumentPriceRepository.listSnapshotPrices) {
       const through = input.scheduledThrough;
+      const policy = await instrumentPriceRepository.loadListedEvidence?.(through, instruments.map(i => i.id), through);
+      instruments = instruments.filter(i => !suppressListedRequest(policy, i.id, through));
       const prior = new Map<string,string>();
       for (const row of instruments) {
+        if (policy && through >= policy.effectiveFrom) continue;
         const required = resolveMarketCalendar({...row, assetType: row.assetType ?? "", priceUpdateEnabled:true}, through).requiredClose;
         if (required) prior.set(row.id, required);
       }

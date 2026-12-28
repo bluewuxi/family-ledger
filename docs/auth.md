@@ -16,6 +16,8 @@ Only `viewer` and `admin` exist. Ledger data is shared; user references are audi
 
 ## Enforcement
 
+Full-account viewers and admins can read the sanitized [market status and history](api.md#currency-allocation-and-snapshot-coverage). Selected grants cannot read global diagnostics. Every market POST, including checks and previews, requires an administrator. The service-only database operations recheck active administrator status for manual targets and decisions. A scheduled job uses the policy gate without a user. Clients cannot supply an actor, activate policy or call these functions directly. Record reviewer and reason on dated decisions and keep them out of reports and logs.
+
 Transaction-create replay requires current full-session administrator authorization and a database active-admin check, including on a cached operation result. Replay records are service-only ledger recovery state; they contain no authentication credentials and survive source transaction deletion.
 
 Lambda enforces access on every request; frontend checks are UI hints. Every protected request checks session expiry/purpose, current credential version, application identity, active role and endpoint permissions. No active role means denied. No cross-request permission cache. Already-authorized in-flight work can finish after a concurrent revocation.

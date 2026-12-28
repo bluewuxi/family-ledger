@@ -36,6 +36,7 @@ import {
 } from "../services/dataMaintenanceService";
 import {
   createKernelPriceAnchor,
+  maintainMarket, readMarketHistory,
   getKernelPriceAnchors,
   getMarketDataSources
 } from "../services/marketDataSourceService";
@@ -213,6 +214,15 @@ const routes: Record<string, RouteHandler> = {
     const user = await requireRole(event, "viewer");
     const result = await getDataMaintenanceFxRates(event.queryStringParameters ?? {});
     return success({ user, fxRates: result.items, pagination: result.pagination });
+  },
+  "GET /data-maintenance/market-sessions": async (event) => {
+    await requireRole(event,"viewer");
+    return success({markets:await readMarketHistory(event.queryStringParameters?.date)});
+  },
+  "POST /data-maintenance/market-sessions": async (event) => {
+    const user = await requireRole(event,"admin");
+    const result = await maintainMarket(parseJsonBody(event),user,event.requestContext.requestId);
+    return success(result,result.queued ? 202 : 200);
   },
   "GET /data-maintenance/data-sources": async (event) => {
     const user = await requireRole(event, "viewer");

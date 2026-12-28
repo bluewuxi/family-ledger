@@ -6,7 +6,7 @@ This document owns cross-layer date/time conventions for API, jobs, shared calcu
 
 ## Instants and calendar dates
 
-For [fund timing](specs/market-data-and-snapshot-recovery.md#fund-publication-timing), count covered jointly open dates strictly after valuation, then apply 19:00 Pacific/Auckland. Zero preserves the valuation day. The assumption is informational for Kernel. Never delay USF, shift a price date or authorize carry from publication timing. For automatic quote hints resume at the next eligible venue-local day boundary subject to cooldown.
+For [fund timing](specs/market-data-and-snapshot-recovery.md#fund-publication-timing), count joint openings strictly after valuation using the same calendar label in each venue. Zero preserves the valuation day. Foundation expects publication around 19:00 Pacific/Auckland. The daily 20:00 document check proceeds independently. Apply the 21:00 grace boundary on the known due date. Kernel has an earliest dashboard date and no entry deadline. Never delay USF, shift a price date or authorize carry from publication timing. For automatic quote hints resume at the next eligible venue-local day boundary subject to cooldown.
 
 - Store instants as UTC ISO strings / PostgreSQL `timestamptz`. Never store viewer-local formatted timestamps as data.
 - Store dates without a time as PostgreSQL `date` / `YYYY-MM-DD` strings, including `trade_date`, `settlement_date`, `price_date`, `rate_date`, and `snapshot_date`.
@@ -23,6 +23,12 @@ Scheduled snapshot defaults must derive from scheduled time, not Lambda executio
 The existing reliability release configured daily snapshot maintenance at 06:30 Shanghai; the main security-price/FX schedules remain Tuesday-Saturday. The local FundRock change prepares a separate daily 20:00 `Pacific/Auckland` NAV-document check, excluding FundRock from the main price batch after independent configuration application. This is a publication check, not intraday/exchange-session polling or a claim of live activation. Catch-up and repair never exceed the completed date derived from the original scheduled time. Manual snapshot dates must be real calendar dates and completed by that same bound. Activation and initial historical catch-up are separately authorized operator work.
 
 ## Provider dates
+
+For [observed sessions](specs/2026-12-27-market-sessions-design.md#session-decisions), count missing activity only from regular close plus 30 minutes. Keep 06:10 and 06:30 Asia/Shanghai. Use actual UTC check instants at least 15 minutes apart for independent observations, even if the initial job ran late. Keep the scheduled business date on retry.
+
+At an explicitly configured effective date, apply [listed carry](specs/market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) to covered automatic listings. Before that boundary each intervening weekday must meet its own historical rule. Keep the original close date, including across weekend and closure boundaries. A recheck can reopen an inferred date from positive activity without a closing price. A security valuation still requires its own eligible price basis.
+
+For [local market session comparisons](plans/2026-12-27-market-sessions.md#2026-12-27-local-implementation), use the venue date and regular confirmation window even on shortened days. London uses 16:45 Europe/London for comparison only. Validate each UTC observation separately. After that window, verified same-day activity can establish an open day without a closing price. Keep price eligibility independent. Preserve the existing calendar and valuation rules until explicit cutover.
 
 Market-data dates (`price_date`, `rate_date`, and quote dates) are provider/exchange dates. Do not derive them from viewer-local time or confuse acquisition timestamps with the provider date.
 

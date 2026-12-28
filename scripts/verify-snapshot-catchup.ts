@@ -31,12 +31,53 @@ async function main() {
     targets:[{id:"fund",name:"New fund",price_source:"custom",price_source_symbol:"FS_TOTAL_WORLD",asset_type:"mutual_fund",
       price_source_exchange:"INVESTNOW",price_update_enabled:true,exchange:"INVESTNOW",underlying_exchange:"SSE",price_publication_lag:1}]
   };
+  const foundation = {...fundData.targets[0],underlying_exchange:"NASDAQ"};
+  const kernel = {...foundation,id:"kernel",name:"Kernel",exchange:"KERNEL",price_source:"kernel_estimate",
+    price_source_exchange:"NZX",price_source_symbol:"USF.NZ",price_publication_lag:2};
+  const observed = (day:number,latest="2026-12-23") =>
+    summarizeCoverage("2026-12-"+day,{...fundData,targets:[foundation,kernel],
+      funds:{effectiveFrom:"2026-12-24",sessions:days,latestNav:{fund:latest}}},
+      "2026-12-"+(day+1),new Date("2026-12-"+(day+1)+"T06:00Z")).publications!;
+  const days: import("@family-ledger/shared").FundSessions["sessions"] = [
+    {exchange:"NZX",session_date:"2026-12-25",status:"CLOSED"},
+    {exchange:"NZX",session_date:"2026-12-28",status:"CLOSED"},
+    {exchange:"NZX",session_date:"2026-12-29",status:"OPEN"}
+  ];
+  for (const exchange of ["NZX","NASDAQ"] as const) {
+    days.push({exchange,session_date:"2026-12-24",status:"OPEN"});
+  }
+  assert.deepEqual(observed(28).map(p=>[p.lag,p.date,p.time,p.manual,p.overdue]),
+    [[1,null,null,false,false],[2,null,null,true,undefined]]);
+  days.push({exchange:"NASDAQ",session_date:"2026-12-29",status:"OPEN"});
+  assert.deepEqual(observed(29).map(p=>[p.valuationDate,p.date]),[["2026-12-24","2026-12-29"],["2026-12-24",null]]);
+  assert.equal(observed(29,"2026-12-24")[0].overdue,false);
+  assert.equal(observed(29,"2026-12-29")[0].valuationDate,null);
+  const crossing = observed(29,"2026-12-22")[0];
+  assert.deepEqual([crossing.valuationDate,crossing.date,crossing.overdue],["2026-12-23","2026-12-24",true]);
+  const firstSession = days.find(s=>s.exchange==="NASDAQ" && s.session_date==="2026-12-24")!;
+  firstSession.status="PENDING";
+  const unresolved = observed(29,"2026-12-22")[0];
+  assert.deepEqual([unresolved.valuationDate,unresolved.date,unresolved.overdue],["2026-12-23",null,false]);
+  firstSession.status="OPEN";
+  for (const exchange of ["NZX","NASDAQ"] as const) days.push({exchange,session_date:"2026-12-30",status:"OPEN"});
+  assert.deepEqual(observed(30).map(p=>[p.date,p.time,p.manual,p.overdue,p.latestNav]),
+    [["2026-12-29","19:00",false,true,"2026-12-23"],["2026-12-30",null,true,undefined,undefined]]);
   const renewed = summarizeCoverage("2026-12-31",fundData,"2027-01-01");
   assert.deepEqual(renewed.calendarsDue,[]);
   assert.equal(renewed.publications?.[0].date,"2027-01-05");
   const expired = summarizeCoverage("2027-12-31",fundData,"2028-01-01");
   assert.equal(expired.calendars?.[0].urgency,"gap");
   assert.deepEqual(expired.calendarsDue,["NZX","SSE"]);
+  for (const [active,status,expected] of [[false,"OPEN",2],[true,"PENDING",2],[true,"OPEN",1]] as const) {
+    const covered = summarizeCoverage("2027-12-31",fundData,"2028-01-01",new Date(),{
+      date:"2027-12-31",effectiveFrom:active?"2027-12-01":null,outstanding:[],listings:[],sessions:[{
+        venue:"SSE",active,status,method:status==="OPEN"?"BENCHMARK":"INSUFFICIENT_EVIDENCE",revision:1,
+        attempt:1,checkedAt:"2027-12-31T22:30:00Z",nextCheckAt:null,recheck:null,legacy:"OPEN",history:null,
+        yahoo:"skipped",eastmoney:"bars",yahooActivity:false,eastmoneyActivity:status==="OPEN"}]
+    });
+    assert.equal(covered.calendarsDue.length,expected);
+    assert.ok(covered.calendarsDue.includes("NZX"));
+  }
   assert.deepEqual(expired.publications,[]);
   for (const date of ["2026-06-21","2026-12-21"]) {
     assert.equal(completedSnapshotDate(date+"T22:30:00Z"),date);
@@ -55,7 +96,11 @@ async function main() {
     advance: async (token,next) => { assert.equal(token,"9007199254740993"); advanced.push(next); return !changed; },
     assertUpstreamReady: async () => {}, now: () => tick++
   };
-  assert.equal(await maintainPortfolioSnapshots({eventTime:"2026-11-01T22:30:00Z"},dependencies),2);
+  const followUps: string[] = [];
+  assert.equal(await maintainPortfolioSnapshots({eventTime:"2026-11-01T22:30:00Z",scheduled:true},{
+    ...dependencies,checkMarkets:async (date,followUp)=>{followUps.push(date+"/"+followUp);return [];}
+  }),2);
+  assert.deepEqual(followUps,["2026-11-01/true"]);
   assert.deepEqual(written,["2026-10-31","2026-11-01"]);
   assert.deepEqual(advanced,["2026-11-01","2026-11-02"]);
   written.length=advanced.length=0;changed=true;

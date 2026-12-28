@@ -43,6 +43,7 @@ export interface MarketCloseRepairPlan {
 
 interface RepairDataSet {
   evidence: KernelClosureEvidence;
+  listed?: import("@family-ledger/shared").ListedEvidence;
   accounts: InvestmentAccount[];
   instruments: Instrument[];
   transactions: InvestmentTransaction[];
@@ -259,7 +260,7 @@ function calculateSnapshotValuation(
 
   const prices = data.prices.filter((price) => price.priceDate <= snapshotDate).map(toPriceRecord);
   const fxRates = data.rates.filter((rate) => rate.rateDate <= snapshotDate);
-  return calculateEligibleSnapshot({ snapshotDate, holdings, accounts: data.accounts, instruments: data.instruments, prices, fxRates, evidence: data.evidence });
+  return calculateEligibleSnapshot({ snapshotDate, holdings, accounts: data.accounts, instruments: data.instruments, prices, fxRates, listed:data.listed, evidence: data.evidence });
 }
 
 async function readRepairDataSet(supabase: ReturnType<typeof createClient>): Promise<RepairDataSet> {
@@ -294,7 +295,11 @@ async function readRepairDataSet(supabase: ReturnType<typeof createClient>): Pro
     };
   });
 
-  return { accounts, instruments, transactions, prices, rates, snapshots, evidence };
+  const listed = await supabase.rpc("listed_session_evidence", {
+    target_date: "9999-12-31", instrument_ids: instruments.map(i => i.id)
+  });
+  if (listed.error) throw new Error("Missing listed session evidence.");
+  return { accounts, instruments, transactions, prices, rates, snapshots, evidence, listed:listed.data ?? undefined };
 }
 
 async function deleteInstrumentPricesByIds(supabase: ReturnType<typeof createClient>, ids: string[]): Promise<void> {

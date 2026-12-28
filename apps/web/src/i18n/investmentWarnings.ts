@@ -10,11 +10,29 @@ export function translateHoldingWarning(warning: HoldingWarning, language: UiLan
 export function translateDashboardWarning(warning: DashboardWarning, language: UiLanguage = "zh-CN"): string {
   return copy(Object.hasOwn(valuationKeys, warning.code) ? valuationKeys[warning.code] : "warningUnavailable", language, { instrument: `${warning.instrumentShortName} (${warning.currency})` });
 }
+function listedNotice(warning: Pick<SnapshotWarning,"priceDate"|"sessionDate"|"attention"|"missingSessions"> & {
+  code: string; instrumentShortName?: string | null; date?: string | null
+}, language: UiLanguage) {
+  const key = warning.code === "INSTRUMENT_ASSUMED_SUSPENDED_AS_OF" ? "assumedSuspended"
+    : warning.code === "INSTRUMENT_SUSPENDED_AS_OF" ? "confirmedSuspended"
+    : warning.code === "PRICE_SOURCE_UNAVAILABLE_AS_OF" ? "sourceUnavailable" : "sessionConflict";
+  const notice = copy(key, language, {instrument: warning.instrumentShortName ?? "--",
+    day: formatCalendarDate(warning.sessionDate ?? warning.date ?? null, "--", language),
+    date: formatCalendarDate(warning.priceDate ?? null, "--", language)});
+  if (warning.code !== "INSTRUMENT_ASSUMED_SUSPENDED_AS_OF" || !warning.missingSessions ||
+      warning.missingSessions < 3) return notice;
+  return notice + " · " + copy(warning.attention === "review" ? "gapReview" : "gapReminder", language,
+    {count: String(warning.missingSessions)});
+}
+
 export function translateSnapshotWarning(warning: SnapshotWarning, language: UiLanguage = "zh-CN"): string {
+  if (warning.code === "INSTRUMENT_ASSUMED_SUSPENDED_AS_OF" || warning.code === "INSTRUMENT_SUSPENDED_AS_OF" ||
+      warning.code === "PRICE_SOURCE_UNAVAILABLE_AS_OF" || warning.code === "SESSION_TRADE_CONFLICT")
+    return warning.accountName + " · " + listedNotice(warning, language);
   if (warning.code === "MARKET_CLOSED_AS_OF") return warning.accountName + " · " + copy("marketClosedAsOf", language, {
     instrument: warning.instrumentShortName, venue: warning.venue ?? "--",
     date: formatCalendarDate(warning.priceDate ?? null, "--", language),
-    day: formatCalendarDate(warning.snapshotDate ?? null, "--", language)
+    day: formatCalendarDate(warning.sessionDate ?? warning.snapshotDate ?? null, "--", language)
   }) + (warning.priceSource ? " · " + warning.priceSource : "");
   const notice = warning.code === "FUND_NAV_AS_OF"
     ? copy("fundNavAsOf", language, { instrument: `${warning.instrumentShortName} (${warning.currency})`, date: formatCalendarDate(warning.priceDate ?? null, "--", language) })
@@ -37,7 +55,10 @@ export function translateAccountDetailWarning(warning: AccountDetailWarning, lan
     warning.currency && `(${warning.currency})`,
     warning.date && formatCalendarDate(warning.date, "--", language)
   ].filter(Boolean).join(" · ");
-  if (code === "MARKET_CLOSED_AS_OF") {
+  if (code === "INSTRUMENT_ASSUMED_SUSPENDED_AS_OF" || code === "INSTRUMENT_SUSPENDED_AS_OF" ||
+      code === "PRICE_SOURCE_UNAVAILABLE_AS_OF" || code === "SESSION_TRADE_CONFLICT") {
+    notice = listedNotice(warning, language);
+  } else if (code === "MARKET_CLOSED_AS_OF") {
     notice = copy("marketClosedAsOf", language, { instrument: warning.instrumentShortName ?? "--", venue: "",
       date: formatCalendarDate(warning.priceDate ?? null, "--", language), day: formatCalendarDate(warning.date ?? null, "--", language) });
   } else if (code === "FUND_NAV_AS_OF") {

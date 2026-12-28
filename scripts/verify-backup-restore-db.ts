@@ -1,3 +1,5 @@
+import { jointSessionStatus } from "../packages/shared/src/marketCalendar";
+import { compareMarketSession, recheckInferred } from "../apps/jobs/src/services/sessionComparison";
 import { createLedgerBackupObject, prepareLedgerRestoreRows, type LedgerBackupPayload } from "../apps/jobs/src/services/ledgerBackupBundle";
 import { normalizeLedgerBackupRows } from "../apps/jobs/src/repositories/ledgerBackupRepository";
 import { RESTORE_ORDER } from "../apps/jobs/src/services/ledgerRestoreOrder";
@@ -33,6 +35,11 @@ async function main() {
     const migrations = readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort();
     for(const migration of migrations) {
 
+      if (migration.endsWith("_market_sessions.sql")) {
+        sql("begin;"+readFileSync(join("supabase/migrations",migration),"utf8")+"\nrollback;");
+        assert.equal(sql("select to_regclass('public.market_sessions') is null"),"t");
+        assert.equal(sql("select to_regprocedure('public.export_ledger_backup(uuid)') is not null"),"t");
+      }
       if (migration.endsWith("_fund_calendars.sql")) {
         const migrationSql = readFileSync(join("supabase/migrations", migration), "utf8");
         const count = sql("select count(*) from instruments where asset_type='pie_fund'");
@@ -178,13 +185,303 @@ async function main() {
       update kernel_nta_refresh_state set pending_snapshot_from='2026-12-01';`);
     assert.equal(sql("select count(*) from instrument_price_revisions where provider='Kernel Estimate (Foundation US 500)' and after_value='null'::jsonb"),"1");
     assert.equal(sql("select close_price from instrument_prices where provider='Kernel Estimate (Foundation US 500)'"),"9.9150000000");
+    const sample = {
+      exchange:"NASDAQ",session_date:"2026-11-02",rule_version:"sample",status:"PENDING",method:"INSUFFICIENT_EVIDENCE",
+      checked_at:"2026-11-02T22:00:00Z",next_check_at:"2026-11-02T22:30:00Z",predecessor:"2026-10-30",
+      from_date:"2026-10-30",through_date:"2026-11-02",yahoo_symbol:"^IXIC",eastmoney_symbol:"100.NDX",
+      yahoo_outcome:"bars",eastmoney_outcome:"bars",yahoo_without_close:[],eastmoney_without_close:[],yahoo_dates:["2026-10-30"],eastmoney_dates:["2026-10-30"],attempt:1
+    };
+    const write = (changes: Record<string,unknown>, expected: number) =>
+      "set role service_role;select record_market_session('"+JSON.stringify({...sample,...changes})+"'::jsonb,"+expected+");reset role;";
+    const state = () => sql("select get_ledger_write_revision(),token,from_date from snapshot_repair_state");
+    const before = state();
+    const target = {venue:"NASDAQ" as const,fromDate:"2026-12-24",predecessor:"2026-12-24",toDate:"2026-12-25",
+      checkedAt:"2026-12-25T22:10:00Z",attempt:1,expectedRevision:0,certify:()=>"first"};
+    const history = async (url:string) => ({ok:true,status:200,json:async()=>url.includes("yahoo")
+      ? {chart:{result:[{meta:{symbol:"^IXIC",currency:"USD",exchangeTimezoneName:"America/New_York",
+        instrumentType:"INDEX",dataGranularity:"1d"},timestamp:[Date.parse("2026-12-24T15:00Z")/1000],
+        indicators:{quote:[{open:[10]}]}}]}}
+      : {rc:0,data:{market:100,code:"NDX",klines:["2026-12-24,10,-"]}}});
+    const observed = (checkedAt:string,age:string|null="0") => async (url:string) => ({
+      ...await history(url),
+      headers:{get:(key:string)=>key==="date" ? new Date(checkedAt).toUTCString() : key==="age" ? age : null}
+    });
+    const initial = await compareMarketSession(target,observed(target.checkedAt));
+    assert.equal(initial.next_check_at,"2026-12-25T22:30:00.000Z");
+    const startPair = "begin;"+write(initial,0);
+    const saved = JSON.parse(sql(startPair+"select to_jsonb(r) from market_session_revisions r;rollback;").split(/\s*\n/)[1]);
+    const follow = {...target,prior:saved,expectedRevision:1,attempt:2,
+      checkedAt:initial.next_check_at!,certify:()=>"second"};
+    const fresh = observed(follow.checkedAt);
+    const noCache = async (url:string) => ({...await history(url),headers:{get:(k:string)=>
+      k==="date" ? new Date(follow.checkedAt).toUTCString() : k==="cache-control" ? "no-cache" : null}});
+    const unverified = await compareMarketSession({...follow,certify:undefined},noCache);
+    assert.equal(unverified.eastmoney_cache,"revalidation_required");
+    assert.equal(unverified.status,"PENDING");
+    const mixed = await compareMarketSession(follow,url=>url.includes("yahoo") ? observed(target.checkedAt,"7")(url) : noCache(url));
+    assert.equal(mixed.yahoo_cache,"reused");
+    assert.equal(mixed.yahoo_proof,null);
+    assert.equal(mixed.status,"PENDING");
+    const inferred = await compareMarketSession(follow,fresh);
+    assert.equal(inferred.method,"DUAL_SOURCE_INFERRED");
+    for (const transport of [history,observed(target.checkedAt),observed(follow.checkedAt,"7"),
+      observed(follow.checkedAt,"bad"),observed(follow.checkedAt,null)]) {
+      const stale = await compareMarketSession(follow,transport);
+      assert.equal(stale.status,"PENDING");
+      assert.equal(stale.yahoo_proof,null);
+      assert.throws(()=>sql(startPair+write({...inferred,yahoo_cache:stale.yahoo_cache},1)),/cache evidence/);
+    }
+    assert.equal((await compareMarketSession({...follow,certify:undefined},fresh)).status,"PENDING");
+    assert.equal((await compareMarketSession({...follow,certify:target.certify},fresh)).status,"PENDING");
+    const early = "2026-12-25T22:24:59Z";
+    assert.equal((await compareMarketSession({...follow,checkedAt:early},observed(early))).status,"PENDING");
+    const third = {...follow,prior:{...inferred,revision:2},expectedRevision:2,attempt:3,
+      checkedAt:"2026-12-25T22:50:00Z",certify:()=>"third"};
+    const confirmed = await compareMarketSession(third,observed(third.checkedAt));
+    assert.equal(confirmed.status,"CLOSED");
+    assert.equal(sql(startPair+write(inferred,1)+write(confirmed,2)+"rollback;").split(/\s+/).join(","),"1,2,3");
+    const reopened = await compareMarketSession(third,async url=>url.includes("yahoo") ? history(url) :
+      {ok:true,status:200,json:async()=>({rc:0,data:{market:100,code:"NDX",klines:["2026-12-25,10,-"]}})});
+    assert.equal(reopened.status,"OPEN");
+    assert.equal(sql(startPair+write(inferred,1)+write(reopened,2)+"rollback;").split(/\s+/).join(","),"1,2,3");
+    assert.equal((await compareMarketSession({...follow,attempt:1},fresh)).status,"PENDING");
+    const notDue = "2026-12-25T22:25:00Z";
+    assert.equal((await compareMarketSession({...follow,checkedAt:notDue},observed(notDue))).status,"PENDING");
+    assert.equal(sql(startPair+write(inferred,1)+"rollback;").split(/\s+/).join(","),"1,2");
+    assert.throws(()=>sql(startPair+write({...inferred,yahoo_proof:"first"},1)),/not certified/);
+    assert.throws(()=>sql(startPair+write({...inferred,checked_at:"2026-12-25T22:24:59Z",
+      confirmed_at:"2026-12-25T22:24:59Z"},1)),/not certified/);
+    const comparison = await compareMarketSession({venue:"LSE",fromDate:"2026-12-23",toDate:"2026-12-24",
+      attempt:1,expectedRevision:0,checkedAt:"2026-12-24T17:00:00Z"},async url => {
+      if(url.includes("yahoo")) throw new Error("synthetic outage");
+      return {ok:true,status:200,json:async()=>({rc:0,data:{code:"FTSE",market:100,klines:["2026-12-24,11,-,12,10,40"]}})};
+    });
+    assert.equal(comparison.status,"OPEN");
+    assert.deepEqual(comparison.eastmoney_without_close,["2026-12-24"]);
+    const comparisonWrite = "set role service_role;select record_market_session('"+JSON.stringify(comparison)+"',0);reset role;";
+    assert.throws(()=>sql("begin;insert into market_session_policy values(true,'2026-12-01','listed-v1');"+comparisonWrite),/Comparison cannot publish/);
+    assert.equal(sql("select market_check_targets('2026-12-24','ALL',null,false)"),"[]");
+    assert.equal(sql("begin;insert into market_session_policy values(true,'2026-12-01','comparison-v1');"+
+      "select jsonb_array_length(market_check_targets('2026-12-24','ALL',null,false));"+comparisonWrite+
+      "select fund_session_evidence() is null, market_session_report('2026-12-24')#>>'{sessions,0,active}';rollback;")
+      .split(/\s+/).join(","),"6,1,t|false");
+    assert.equal(sql(comparisonWrite),"1");
+    const transition = "begin;insert into market_session_policy values(true,'2026-12-24','listed-v1');";
+    assert.equal(sql(transition+"select market_check_targets('2026-12-24','LSE',null,false)#>>'{0,rule_version}',"+
+      "market_check_targets('2026-12-24','LSE',null,false)#>>'{0,revision}',"+
+      "jsonb_array_length(market_check_targets('2026-12-25','ALL',null,true));rollback;"),"listed-v1|1|12");
+    assert.equal(sql(transition+write({...comparison,attempt:2,checked_at:"2026-12-24T17:15:00Z",rule_version:"listed-v1"},1)+
+      "select fund_session_evidence()#>>'{sessions,0,status}',market_session_report('2026-12-24')#>>'{sessions,0,active}';rollback;")
+      .split(/\s+/).join(","),"2,OPEN|true");
+    assert.equal(sql("select count(*) from market_session_policy"),"0");
+    assert.throws(()=>sql(write({checked_at:"2026-11-02T21:14:59Z"},0)),/Incomplete session window/);
+    assert.throws(()=>sql(write({yahoo_symbol:"SPY"},0)),/check constraint/);
+    const race = await Promise.allSettled([asyncSql(write({},0)),asyncSql(write({},0))]);
+    assert.equal(race.filter(r=>r.status==="fulfilled" && r.value==="1").length,1);
+    assert.equal(race.filter(r=>r.status==="rejected" && /Stale market session/.test(String(r.reason))).length,1);
+    assert.equal(sql(write({},1)),"1");
+    assert.throws(()=>sql(write({},0)),/Stale market session/);
+    assert.throws(()=>sql(write({checked_at:"2026-11-02T21:59:00Z"},1)),/Stale market session/);
+    const correction = {checked_at:"2026-11-02T22:10:00Z",confirmed_at:"2026-11-02T22:10:00Z",
+      status:"OPEN",method:"REVIEWED",actor_id:id(1),reason:"Fixture venue notice",next_check_at:null};
+    assert.throws(()=>sql(write({...correction,actor_id:id(3)},1)),/Active administrator/);
+    assert.throws(()=>sql(write({...correction,confirmed_at:"2026-11-02T21:14:59Z"},1)),/Incomplete session window/);
+    assert.throws(()=>sql(write({...correction,status:"CLOSED",yahoo_dates:["2026-11-02"]},1)),/Conflicting trading/);
+    const proven = {...correction,method:"BENCHMARK",actor_id:null,reason:null,yahoo_dates:["2026-11-02"]};
+    assert.throws(()=>sql("begin;"+write(proven,1)+write({checked_at:"2026-11-02T22:11:00Z"},2)),/cannot be downgraded/);
+    assert.throws(()=>sql("begin;"+write(proven,1)+write({...correction,status:"CLOSED",checked_at:"2026-11-02T22:11:00Z"},2)),/Conflicting trading/);
+    const proxy = {exchange:"NYSE_ARCA",yahoo_symbol:"^GSPC",eastmoney_symbol:"100.SPX",yahoo_dates:["2026-11-02"]};
+    const disputed = {...proxy,method:"VENUE_CONTROL_REQUIRED",checked_at:"2026-11-02T22:11:00Z"};
+    const reviewed = {...proxy,...correction,status:"CLOSED",checked_at:"2026-11-02T22:12:00Z"};
+    assert.equal(sql("begin;"+write({...proven,...proxy},0)+write(disputed,1)+write(reviewed,2)+"rollback;").split(/\s+/).join(","),"1,2,3");
+    assert.throws(()=>sql("begin;"+write({...proven,...proxy,method:"VENUE_TRADE"},0)+write(reviewed,1)),/Conflicting trading/);
+    assert.equal(sql(write(correction,1)),"2");
+    assert.equal(state(),before);
+    assert.throws(()=>sql(write({checked_at:"2026-11-02T22:11:00Z"},2)),/explicit correction/);
+    for (const role of ["anon","authenticated","service_role"]) {
+      for (const table of ["market_sessions","market_session_revisions","market_session_policy","instrument_session_gaps"]) {
+        assert.equal(sql(`select relrowsecurity from pg_class where oid='${table}'::regclass`),"t");
+        assert.equal(sql(`select has_table_privilege('${role}','${table}','insert,update,delete,truncate')`),"f");
+        assert.equal(sql(`select has_table_privilege('${role}','${table}','select')`),role==="service_role"?"t":"f");
+      }
+      assert.equal(sql(`select has_function_privilege('${role}','record_market_session(jsonb,integer)','execute')`),role==="service_role"?"t":"f");
+    }
+    assert.equal(sql("select fund_session_evidence() is null"),"t");
+    for (const role of ["anon","authenticated","service_role"]) {
+      for (const rpc of ["fund_session_evidence()","kernel_anchor_publication()","market_session_report(date)",
+        "market_check_targets(date,text,uuid,boolean)","manage_market_session(uuid,jsonb,jsonb)"]) {
+        assert.equal(sql(`select has_function_privilege('${role}','${rpc}','execute')`),role==="service_role"?"t":"f");
+      }
+    }
+    const activeFunds = "begin;insert into market_session_policy values(true,'2026-11-02','sample');";
+    const readFunds = "set role service_role;select kernel_anchor_publication();reset role;rollback;";
+    const fundEvidence = JSON.parse(sql(activeFunds+readFunds));
+    assert.deepEqual(fundEvidence.evidence.sessions,[{exchange:"NASDAQ",session_date:"2026-11-02",status:"OPEN"}]);
+    assert.equal(fundEvidence.evidence.latestNav[id(90)],"2026-12-01");
+    assert.deepEqual(fundEvidence.anchors,JSON.parse(sql("select list_kernel_nta_anchors()")));
+    const correctedFunds = JSON.parse(sql(activeFunds+write({...correction,status:"CLOSED",
+      checked_at:"2026-11-02T22:20:00Z"},2)+readFunds).split("\n").at(-1)!);
+    assert.deepEqual(correctedFunds.evidence.sessions,[{exchange:"NASDAQ",session_date:"2026-11-02",status:"CLOSED"}]);
+    assert.deepEqual(correctedFunds.anchors,fundEvidence.anchors);
+    assert.deepEqual(correctedFunds.evidence.latestNav,fundEvidence.evidence.latestNav);
+    assert.equal(state(),before);
+    const activeListing = `begin;
+      update instruments set active=true, exchange='NASDAQ',price_source_exchange='NASDAQ' where id='${id(4)}';
+      insert into market_session_policy values(true,'2026-11-02','sample');
+      insert into price_acquisition_state(source,instrument_id,query_kind,target_date)
+      values('yahoo_finance','${id(4)}','daily_history','2026-11-02') on conflict do nothing;`;
+    const adminFixture = activeListing.replace("'sample'","'listed-v1'")+
+      write({...correction,rule_version:"listed-v1",checked_at:"2026-11-02T22:19:00Z"},2);
+    const report = JSON.parse(sql(adminFixture+"select market_session_report('2026-11-02');rollback;").split("\n").at(-1)!);
+    assert.equal(report.sessions[0].active,true);
+    assert.equal(report.sessions[0].history.length,2);
+    assert.equal(report.listings[0].symbol,"TEST");
+    assert.equal(report.listings[0].manual,false);
+    assert.equal(report.listings[0].basisDate,"2026-11-01");
+    assert.equal(report.listings[0].canRetry,false);
+    assert.doesNotMatch(JSON.stringify(report),/actor|proof|reason|Fixture venue notice/i);
+    const dayCommand = {date:"2026-11-02",venue:"NASDAQ",revision:3,reason:"Fixture review"};
+    const decision = (action:string,gapRevision=0) => JSON.stringify({...dayCommand,action,
+      ...(action==="CLOSED"?{}:{instrumentId:id(4),symbol:"TEST",currency:"USD",gapRevision})});
+    const manage = (command:string,apply=true) => {
+      const args = "'"+id(1)+"','"+command+"'";
+      const preview = "manage_market_session("+args+")";
+      return "select "+(apply?"manage_market_session("+args+","+preview+")->>'applied'":preview)+";";
+    };
+    const confirmDay = manage(decision("CONFIRMED"));
+    const exact = (provider:string) => adminFixture+`insert into instrument_prices(instrument_id,price_date,close_price,currency,provider,source_symbol)
+      values('${id(4)}','2026-11-02',10,'USD','${provider}','TEST');`;
+    assert.equal(sql(exact("Yahoo Finance")+manage(decision("UNSAFE"))+
+      "select market_session_report('2026-11-02')#>>'{listings,0,gap}';rollback;").split(/\s+/).join(","),"3,true,UNSAFE");
+    assert.equal(sql(exact("manual")+"select market_session_report('2026-11-02')#>>'{listings,0,manual}';rollback;")
+      .split(/\s+/).at(-1),"true");
+    assert.throws(()=>sql(exact("manual")+confirmDay),/Conflicting listing/);
+    assert.throws(()=>sql(adminFixture+manage(decision("RETRY"),false)),/Conflicting listing/);
+    assert.throws(()=>sql(adminFixture+manage(decision("CLOSED"),false).replace(id(1),id(3))),/Active administrator/);
+    assert.throws(()=>sql(adminFixture+confirmDay+confirmDay),/Gap changed/);
+    assert.throws(()=>sql(adminFixture+`select manage_market_session('${id(1)}','${decision("CLOSED")}','{}');`),/Preview changed/);
+    assert.equal(sql(adminFixture+confirmDay+manage(decision("REVOKED",1))+manage(decision("CLOSED"))+
+      "select market_session_report('2026-11-02')#>>'{sessions,0,status}';rollback;").split(/\s+/).join(","),"3,true,true,true,CLOSED");
+    assert.equal(sql(adminFixture+`update price_acquisition_state set status='needs_attention',lease_token=null,lease_expires_at=null
+      where instrument_id='${id(4)}' and target_date='2026-11-02';`+manage(decision("RETRY"))+
+      "select market_session_report('2026-11-02')#>>'{listings,0,retry}';rollback;").split(/\s+/).join(","),"3,true,pending");
+    const liveFixture = activeListing.replace("'sample'","'listed-v1'")+
+      write({...initial,rule_version:"listed-v1"},0)+write({...inferred,rule_version:"listed-v1"},1);
+    assert.equal(sql(liveFixture+"select market_session_report('2026-12-26')#>>'{outstanding,0,date}';rollback;")
+      .split(/\s+/).at(-1),"2026-12-25");
+    const actualTrade = (time:string) => `insert into instrument_prices(instrument_id,price_date,close_price,currency,provider,source_symbol,fetched_at)
+      values('${id(4)}','2026-12-25',10,'USD','Yahoo Finance','TEST','2026-12-25T${time}:00Z');
+      select method from market_session_revisions where session_date='2026-12-25' order by revision desc limit 1;rollback;`;
+    assert.equal(sql(liveFixture+actualTrade("21:14")).split(/\s+/).at(-1),"DUAL_SOURCE_INFERRED");
+    assert.equal(sql(liveFixture+actualTrade("21:15")).split(/\s+/).at(-1),"VENUE_TRADE");
+    const [insertTrade,readDecision] = actualTrade("21:15").split("select method");
+    assert.equal(sql(liveFixture.replace("set role service_role;",insertTrade+"set role service_role;")+
+      "select method"+readDecision).split(/\s+/).at(-1),"VENUE_TRADE");
+    const priorClosure = {...inferred,rule_version:"listed-v1",revision:2,confirmed_at:follow.checkedAt,
+      next_open:"2026-12-28",recheck_status:null};
+    const retry = await recheckInferred(priorClosure,"2026-12-28","2026-12-28T22:30:00Z",async()=>{throw new Error("offline");});
+    assert.equal(retry.recheck_status,"RETRY");
+    const overlap = (age:string,checked:string) => async (url:string) => ({
+      ok:true,status:200,headers:{get:(key:string)=>key==="age"?age:key==="date"?new Date(checked).toUTCString():null},
+      json:async()=>url.includes("yahoo") ? {chart:{result:[{meta:{symbol:"^IXIC",currency:"USD",
+        exchangeTimezoneName:"America/New_York",instrumentType:"INDEX",dataGranularity:"1d"},
+        timestamp:["24","28"].map(day=>Date.parse("2026-12-"+day+"T15:00Z")/1000),
+        indicators:{quote:[{open:[10,11]}]}}]}} : {rc:0,data:{market:100,code:"NDX",klines:["2026-12-24,10,-","2026-12-28,11,-"]}}
+    });
+    const firstCheck = "2026-12-28T22:30:00Z", secondCheck = "2026-12-28T22:50:00Z";
+    const covered = await recheckInferred(priorClosure,"2026-12-28",firstCheck,overlap("0",firstCheck),()=>"coverage");
+    assert.equal(covered.recheck_status,"COVERED");
+    const afterCoverage = {...priorClosure,...covered,revision:3,confirmed_at:priorClosure.confirmed_at,
+      recheck_status:"COVERED" as const};
+    for (const checked of [secondCheck,"2026-12-29T22:50:00Z"]) {
+      const cached = await recheckInferred(afterCoverage,"2026-12-28",checked,overlap("7",checked),()=>"reused");
+      assert.equal(cached.recheck_status,"RETRY");
+    }
+    const complete = await recheckInferred(afterCoverage,"2026-12-28",secondCheck,overlap("0",secondCheck),()=>"fresh");
+    assert.equal(complete.recheck_status,"COMPLETE");
+    const nextOpen = write({...proven,session_date:"2026-12-28",rule_version:"listed-v1",
+      checked_at:firstCheck,confirmed_at:firstCheck,from_date:"2026-12-24",through_date:"2026-12-28",
+      yahoo_dates:["2026-12-28"],eastmoney_dates:["2026-12-24"],predecessor:"2026-12-24"},0);
+    assert.equal(sql(liveFixture+nextOpen+write(covered,2)+write(complete,3)+"rollback;").split(/\s+/).join(","),"1,2,1,3,4");
+    assert.throws(()=>sql(liveFixture+nextOpen+write({...covered,yahoo_cache:"reused"},2)),/Invalid cache/);
+    const corrected = await recheckInferred({...priorClosure,revision:3,attempt:3},"2026-12-28","2026-12-28T22:50:00Z",
+      async url=>url.includes("yahoo") ? history(url) :
+        {ok:true,status:200,json:async()=>({rc:0,data:{market:100,code:"NDX",klines:["2026-12-25,10,-","2026-12-28,11,-"]}})});
+    assert.equal(corrected.status,"OPEN");
+    const joint = (status:string) => jointSessionStatus(["NZX","NASDAQ"],"2026-12-25",[
+      {exchange:"NZX",session_date:"2026-12-25",status:"OPEN"},
+      {exchange:"NASDAQ",session_date:"2026-12-25",status}
+    ]);
+    assert.equal(joint(inferred.status),"CLOSED");
+    assert.equal(joint(corrected.status),"OPEN");
+    const fundOnly = liveFixture.replace("exchange='NASDAQ',price_source_exchange='NASDAQ'",
+      "exchange='LSE',price_source_exchange='LSE'");
+    assert.equal(sql(fundOnly+`select count(*) from market_sessions s join market_session_revisions r
+      using(exchange,session_date,revision) where s.exchange='NASDAQ' and r.method='DUAL_SOURCE_INFERRED'
+      and not exists(select 1 from instruments i where i.active and i.price_update_enabled and
+        i.asset_type in ('stock','etf') and coalesce(i.price_source_exchange,i.exchange)=s.exchange);`+
+      write(corrected,2)+"rollback;").split(/\s+/).join(","),"1,2,1,3");
+    assert.equal(sql(liveFixture+write(retry,2)+`
+      insert into price_acquisition_state(source,instrument_id,query_kind,target_date,status)
+        values('yahoo_finance','${id(4)}','daily_history','2026-12-25','needs_attention');
+      insert into instrument_prices(instrument_id,price_date,close_price,currency,provider,source_symbol)
+        values('${id(4)}','2026-12-28',11,'USD','Yahoo Finance','TEST');
+      insert into portfolio_snapshot_headers(snapshot_date,usd_to_nzd_rate,usd_to_cny_rate)
+        select d,1.6,7 from generate_series(date '2026-12-25',date '2026-12-29',interval '1 day') d;
+      `+write(corrected,3)+`
+      select status from price_acquisition_state where target_date='2026-12-25';
+      select string_agg(is_available::int::text,'' order by snapshot_date) from portfolio_snapshot_headers
+        where snapshot_date between '2026-12-25' and '2026-12-29';
+      rollback;`).split(/\s+/).join(","),"1,2,3,4,pending,00001");
+    const lookup = `select listed_session_evidence('2026-11-02',array['${id(4)}'::uuid])#>>'{days,0,lookup}';`;
+    const missing = `update price_acquisition_state set lease_token='${id(777)}',lease_expires_at=now()+interval '1 minute'
+      where instrument_id='${id(4)}' and target_date='2026-11-02';
+      select complete_listed_acquisition('${id(777)}','unavailable','DATE_NOT_PUBLISHED',0,'[]','TEST','USD','NASDAQ',2);`;
+    const review = (action:string,version:number) =>
+      `select review_listed_gap('${id(4)}','2026-11-02','${action}',${version},'${id(1)}','Fixture',2,'TEST','NASDAQ','USD');`;
+    assert.equal(sql(activeListing+missing+missing+lookup+review("CONFIRMED",1)+lookup+
+      review("REVOKED",2)+lookup+"rollback;").split(/\s+/).join(","),"t,t,missing,2,confirmed,3,unknown");
+    assert.throws(()=>sql(activeListing+missing+review("CONFIRMED",0)),/Stale gap/);
+    for (const stale of [missing.replace("'TEST'","'OLD'"),missing.replace("'NASDAQ',2","'NASDAQ',1")]) {
+      assert.equal(sql(activeListing+stale+lookup+"rollback;").split(/\s+/).join(","),"f,unknown");
+    }
+    assert.equal(sql(activeListing+missing.replace("unavailable","failed").replace("set lease_token=",
+      "set transient_attempts=4,daily_attempts=6,last_daily_attempt_at=null,lease_token=")+lookup+"rollback;")
+      .split(/\s+/).join(","),"t,exhausted");
+    sql("insert into market_session_policy values(true,'2026-11-02','sample');"+
+      "insert into instrument_session_gaps values('"+id(4)+"','2026-11-02',1,'NASDAQ',2,'CONFIRMED',now(),'"+id(1)+"','Fixture suspension','TEST','USD','yahoo_finance')");
+    const late = {...correction,status:"CLOSED",checked_at:"2026-11-02T22:20:00Z"};
+    assert.throws(()=>sql(write({...late,rule_version:"wrong"},2)),/Unexpected session rule/);
+    assert.equal(state(),before);
+    assert.equal(sql("select max(revision) from market_session_revisions"),"2");
+    assert.equal(sql(write(late,2)),"3");
+    assert.notEqual(state(),before);
+    const changed = state();
+    assert.equal(sql(write({...late,checked_at:"2026-11-02T22:21:00Z"},3)),"4");
+    assert.equal(state(),changed);
+    assert.equal(sql(write({...sample,session_date:"2026-10-31"},0)),"1");
+    assert.equal(state(),changed);
     const exported = JSON.parse(sql('select export_ledger_backup()'));
+    assert.equal(exported._market_sessions,"revisions-v1");
+    assert.equal(exported.market_session_revisions.length,6);
+    assert.deepEqual(exported.market_session_revisions[0].eastmoney_without_close,["2026-12-24"]);
+    assert.equal(exported.market_session_revisions[0].legacy_status,"OPEN");
+    assert.equal(exported.market_session_revisions[0].legacy_calendar_version,comparison.legacy_calendar_version);
+    assert.equal(exported.market_sessions.length,3);
     assert.equal(exported._kernel_anchor_schema,'independent-actual-v1');
     assert.equal(exported._kernel_nta_mapping,'same-date-v2');
     assert(exported.price_acquisition_state.every((row: Record<string,unknown>) => row.lease_token === null && row.lease_expires_at === null),'Ephemeral leases are excluded from recovery');
     for(const table of RESTORE_ORDER) assert(exported[table].length > 0,table+' fixture must be nonempty');
     const bundle = createLedgerBackupObject({environment:'synthetic',generatedAt:'2026-10-31T00:00:00Z',rows:normalizeLedgerBackupRows(exported)});
     const decoded = JSON.parse(gunzipSync(bundle.body).toString('utf8')) as LedgerBackupPayload;
+    const broken = structuredClone(decoded.tables);
+    (broken.market_sessions[2] as {revision:number}).revision = 1;
+    assert.throws(()=>createLedgerBackupObject({environment:"synthetic",generatedAt:"2026-12-01T00:00:00Z",rows:broken}),/session revision chain/);
+    for (const field of ["actor_id","instrument_id"]) {
+      const orphan = structuredClone(decoded.tables);
+      (orphan.instrument_session_gaps[0] as Record<string,unknown>)[field]=id(999);
+      assert.throws(()=>createLedgerBackupObject({environment:"synthetic",generatedAt:"2026-12-01T00:00:00Z",rows:orphan}),/session revision chain/);
+    }
     const corrupt = structuredClone(decoded); corrupt.manifest.payloadChecksumSha256 = "bad";
     assert.throws(()=>prepareLedgerRestoreRows(corrupt), /checksum/);
     const backupPath = join(temporary,"fixture.json.gz"), normalizedPath = join(temporary,"normalized.json");

@@ -4,10 +4,10 @@ import { validateBackupFinancialValues } from "./backupFinancialValues";
 import { accountLast4, sanitizeSpendingMetadata } from "@family-ledger/shared";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { LEDGER_BACKUP_TABLES, type LedgerBackupRows, type LedgerBackupTableName } from "../repositories/ledgerBackupRepository";
+import { LEDGER_BACKUP_TABLES, SESSION_TABLES, type LedgerBackupRows, type LedgerBackupTableName } from "../repositories/ledgerBackupRepository";
 
-export const LEDGER_BACKUP_VERSION = 18;
-export const LEDGER_BACKUP_MIGRATION_HIGH_WATER_MARK = "20261226090000_kernel_foundation";
+export const LEDGER_BACKUP_VERSION = 19;
+export const LEDGER_BACKUP_MIGRATION_HIGH_WATER_MARK = "20261227030000_market_sessions";
 const HASH_ALGORITHM = "sha256";
 const JSON_SERIALIZATION = "stable-json-v1";
 
@@ -26,7 +26,7 @@ export interface LedgerBackupExternalDependencies {
 }
 
 export interface LedgerBackupManifest {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | typeof LEDGER_BACKUP_VERSION;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | typeof LEDGER_BACKUP_VERSION;
   backupKind: "postgres_public_ledger";
   environment: string;
   generatedAt: string;
@@ -61,8 +61,9 @@ export function createLedgerBackupObject(input: {
   rows: LedgerBackupRows;
 }): LedgerBackupObject {
   const legacy = Array.isArray(input.rows.portfolio_snapshots);
-  if (!legacy) { validateBackupFinancialValues(input.rows); validateInvestmentGroupBackup(input.rows); }
+  if (!legacy) { validateBackupFinancialValues(input.rows); validateInvestmentGroupBackup(input.rows); validateSessionBackup(input.rows); }
   const tableDefinitions = LEDGER_BACKUP_TABLES.filter((table) => !legacy || ![
+    ...SESSION_TABLES.map(t => t.name),
     "account_access_policies", "account_ledger_grants", "account_spending_grants", "account_education_grants", "account_access_audit",
     "investment_groups", "investment_group_members", "resource_revisions",
     "app_users", "spending_accounts",
@@ -155,7 +156,7 @@ export function createLedgerBackupObject(input: {
 }
 
 export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, LEDGER_BACKUP_VERSION].includes(payload.manifest.version)) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, LEDGER_BACKUP_VERSION].includes(payload.manifest.version)) {
     throw new Error(`Unsupported backup version: ${String(payload.manifest.version)}.`);
   }
 
@@ -180,6 +181,7 @@ export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void 
   }
 
   const currentTableNames = LEDGER_BACKUP_TABLES.map((table) => table.name)
+    .filter(name => payload.manifest.version >= 19 || !SESSION_TABLES.some(t => t.name === name))
     .filter(name => payload.manifest.version >= 16 || !["investment_groups", "investment_group_members", "resource_revisions"].includes(name))
     .filter(name => payload.manifest.version >= 13 || !["price_acquisition_state", "price_acquisition_attempts", "instrument_price_revisions", "snapshot_pending_dates"].includes(name))
     .filter(name => payload.manifest.version >= 12 || !["transaction_create_requests", "snapshot_repair_state"].includes(name))
@@ -275,6 +277,7 @@ export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void 
   if (payload.manifest.fileChecksumSha256 !== expectedFileChecksum) {
     throw new Error("Backup file checksum does not match the manifest.");
   }
+  if (payload.manifest.version >= 19) validateSessionBackup(payload.tables);
   if (payload.manifest.version >= 17) validateInstrumentCalendars(payload.tables);
   if (payload.manifest.version >= 16) validateInvestmentGroupBackup(payload.tables);
 }
@@ -471,6 +474,35 @@ function validateAccountAccessRestore(rows: LedgerBackupRows): void {
   }
  }
  for(const v of rows.account_access_audit){const r=v as Record<string,unknown>;if(!users.has(r.actor_id)||!users.has(r.target_id))throw new Error('Unmapped account access audit identity.');}
+}
+
+function validateSessionBackup(rows: LedgerBackupRows) {
+  const invalid = new Error("Invalid market session revision chain.");
+  const policies = rows.market_session_policy as {id:boolean}[];
+  if (policies.length > 1 || policies.some(p => p.id !== true)) throw invalid;
+  type Version = {exchange:string; session_date:string; revision:number};
+  const key = (r: Version) => JSON.stringify([r.exchange,r.session_date]);
+  const users = new Set((rows.app_users as {id:string}[]).map(r => r.id));
+  const instruments = new Set((rows.instruments as {id:string}[]).map(r => r.id));
+  for (const table of [rows.market_session_revisions, rows.instrument_session_gaps]) {
+    for (const r of table as {actor_id:string|null}[]) if (r.actor_id !== null && !users.has(r.actor_id)) throw invalid;
+  }
+  const latest = new Map<string, number>();
+  const gaps = new Map<string, number>();
+  function advance(map: Map<string,number>, id: string, revision: number) {
+    if (revision !== (map.get(id) ?? 0) + 1) throw invalid;
+    map.set(id,revision);
+  }
+  for (const row of rows.market_session_revisions as Version[]) advance(latest,key(row),row.revision);
+  for (const gap of rows.instrument_session_gaps as (Version & {instrument_id:string; session_revision:number})[]) {
+    if (!instruments.has(gap.instrument_id) || !Number.isInteger(gap.session_revision) || gap.session_revision < 1 ||
+        gap.session_revision > (latest.get(key(gap)) ?? 0)) throw invalid;
+    advance(gaps,JSON.stringify([gap.instrument_id,gap.session_date]),gap.revision);
+  }
+  for (const row of rows.market_sessions as Version[]) {
+    if (latest.get(key(row)) !== row.revision || !latest.delete(key(row))) throw invalid;
+  }
+  if (latest.size) throw invalid;
 }
 
 function validateInvestmentGroupBackup(rows: LedgerBackupRows): void {

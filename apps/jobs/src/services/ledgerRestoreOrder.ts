@@ -33,5 +33,9 @@ export const RESTORE_ORDER = [
   "account_access_audit",
   "snapshot_pending_dates",
   "snapshot_repair_state",
-  "resource_revisions"
+  "resource_revisions",
+  "market_session_policy",
+  "market_session_revisions",
+  "market_sessions",
+  "instrument_session_gaps"
 ] as const;

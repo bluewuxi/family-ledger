@@ -24,6 +24,10 @@ export interface FetchYahooFinanceDailyBarsInput {
   toDate?: string;
   requiredPriceField?: "close" | "open";
   expectedExchangeTimeZone?: string;
+  /** Strict, read-only benchmark history. Empty results never establish closure. */
+  benchmark?: boolean;
+  /** Historical recovery only. A coherent response may lack a usable close. */
+  allowMissingClose?: boolean;
   confirmationCutoff?: {
     timeZone: string;
     hour: number;
@@ -76,6 +80,10 @@ export function parseYahooFinanceDailyBars(
   const firstResult = asRecord(result[0], `Yahoo Finance result item for ${input.sourceSymbol}`);
   const meta = asRecord(firstResult.meta, `Yahoo Finance meta for ${input.sourceSymbol}`);
   const returnedSymbol = optionalString(meta.symbol);
+  if (input.benchmark && (result.length !== 1 || !returnedSymbol || meta.instrumentType !== "INDEX" ||
+      meta.dataGranularity !== "1d" || !input.expectedExchangeTimeZone)) {
+    throw new Error("Invalid Yahoo benchmark identity or interval.");
+  }
   if (returnedSymbol && returnedSymbol !== input.sourceSymbol) {
     throw new Error(`Yahoo Finance returned ${returnedSymbol} for ${input.sourceSymbol}.`);
   }
@@ -95,17 +103,27 @@ export function parseYahooFinanceDailyBars(
     );
   }
 
-  const timestamps = asArray(firstResult.timestamp, `Yahoo Finance timestamps for ${input.sourceSymbol}`);
+  const timestamps = input.benchmark && Array.isArray(firstResult.timestamp)
+    ? firstResult.timestamp : asArray(firstResult.timestamp, `Yahoo Finance timestamps for ${input.sourceSymbol}`);
   const indicators = asRecord(firstResult.indicators, `Yahoo Finance indicators for ${input.sourceSymbol}`);
   const quote = asArray(indicators.quote, `Yahoo Finance quote for ${input.sourceSymbol}`);
   const firstQuote = asRecord(quote[0], `Yahoo Finance quote item for ${input.sourceSymbol}`);
   const opens = optionalArray(firstQuote.open);
-  const closes = optionalArray(firstQuote.close);
+  const closes = input.benchmark && Array.isArray(firstQuote.close) ? firstQuote.close : optionalArray(firstQuote.close);
+  const activity = [firstQuote.open,firstQuote.high,firstQuote.low,firstQuote.volume];
+  if (input.benchmark && (quote.length !== 1 || [...activity,firstQuote.close].some(values =>
+    values != null && (!Array.isArray(values) || values.length !== timestamps.length)))) {
+    throw new Error("Incomplete Yahoo benchmark history.");
+  }
+  if (input.allowMissingClose && (meta.dataGranularity !== "1d" || !input.expectedExchangeTimeZone || !returnedSymbol || result.length !== 1 || quote.length !== 1 ||
+      !input.fromDate || !input.toDate || closes?.length !== timestamps.length)) {
+    throw new Error("Incomplete security history.");
+  }
   const requiredPriceField = input.requiredPriceField ?? "close";
   if (requiredPriceField === "open" && !opens) {
     throw new Error(`Yahoo Finance open prices for ${input.sourceSymbol} must be a non-empty array.`);
   }
-  if (requiredPriceField === "close" && !closes) {
+  if (!input.benchmark && requiredPriceField === "close" && !closes) {
     throw new Error(`Yahoo Finance close prices for ${input.sourceSymbol} must be a non-empty array.`);
   }
   const fetchedAt = new Date(input.fetchedAt);
@@ -113,8 +131,9 @@ export function parseYahooFinanceDailyBars(
     throw new Error("Yahoo Finance fetch time is invalid.");
   }
 
+  const historyFields = new Map<string,string[]>();
   const barsByDate = new Map<string, YahooFinanceDailyBar>();
-  const count = Math.min(timestamps.length, Math.max(opens?.length ?? 0, closes?.length ?? 0));
+  const count = input.benchmark ? timestamps.length : Math.min(timestamps.length, Math.max(opens?.length ?? 0, closes?.length ?? 0));
   for (let index = 0; index < count; index += 1) {
     const timestamp = timestamps[index];
     if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) {
@@ -122,11 +141,35 @@ export function parseYahooFinanceDailyBars(
     }
 
     const priceDate = dateInTimeZone(new Date(timestamp * 1000), exchangeTimeZone);
+    if (input.allowMissingClose && (timestamp * 1000 < Date.parse(input.fromDate!) - 172800000 ||
+        timestamp * 1000 >= Date.parse(input.toDate!) + 172800000)) {
+      throw new Error("Security history outside requested range.");
+    }
     if (input.fromDate && priceDate < input.fromDate) continue;
     if (input.toDate && priceDate > input.toDate) continue;
     if (input.confirmationCutoff && !isConfirmedBar(priceDate, fetchedAt, input.confirmationCutoff)) continue;
     const open = opens?.[index];
     const close = closes?.[index];
+    if (input.benchmark) {
+      const values = [...activity.map(series => Array.isArray(series) ? series[index] : null), close];
+      let observed = false;
+      const fields = historyFields.get(priceDate) ?? [];
+      for (const [field,value] of values.entries()) {
+        if (value == null) continue;
+        if ((typeof value !== "number" && typeof value !== "string") ||
+            !/^\d+(?:\.\d+)?$/.test(String(value)) || !Number.isFinite(Number(value))) {
+          throw new Error("Invalid Yahoo benchmark field.");
+        }
+        const number = new Decimal(value);
+        if (number.gt(0)) {
+          if (fields[field] && fields[field] !== number.toString()) throw new Error("Conflicting Yahoo benchmark fields.");
+          fields[field] = number.toString();
+          observed = true;
+        }
+      }
+      historyFields.set(priceDate,fields);
+      if (!observed) throw new Error("No trading evidence in Yahoo benchmark row.");
+    }
     const openPrice = open === null || open === undefined
       ? undefined
       : positiveDecimal(open, `Yahoo Finance open price for ${input.sourceSymbol}`);
@@ -143,9 +186,9 @@ export function parseYahooFinanceDailyBars(
   }
 
   const bars = [...barsByDate.values()]
-    .filter((bar) => requiredPriceField === "open" ? Boolean(bar.openPrice) : Boolean(bar.closePrice))
+    .filter((bar) => input.benchmark || (requiredPriceField === "open" ? Boolean(bar.openPrice) : Boolean(bar.closePrice)))
     .sort((left, right) => left.priceDate.localeCompare(right.priceDate));
-  if (bars.length === 0) {
+  if (bars.length === 0 && !input.benchmark && !input.allowMissingClose) {
     throw new Error(`Yahoo Finance returned no confirmed daily ${requiredPriceField} for ${input.sourceSymbol}.`);
   }
 

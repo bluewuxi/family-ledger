@@ -123,6 +123,16 @@ export async function getDataMaintenanceBackupRuns(
   };
 }
 
+export async function queueMarketCheck(check: import("@family-ledger/shared").MarketCheck, actor:string, requestId:string) {
+  const [name] = getTargetFunctions("instrument_prices");
+  if (!name) throw new ApiRequestError("DEPENDENCY_UNAVAILABLE","行情任务暂不可用。",503);
+  const payload = {triggerSource:"manual", triggeredByUserId:actor, triggerRequestId:requestId, marketCheck:check};
+  const response = await new LambdaClient({}).send(new InvokeCommand({
+    FunctionName:name,InvocationType:"Event",Payload:Buffer.from(JSON.stringify(payload))
+  })).catch(()=>null);
+  if (response?.StatusCode !== 202) throw new ApiRequestError("DEPENDENCY_UNAVAILABLE","行情任务暂不可用。",503);
+}
+
 export async function triggerDataMaintenanceRetrieval(
   body: unknown,
   user: AuthenticatedUser,

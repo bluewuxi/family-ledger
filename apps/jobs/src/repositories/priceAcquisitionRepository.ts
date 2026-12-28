@@ -13,6 +13,7 @@ export interface PriceAcquisitionLease extends PriceAcquisitionIdentity {
   attempts: number;
 }
 export interface DuePriceGap extends PriceAcquisitionIdentity {
+  sessionRevision?: number;
   calendarTarget?: CalendarTarget;
   targetDate: string;
   sourceSymbol: string;
@@ -40,11 +41,16 @@ export async function claimPriceAcquisition(input: PriceAcquisitionIdentity & { 
   return row ? { source: row.source, instrumentId: row.instrument_id, queryKind: row.query_kind, targetDate: row.target_date, leaseToken: row.lease_token, attempts: row.attempts } : null;
 }
 export async function completePriceAcquisition(input: {
+  listing?: DuePriceGap;
   leaseToken: string; status: "success" | "unavailable" | "unsupported" | "failed";
   reason?: string; retryAfterSeconds?: number; prices?: CreateInstrumentPriceInput[];
 }): Promise<boolean> {
   const db = await getSupabaseAdmin();
-  const { data, error } = await db.rpc("complete_price_acquisition", { lease_token: input.leaseToken, outcome: input.status, reason: input.reason ?? null, retry_after_seconds: input.retryAfterSeconds ?? 0, prices: input.prices ?? [] });
+  const listing = input.listing;
+  const { data, error } = await db.rpc(listing ? "complete_listed_acquisition" : "complete_price_acquisition", {
+    ...(listing ? {expected_symbol:listing.sourceSymbol,expected_currency:listing.currency,
+      expected_exchange:listing.sourceExchange,expected_session:listing.sessionRevision} : {}),
+    lease_token: input.leaseToken, outcome: input.status, reason: input.reason ?? null, retry_after_seconds: input.retryAfterSeconds ?? 0, prices: input.prices ?? [] });
   if (error) throw new Error("Failed to save price acquisition outcome.");
   return data === true;
 }
@@ -95,6 +101,34 @@ export async function countUnresolvedPriceGaps(input: { throughDate: string }): 
   };
   const [pending, needsAttention] = await Promise.all([count(["pending", "retry"]), count(["needs_attention"])]);
   return { pending, needsAttention };
+}
+
+export async function loadFundSessions() {
+  const db = await getSupabaseAdmin();
+  const {data,error} = await db.rpc("fund_session_evidence");
+  if (error) throw new Error("Fund session evidence unavailable.");
+  return (data ?? undefined) as import("@family-ledger/shared").FundSessions | undefined;
+}
+
+export async function listMarketChecks(date:string,venue:string,actor:string|null,followUp:boolean) {
+  const db = await getSupabaseAdmin();
+  const {data,error} = await db.rpc("market_check_targets",{day_date:date,requested:venue,actor,follow_up:followUp});
+  if (error || !Array.isArray(data)) throw new Error("Market check targets unavailable.");
+  return data as {exchange:import("@family-ledger/shared").SessionVenue;session_date:string;attempt:number;
+    revision:number;predecessor:string|null;arca_disputed:boolean;rule_version:"listed-v1"|"comparison-v1"}[];
+}
+
+export async function listSessionRechecks(through: string) {
+  const db = await getSupabaseAdmin();
+  const {data,error} = await db.rpc("listed_session_rechecks",{through_day:through});
+  if (error || !Array.isArray(data)) throw new Error("Session rechecks unavailable.");
+  return data as import("../services/sessionComparison").InferredRecheck[];
+}
+
+export async function saveSessionRecheck(observation: object, expectedRevision: number) {
+  const db = await getSupabaseAdmin();
+  const {error} = await db.rpc("record_market_session",{observation,expected_revision:expectedRevision});
+  if (error) throw new Error("Session recheck was not saved.");
 }
 
 export async function retryHistoricalPriceGaps(): Promise<void> {

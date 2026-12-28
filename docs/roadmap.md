@@ -1,5 +1,11 @@
 # Roadmap
 
+## Observed market sessions
+
+Short-interval probes found different cache behavior. Independent upstream publication remains unverified. Local snapshot writers, price recovery and repair consume effective listed evidence. Joint fund publication dates, Foundation lateness and Kernel manual availability now use the same session decisions locally. Maintenance now exposes dated diagnostics, revision-guarded administrator actions and separate comparison and activation modes locally. The migration leaves the switch unset. The user waived authenticated visual acceptance for #161 and accepted API checks for warning conditions. Environment-specific scheduled evidence remains pending.
+
+[Issue #161](https://github.com/bluewuxi/family-ledger/issues/161) has a confirmed [design](specs/2026-12-27-market-sessions-design.md) and [implementation plan](plans/2026-12-27-market-sessions.md). Local work covers read-only public history checks, comparison, revision storage and format 19 recovery. Scheduled comparisons with existing calendars remain pending before switching listed-price carry and joint fund publication expectations. Annual calendar maintenance remains active until a separately approved cutover.
+
 ## Fund calendars and request efficiency
 
 [Issue #160](plans/2026-12-22-investment-market-calendars.md#prod-rollout) completed TEST F3.7 and PROD P5. P6.1 addresses the ledger revision increase on unchanged Kernel replays. Scheduled acceptance proceeds independently in TEST and PROD and remains required for closure.

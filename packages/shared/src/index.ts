@@ -7,6 +7,7 @@ import { compareTransactionOrder } from "./transactionTimeline";
 export * from "./accountAccess";
 export * from "./priceAcquisition";
 export * from "./snapshotAvailability";
+export * from "./listedSessionPrice";
 export * from "./marketCalendar";
 export * from "./currencyAllocation";
 export * from "./transactionTimeline";
@@ -1622,6 +1623,10 @@ export interface MonthlySummary {
 
 export const SNAPSHOT_WARNING_CODES = [
   "MARKET_CLOSED_AS_OF",
+  "INSTRUMENT_ASSUMED_SUSPENDED_AS_OF",
+  "INSTRUMENT_SUSPENDED_AS_OF",
+  "PRICE_SOURCE_UNAVAILABLE_AS_OF",
+  "SESSION_TRADE_CONFLICT",
   "FUND_NAV_AS_OF",
   "MISSING_LATEST_PRICE",
   "MISSING_PREVIOUS_PRICE",
@@ -1632,6 +1637,11 @@ export type SnapshotWarningCode = (typeof SNAPSHOT_WARNING_CODES)[number];
 
 export interface SnapshotWarning {
   code: SnapshotWarningCode;
+  sessionDate?: string;
+  sessionRevision?: number;
+  gapRevision?: number;
+  missingSessions?: number;
+  attention?: string;
   venue?: string;
   snapshotDate?: string;
   calendarVersion?: string;
@@ -1653,7 +1663,7 @@ export interface SnapshotWarning {
 
 /** Published NAV date provenance is informational, not missing-data remediation. */
 export function isSnapshotDataQualityWarning(warning: Pick<SnapshotWarning, "code">): boolean {
-  return warning.code !== "FUND_NAV_AS_OF" && warning.code !== "MARKET_CLOSED_AS_OF";
+  return warning.code !== "FUND_NAV_AS_OF" && warning.code !== "MARKET_CLOSED_AS_OF" && warning.code !== "INSTRUMENT_SUSPENDED_AS_OF";
 }
 
 export interface PortfolioAccountSnapshotSummary {
@@ -2156,7 +2166,7 @@ export interface ApiErrorEventDetail {
 export interface ApiErrorEventsPage { items: ApiErrorEventDetail[]; pagination: Pagination; }
 
 export interface AccountTotal { accountId: string; marketValue: string | null; currency: SnapshotDisplayCurrency; snapshotDate: string; }
-export interface AccountDetailWarning { origin?: "holding" | "valuation" | "snapshot" | "principal"; code: string; instrumentId?: string; instrumentShortName?: string; currency?: CurrencyCode; date?: string; priceDate?: string; message: string; }
+export interface AccountDetailWarning { sessionDate?: string; attention?: string; missingSessions?: number; origin?: "holding" | "valuation" | "snapshot" | "principal"; code: string; instrumentId?: string; instrumentShortName?: string; currency?: CurrencyCode; date?: string; priceDate?: string; message: string; }
 export interface TransactionBalancesResponse {
   holdings: HoldingSummary[];
   cashBalances: Array<Pick<HoldingSummary, "accountId" | "instrumentId" | "quantity" | "warnings">>;

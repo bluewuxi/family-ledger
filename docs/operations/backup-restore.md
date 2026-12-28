@@ -1,5 +1,11 @@
 # Backup And Restore
 
+## Observed sessions format 19
+
+The local format requires [the session migration](../../supabase/migrations/20261227030000_market_sessions.sql) and exporter marker `_market_sessions=revisions-v1`. Restore application identities and instruments before the policy, ordered decision revisions, current pointers and dated gap revisions. Preserve original venue dates, comparison versions, partial activity dates, actor references and pending work. Reject broken revision chains, stale pointers and orphan references. Verify original checksums for older formats, then initialize all four absent tables empty. Never infer a switch or historical decision during restore.
+
+Verify exact re-export with `corepack pnpm verify:backup-restore-db` on disposable loopback PostgreSQL. Require compatible exporters and readers before permitting any session writes. Earlier writers omit the new tables. A code-only downgrade cannot preserve new evidence. No shared schema or cutover is implied.
+
 ## Same-date NTA: format 15
 
 Local format 15 requires migration `20261106090000_kernel_nta_same_date.sql` and exporter marker `_kernel_nta_mapping=same-date-v2`; the TEST migration and actual format-15 backup/file restore preflight passed in the [same-date repair](../releases/2026-11-06-kernel-nta-same-date-test.md); compatible automatic application delivery also passed there. It preserves `nta_mapping_version` on all anchor rows, both legacy and same-date references, and namespaced `v2:YYYY-MM-DD` observation keys. Formats 2–14 validate original checksums before normalizing absent mapping metadata to version 1; old evidence never becomes version 2 implicitly. A version-14 reader must reject format 15. Roots still restore before children. Schema rollback requires a compatible code/data plan, not a code-only revert. See [same-date repair](kernel-nta-repair.md#same-date-repair).

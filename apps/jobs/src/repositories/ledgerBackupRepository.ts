@@ -1,6 +1,14 @@
 import { getSupabaseAdmin } from "../db/supabaseServer";
 
+export const SESSION_TABLES = [
+  { name: "market_session_policy", orderColumn: "id" },
+  { name: "market_session_revisions", orderColumn: "exchange,session_date,revision" },
+  { name: "market_sessions", orderColumn: "exchange,session_date" },
+  { name: "instrument_session_gaps", orderColumn: "instrument_id,session_date,revision" }
+] as const;
+
 export const LEDGER_BACKUP_TABLES = [
+  ...SESSION_TABLES,
   { name: "app_users", orderColumn: "id" },
   { name: "spending_accounts", orderColumn: "id" },
   { name: "account_statements", orderColumn: "id" },
@@ -61,6 +69,7 @@ export async function exportLedgerTables(input: { excludedJobRunId?: string | nu
   if ((data as Record<string, unknown>)._kernel_nta_mapping !== "same-date-v2") throw new Error("Backup exporter requires same-date Kernel NTA migration.");
   if ((data as Record<string, unknown>).__investment_groups_encoding !== "purpose-revisions-v1") throw new Error("Backup exporter requires investment groups migration.");
   if ((data as Record<string, unknown>)._kernel_foundation !== "dated-v1") throw new Error("Backup exporter requires dated Kernel references.");
+  if ((data as Record<string, unknown>)._market_sessions !== "revisions-v1") throw new Error("Backup exporter requires session revisions.");
   return normalizeLedgerBackupRows(data);
 }
 

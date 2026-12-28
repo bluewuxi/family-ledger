@@ -411,6 +411,16 @@ export async function getSnapshotWriteRevision(): Promise<string> {
   return data;
 }
 
+export async function loadListedEvidence(targetDate: string, instrumentIds: string[], since?: string) {
+  if (!instrumentIds.length) return;
+  const db = await getSupabaseAdmin();
+  const { data, error } = await db.rpc("listed_session_evidence", {
+    target_date: targetDate, instrument_ids: instrumentIds, since_date: since ?? null
+  });
+  if (error) throw new Error("Listed session evidence unavailable.");
+  return (data ?? undefined) as import("@family-ledger/shared").ListedEvidence | undefined;
+}
+
 export async function loadKernelClosureEvidence(legacy = true) {
   const db = await getSupabaseAdmin();
   const [anchors, states] = await Promise.all([

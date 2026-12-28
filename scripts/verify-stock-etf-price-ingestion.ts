@@ -121,8 +121,16 @@ async function main(): Promise<void> {
     const targets = [listing,{...listing,id:"second"}];
     let requests = 0;
     const stored: string[] = [];
+    const target = {venue:"NASDAQ" as const,fromDate:"2026-12-22",toDate:scheduledThrough,
+      checkedAt:"2026-12-26T01:00:00Z",attempt:1,expectedRevision:0};
+    const comparisons: string[] = [];
     const close = {sourceSymbol:listing.priceSourceSymbol, currency:listing.currency,priceDate:"2026-12-24",closePrice:"42"};
     await ingestLatestInstrumentPrices({
+      sessionComparison:{
+        budgetMs:1000, targets:[target,target,{...target,toDate:"2026-12-27"}],
+        transport:async()=>({ok:false,status:503,json:async()=>null}),
+        record:async row=>{ comparisons.push(row.status+":"+row.legacy_status); }
+      },
       scheduledThrough, fetchedAt:"2026-12-26T01:00:00Z",now:fixedNow(),jobRunRepository:createFakeJobRunRepository([]),
       providerConfigs:[{priceSource:"yahoo_finance",provider:{name:"Yahoo Finance",async fetchLatestPrices(input){
         requests += input.instruments.length;
@@ -136,6 +144,7 @@ async function main(): Promise<void> {
         async insertInstrumentPriceIfNotExists(input){ stored.push(input.instrumentId);return {inserted:true,record:instrumentPriceRecord(input)}; }
       }
     });
+    assert.deepEqual(comparisons,[scheduledThrough==="2026-12-25"?"ERROR:CLOSED":"ERROR:OPEN"]);
     assert.equal(requests,expected);
     assert.deepEqual(stored,expected ? targets.map(i=>i.id) : []);
   }
@@ -304,13 +313,20 @@ async function main(): Promise<void> {
 
   const handlerCalls: string[] = [];
   const handler = createUpdatePricesHandler({
+    async checkMarkets(date,followUp,_budget,manual) {
+      handlerCalls.push([date,followUp,manual?.actor,manual?.venue].join("/"));
+      return [];
+    },
     async ingestLatestInstrumentPrices() {
       handlerCalls.push("handler:ingest");
       return instrumentPriceIngestionResult();
     }
   });
-  await withMutedConsole(() => handler(scheduledEvent()));
-  assert.deepEqual(handlerCalls, ["handler:ingest"]);
+  await withMutedConsole(() => handler({...scheduledEvent(),time:"2026-05-22T22:10:00Z"}));
+  await withMutedConsole(() => handler({...scheduledEvent(),detail:{providerScope:"fundrock"}}));
+  await withMutedConsole(() => handler({triggerSource:"manual",triggeredByUserId:"admin",
+    marketCheck:{date:"2025-11-03",venue:"ALL"}}));
+  assert.deepEqual(handlerCalls, ["2026-05-22/false//","handler:ingest","handler:ingest","2025-11-03/false/admin/ALL"]);
 
   const failingHandler = createUpdatePricesHandler({
     async ingestLatestInstrumentPrices() {
