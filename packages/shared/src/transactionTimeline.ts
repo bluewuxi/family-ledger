@@ -1,4 +1,6 @@
-import Decimal from "decimal.js";
+import BaseDecimal from "decimal.js";
+type Decimal = BaseDecimal;
+const Decimal = BaseDecimal.clone({precision:48});
 import type { Instrument, InvestmentAccount, InvestmentTransaction } from "./index";
 
 export interface TransactionTimelineViolation {
@@ -16,7 +18,8 @@ export interface TransactionTimelineViolation {
 export function compareTransactionOrder(left: InvestmentTransaction, right: InvestmentTransaction): number {
   return left.tradeDate.localeCompare(right.tradeDate)
     || normalizedInstant(left.createdAt).localeCompare(normalizedInstant(right.createdAt))
-    || left.id.localeCompare(right.id);
+    || (left.movementId ?? left.id).localeCompare(right.movementId ?? right.id)
+    || Number(left.movementRole === "fee") - Number(right.movementRole === "fee");
 }
 
 function normalizedInstant(value: string): string {
@@ -44,6 +47,7 @@ function violationKey(item: TransactionTimelineViolation): string {
 function replay(rows: InvestmentTransaction[], instruments: Instrument[]): TransactionTimelineViolation[] {
   const byId = new Map(instruments.map(item => [item.id, item]));
   const cashByCurrency = new Map(instruments.filter(item => item.assetType === "cash").map(item => [item.currency, item.id]));
+  const linked = new Map(rows.filter(t=>t.transactionSource==="generated_cash_leg").map(t=>[t.linkedTransactionId,t.instrumentId]));
   const parentIds = new Set(rows.filter(item => item.transactionSource !== "generated_cash_leg"
     && ["buy", "sell", "dividend"].includes(item.transactionType)
     && item.settlementCurrency && item.settlementAmount !== null).map(item => item.id));
@@ -57,6 +61,7 @@ function replay(rows: InvestmentTransaction[], instruments: Instrument[]): Trans
       tradeDate: row.tradeDate, reason, availableAmount: available.toString(), requestedAmount: requested.toString(),
       deficit: requested.minus(available).toString() });
   };
+  const fees = new Map(rows.filter(r => r.movementRole === "fee").map(r => [r.movementId,r.fee]));
   const sorted = [...rows].sort(compareTransactionOrder);
   for (const row of sorted) {
     // Linked settlement is applied at the parent, irrespective of the cash row's creation time.
@@ -67,6 +72,7 @@ function replay(rows: InvestmentTransaction[], instruments: Instrument[]): Trans
     if (instrument.assetType === "cash") {
       const amount = row.transactionType === "fee" ? new Decimal(row.fee)
         : row.transactionType === "tax" ? new Decimal(row.tax) : gross;
+      if (row.movementRole === "debit") check(row,row.instrumentId,amount.plus(fees.get(row.movementId) ?? 0),"INSUFFICIENT_CASH");
       const subtract = ["withdrawal", "fee", "tax"].includes(row.transactionType)
         || (row.transactionType === "adjustment" && row.adjustmentDirection === "decrease");
       change(row.accountId, row.instrumentId, subtract ? amount.negated() : amount);
@@ -77,7 +83,7 @@ function replay(rows: InvestmentTransaction[], instruments: Instrument[]): Trans
     if (row.transactionType === "buy" || row.transactionType === "opening_position") change(row.accountId, row.instrumentId, quantity);
     if (row.transactionType === "sell") change(row.accountId, row.instrumentId, quantity.negated());
     if (["buy", "sell", "dividend"].includes(row.transactionType) && row.settlementCurrency && row.settlementAmount !== null) {
-      const cashId = cashByCurrency.get(row.settlementCurrency);
+      const cashId = linked.get(row.id) ?? cashByCurrency.get(row.settlementCurrency);
       if (!cashId) throw new Error("Transaction timeline settlement cash instrument is missing.");
       const amount = new Decimal(row.settlementAmount);
       if (row.transactionType === "buy") check(row, cashId, amount, "INSUFFICIENT_CASH");

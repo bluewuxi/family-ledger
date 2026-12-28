@@ -12,6 +12,13 @@ const columns: Record<string, string[]> = {
 };
 
 export function validateBackupFinancialValues(rows: LedgerBackupRows): void {
+  for(const row of (rows.cash_movement_requests??[]) as Array<{result?:Record<string,unknown>}>) {
+    for(const field of ["amount","receipt","fee","rate"]) {
+      const value=row.result?.[field];
+      if(typeof value!=="string" || !/^\d+(?:\.\d+)?$/.test(value) ||
+        (field!=="rate" && !/^\d{1,22}(?:\.\d{1,6})?$/.test(value))) throw new Error("Invalid movement receipt decimal string.");
+    }
+  }
   for (const [table, fields] of Object.entries(columns)) {
     for (const row of rows[table as keyof LedgerBackupRows] ?? []) {
       const record = row as Record<string, unknown>;

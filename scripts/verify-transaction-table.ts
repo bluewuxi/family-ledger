@@ -43,7 +43,7 @@ globalThis.fetch = async (input) => {
 
 try {
   const result = await build({
-    stdin: { contents: 'export { getTransactions, getTransactionBalances, assertSingleOpeningBalance } from "./apps/api/src/services/transactionService";', resolveDir: process.cwd() },
+    stdin: { contents: 'export {cashMovement} from "./apps/api/src/services/cashMovementService"; export { getTransactions, getTransactionBalances, assertSingleOpeningBalance } from "./apps/api/src/services/transactionService";', resolveDir: process.cwd() },
     bundle: true, platform: "node", format: "cjs", write: false,
     plugins: [{ name: "test-database", setup(builder) {
       builder.onLoad({ filter: /[/\\]db[/\\]supabaseServer\.ts$/ }, () => ({
@@ -54,7 +54,7 @@ try {
   });
   const file = join(directory, "verification.cjs");
   await writeFile(file, result.outputFiles[0]!.text);
-  const { getTransactions, getTransactionBalances, assertSingleOpeningBalance } = createRequire(join(process.cwd(), "package.json"))(file);
+  const { cashMovement, getTransactions, getTransactionBalances, assertSingleOpeningBalance } = createRequire(join(process.cwd(), "package.json"))(file);
   for (const sortBy of ["tradeDate", "settlementDate", "instrument", "transactionType"]) {
     for (const sortDirection of ["asc", "desc"]) {
       requests.length = 0;
@@ -129,6 +129,8 @@ try {
   assert.ok(balanceQuery.get("trade_date")?.startsWith("lte."));
   const opening = { accountId: "daily_expense", transactionType: "opening_balance" };
   const existing = { ...opening, id: "existing" };
+  assert.doesNotThrow(()=>assertSingleOpeningBalance({...opening,currency:"USD"},[{...existing,currency:"NZD"}],undefined,true));
+  assert.throws(()=>assertSingleOpeningBalance({...opening,currency:"USD"},[{...existing,currency:"USD"}],undefined,true));
   assert.throws(() => assertSingleOpeningBalance(opening, [existing]), { code: "VALIDATION_ERROR" });
   assert.throws(() => assertSingleOpeningBalance(opening, [{ ...existing, instrumentId: "other-cash" }]), { code: "VALIDATION_ERROR" });
   assert.doesNotThrow(() => assertSingleOpeningBalance(opening, [existing], "existing"));
@@ -138,6 +140,42 @@ try {
   globalThis.fetch = async (input, init) => new URL(String(input)).pathname.endsWith("instruments")
     ? new Response("[]", { headers: { "Content-Type": "application/json" } }) : balanceFetch(input, init);
   await assert.rejects(() => getTransactionBalances(), { code: "INTERNAL_ERROR" });
+  const bank="00000000-0000-4000-8000-000000000001";
+  const broker="00000000-0000-4000-8000-000000000002";
+  const instruments=["NZD","USD"].map(currency=>({id:currency,name:currency,short_name:currency,currency,asset_type:"cash",active:true}));
+  const accounts=[{id:bank,name:"Bank",account_type:"bank",purpose:"daily_expense",base_currency:"NZD"},
+    {id:broker,name:"Broker",account_type:"brokerage",purpose:"investment",base_currency:"USD"}];
+  const openingRow={...row,account_id:bank,instrument_id:"NZD",currency:"NZD",gross_amount:"20000",transaction_type:"opening_balance",
+    quantity:null,settlement_currency:null,settlement_amount:null};
+  let history:unknown[]=[openingRow];
+  globalThis.fetch=async input=>{
+    const path=new URL(String(input)).pathname;
+    const data=path.endsWith("investment_accounts")?accounts:path.endsWith("instruments")?instruments:
+      path.endsWith("transactions")?history:path.endsWith("get_ledger_write_revision")?"1":null;
+    assert.notEqual(data,null);
+    return new Response(JSON.stringify(data),{headers:{"Content-Type":"application/json"}});
+  };
+  const exchange={kind:"exchange",tradeDate:"2026-10-02",sourceAccountId:bank,destinationAccountId:bank,
+    sourceCurrency:"NZD",destinationCurrency:"USD",amount:"10000",receipt:"5850",fee:"2"};
+  const preview=await cashMovement("preview","admin",exchange);
+  assert.equal(preview.sourceAfter,"9998");
+  assert.equal(preview.destinationAfter,"5850");
+  assert.equal(preview.debit,"10002");
+  await assert.rejects(()=>cashMovement("preview","admin",{...exchange,amount:"20000"}),{code:"VALIDATION_ERROR"});
+  await assert.rejects(()=>cashMovement("preview","admin",{...exchange,sourceAccountId:broker,destinationAccountId:broker}),{code:"VALIDATION_ERROR"});
+  const pair={...openingRow,movement_id:"hidden-link",transaction_source:"movement",cash_movements:{kind:"transfer",notes:"private-note",version:1},
+    instrument_id:"USD",currency:"USD",gross_amount:"300"};
+  const credit={...pair,id:"credit",account_id:broker,transaction_type:"deposit",movement_role:"credit"};
+  history=[credit];
+  const partial=await getTransactions({limit:"20"});
+  assert.equal(partial.pagination.total,1);
+  assert.doesNotMatch(JSON.stringify(partial),/hidden-link|private-note/);
+  history.push({...pair,id:"debit",transaction_type:"withdrawal",movement_role:"debit"},
+    {...pair,id:"fee",gross_amount:null,transaction_type:"fee",fee:"3",movement_role:"fee"});
+  const both=await getTransactions({kind:"transfer",limit:"1"});
+  assert.equal(both.pagination.total,1);
+  assert.equal(both.items[0].movement.fee,"3");
+  assert.equal(both.items[0].movement.amount,"300");
   console.log("Transaction table and cross-purpose balance verification: success");
 } finally {
   globalThis.fetch = originalFetch;

@@ -1,4 +1,11 @@
 export default {
+  movementKind:"Movement",activity:"Account activity",activityHelp:"Review balances, deposits, withdrawals, transfers and exchanges.",
+  manageActivity:"Manage transactions",viewActivity:"View transactions",emptyActivity:"No transactions.",noAccount:"No accounts.",currentCash:"Current balance",loadFailed:"Could not load account activity.",
+  transfer:"Cash transfer", exchange:"Currency exchange", sourceAccount:"From", destinationAccount:"To",
+  receivedCurrency:"Received currency", receipt:"Net amount received", afterMovement:"Balances after posting",
+  staleMovement:"The ledger changed. Refresh and review before saving.",
+  invalidMovement:"Check the amounts, currencies and available funds on {{date}}.",
+  noIntersection:"No eligible currency. Choose another account or record a bank exchange first.",
   "createTitle": "New transaction",
   "editTitle": "Edit transaction",
   "detailTitle": "Transaction details",

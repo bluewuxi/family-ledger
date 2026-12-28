@@ -1,3 +1,4 @@
+import { eligibleCash } from "@family-ledger/shared";
 import { logCaughtError } from "../utils/errorLogging";
 import { transactionCreateIntent } from "./transactionIdempotency";
 import { findTransactionCreateReplay } from "../repositories/transactionRepository";
@@ -53,39 +54,40 @@ export async function getTransactionBalances(): Promise<import("@family-ledger/s
     listAccounts(), listInstruments(), listTransactions({ excludeEducation: true, to: getAppBusinessDate() })
   ]);
   const editableAccounts = accounts.filter(account => account.purpose !== "education");
-  const accountCashInstruments = editableAccounts.map(account => {
-    const cash = instruments.filter(instrument => instrument.assetType === "cash" && instrument.currency === account.baseCurrency);
+  const accountCashInstruments = editableAccounts.flatMap(account => {
+    const eligible = eligibleCash(account,instruments);
+    const cash = eligible.filter(i => i.currency === account.baseCurrency);
     if (cash.length !== 1) {
       const error = new Error("Transaction balance cash instrument is missing or ambiguous.");
       logCaughtError("transactionService.getTransactionBalances", error);
       throw new ApiRequestError("INTERNAL_ERROR", "账户现金标的数据异常，无法读取余额，请联系管理员。", 500);
     }
-    return { account, instrument: cash[0]! };
+    return eligible.map(instrument => ({account,instrument}));
   });
   const holdings = calculateHoldings(transactions, editableAccounts, instruments);
   const cashBalances = accountCashInstruments.map(({ account, instrument }) => {
     const holding = holdings.find(item => item.accountId === account.id && item.instrumentId === instrument.id);
-    return { accountId: account.id, instrumentId: instrument.id, quantity: holding?.quantity ?? "0", warnings: holding?.warnings ?? [] };
+    return { accountId: account.id, instrumentId: instrument.id, currency:instrument.currency, quantity: holding?.quantity ?? "0", warnings: holding?.warnings ?? [] };
   });
   return { holdings, cashBalances };
 }
 
-export function assertSingleOpeningBalance(input: CreateInvestmentTransactionInput, transactions: InvestmentTransaction[], existingId?: string): void {
+export function assertSingleOpeningBalance(input: CreateInvestmentTransactionInput, transactions: InvestmentTransaction[], existingId?: string, bank = false): void {
   if (input.transactionType === "opening_balance" && transactions.some(transaction =>
-    transaction.accountId === input.accountId && transaction.transactionType === "opening_balance" && transaction.id !== existingId)) {
+    transaction.accountId === input.accountId && transaction.transactionType === "opening_balance" && transaction.id !== existingId && (!bank || transaction.currency === input.currency))) {
     throw new ApiRequestError("VALIDATION_ERROR", "此账户已有期初余额，请编辑原记录；日常资金转入请选择入金。", 400, { reason: "OPENING_BALANCE_EXISTS" });
   }
 }
 
 async function checkOpeningBalance(input: CreateInvestmentTransactionInput, existingId?: string): Promise<void> {
-  if (input.transactionType === "opening_balance") assertSingleOpeningBalance(input, await listTransactions({ accountId: input.accountId, transactionType: "opening_balance" }), existingId);
+  if (input.transactionType === "opening_balance") assertSingleOpeningBalance(input, await listTransactions({ accountId: input.accountId, transactionType: "opening_balance" }), existingId, (await findAccountById(input.accountId))?.accountType === "bank");
 }
 
 export async function getTransactions(
   query: Record<string, string | undefined> = {}
 ): Promise<PaginatedResult<InvestmentTransaction> & { linkedCashLegs?: InvestmentTransaction[] }> {
   if (!hasTransactionListQuery(query)) {
-    const items = await listTransactions({ excludeEducation: true });
+    const {items} = await listTransactionPage({excludeEducation:true,limit:Number.MAX_SAFE_INTEGER,offset:0});
     return {
       items,
       pagination: {
@@ -114,6 +116,8 @@ export async function getTransactions(
   }
   const includeLinkedCashLegs = optionalBoolean("includeLinkedCashLegs", query.includeLinkedCashLegs);
   const rows = await listTransactionPage({
+    kind: query.kind ? requiredEnumMovementKind(query.kind) : undefined,
+    currency: query.currency ? requiredEnum(query.currency,CURRENCY_CODES,"currency") : undefined,
     excludeEducation: query.purpose !== "education",
     sortBy: sortBy as TransactionSortBy,
     sortDirection: sortDirection as TransactionSortDirection,
@@ -147,6 +151,7 @@ export async function createInvestmentTransaction(
   user: AuthenticatedUser,
   idempotencyKey?: string
 ): Promise<InvestmentTransaction> {
+  rejectGeneratedFields(asRecord(body));
   const idempotency = transactionCreateIntent(idempotencyKey, asRecord(body));
   const replay = await findTransactionCreateReplay(user.id, idempotency);
   if (replay) return replay;
@@ -265,6 +270,7 @@ export async function updateInvestmentTransaction(
   const revision = await getTransactionWriteRevision();
   assertUuid(id, "Transaction");
   const record = asRecord(body);
+  rejectGeneratedFields(record);
   const patch = parseUpdateTransactionInput(record);
   const existing = await findTransactionById(id);
 
@@ -294,7 +300,7 @@ export async function updateInvestmentTransaction(
     notes: patch.notes !== undefined ? patch.notes : existing.notes
   };
 
-  const validated = await validateTransaction(candidate, "grossAmount" in record, existing.instrumentId);
+  const validated = !isValuationImpactingPatch(patch) ? candidate : await validateTransaction(candidate, "grossAmount" in record, existing.instrumentId);
   const shouldUpdateDerivedData = isValuationImpactingPatch(patch);
   const updateInput = shouldUpdateDerivedData && hasSettlementInputChanges(existing, validated)
     ? await withAutomaticSettlement(validated) : validated;
@@ -436,7 +442,8 @@ export function buildGeneratedCashLegInput(
 
 async function findCashInstrument(currency: CurrencyCode): Promise<Instrument> {
   const instruments = await listInstruments();
-  const cashInstrument = instruments.find((instrument) => instrument.assetType === "cash" && instrument.currency === currency);
+  const matches = instruments.filter(i=>i.assetType==="cash" && i.currency===currency);
+  const cashInstrument = matches.length===1 ? matches[0] : null;
 
   if (!cashInstrument) {
     throw new ApiRequestError("VALIDATION_ERROR", `No ${currency} cash instrument is configured.`, 400, { reason: "MISSING_CASH_INSTRUMENT", currency });
@@ -539,7 +546,7 @@ async function convertSettlementAmount(input: {
 }
 
 function rejectGeneratedCashLegMutation(transaction: InvestmentTransaction): void {
-  if (transaction.transactionSource === "generated_cash_leg") {
+  if (transaction.transactionSource !== "manual") {
     throw new ApiRequestError("VALIDATION_ERROR", "Generated cash transactions must be changed through the parent trade.", 400, { reason: "GENERATED_CASH_READ_ONLY" });
   }
 }
@@ -582,6 +589,7 @@ function isValuationImpactingPatch(input: UpdateInvestmentTransactionInput): boo
 
 function hasTransactionListQuery(query: Record<string, string | undefined>): boolean {
   return [
+    "kind","currency",
     "sortBy",
     "sortDirection",
     "includeLinkedCashLegs",
@@ -721,6 +729,11 @@ function parseOffset(value: string | undefined): number {
   return offset;
 }
 
+function rejectGeneratedFields(record:Record<string,unknown>) {
+  if(["transactionSource","movementId","movementRole","linkedTransactionId","createdByUserId","updatedByUserId"].some(k=>k in record))
+    throw new ApiRequestError("VALIDATION_ERROR","Generated fields are read-only.",400);
+}
+
 function parseCreateTransactionInput(record: Record<string, unknown>): CreateInvestmentTransactionInput {
   return {
     accountId: requiredUuid(record.accountId, "accountId"),
@@ -814,6 +827,10 @@ async function validateTransaction(
   if (account.purpose === "education") throw new ApiRequestError("VALIDATION_ERROR", "教育储备请在家庭收支的教育收支页签管理。", 400, { reason: "LEGACY_EDUCATION_READ_ONLY" });
 
   assertInstrumentActivity(instrument, retainedInstrumentId);
+  if ((account.accountType === "bank" && instrument.assetType !== "cash") ||
+      (instrument.assetType === "cash" && !eligibleCash(account, await listInstruments()).some(i => i.id === instrument.id))) {
+    throw new ApiRequestError("VALIDATION_ERROR", "此账户不支持所选标的或币种。", 400);
+  }
 
   if (input.currency !== instrument.currency) {
     throw new ApiRequestError("VALIDATION_ERROR", "Transaction currency must match instrument currency.", 400, { reason: "CURRENCY_MISMATCH", currency: instrument.currency });
@@ -1048,7 +1065,7 @@ function requiredUuid(value: unknown, field: string): string {
   return value;
 }
 
-function assertUuid(value: string, field: string): void {
+export function assertUuid(value: string, field: string): void {
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
   if (!uuidPattern.test(value)) {
@@ -1056,7 +1073,7 @@ function assertUuid(value: string, field: string): void {
   }
 }
 
-function requiredDate(value: unknown, field: string): string {
+export function requiredDate(value: unknown, field: string): string {
   if (typeof value !== "string" || !isIsoDate(value)) {
     throw new ApiRequestError("VALIDATION_ERROR", `${field} must be a valid ISO date.`, 400, investmentFieldDetails("FIELD_INVALID", field));
   }
@@ -1102,7 +1119,7 @@ function requiredDecimal(value: string | null | undefined, field: string, scale:
   return parseDecimal(value, field, scale, positive);
 }
 
-function parseDecimal(value: string, field: string, scale: number, positive: boolean): string {
+export function parseDecimal(value: string, field: string, scale: number, positive: boolean): string {
   if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(value)) {
     throw new ApiRequestError("VALIDATION_ERROR", `${field} must be a non-negative decimal string.`, 400, investmentFieldDetails("DECIMAL_INVALID", field));
   }
@@ -1152,4 +1169,9 @@ function optionalEnum<T extends AdjustmentDirection>(
 
 export function assertInstrumentActivity(instrument: Pick<Instrument, "id" | "active">, retainedInstrumentId?: string): void {
   if (instrument.active === false && instrument.id !== retainedInstrumentId) throw new ApiRequestError("VALIDATION_ERROR", "投资标的已停用，请选择启用的标的。", 400, { reason: "INACTIVE_INSTRUMENT" });
+}
+
+function requiredEnumMovementKind(kind:string) {
+  if (kind === "transfer" || kind === "exchange") return kind;
+  throw new ApiRequestError("VALIDATION_ERROR","Invalid movement kind.",400);
 }

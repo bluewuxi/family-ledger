@@ -44,7 +44,7 @@ export default {
   },
   "transactionSource": {
     "manual": "手动",
-    "generatedCashLeg": "自动现金流水"
+    movement:"资金划转", "generatedCashLeg": "自动现金流水"
   },
   "adjustmentDirection": {
     "increase": "增加",

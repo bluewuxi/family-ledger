@@ -1,4 +1,4 @@
-import type { TransactionBalancesResponse } from "@family-ledger/shared";
+import { CURRENCY_CODES, type TransactionBalancesResponse } from "@family-ledger/shared";
 
 export class TransactionBalanceError extends Error {
   constructor(public readonly reason: "invalidResponse" | "invalidAccountBalance") {
@@ -8,12 +8,14 @@ export class TransactionBalanceError extends Error {
 
 export function validateTransactionBalances(data: TransactionBalancesResponse): void {
   if (!data || !Array.isArray(data.cashBalances) || !Array.isArray(data.holdings)) throw new TransactionBalanceError("invalidResponse");
+  const instruments=new Set<string>();
   const accounts = new Set<string>();
   for (const balance of data.cashBalances) {
-    if (!balance || typeof balance.accountId !== "string" || !balance.accountId || typeof balance.instrumentId !== "string" || !balance.instrumentId ||
-      typeof balance.quantity !== "string" || !/^-?\d+(?:\.\d+)?$/.test(balance.quantity) || !Array.isArray(balance.warnings) || accounts.has(balance.accountId)) {
+    if (!balance || !balance.currency || !CURRENCY_CODES.includes(balance.currency) || instruments.has(balance.accountId+":"+balance.instrumentId) || typeof balance.accountId !== "string" || !balance.accountId || typeof balance.instrumentId !== "string" || !balance.instrumentId ||
+      typeof balance.quantity !== "string" || !/^-?\d+(?:\.\d+)?$/.test(balance.quantity) || !Array.isArray(balance.warnings) || accounts.has(balance.accountId + ":" + (balance.currency ?? ""))) {
       throw new TransactionBalanceError("invalidAccountBalance");
     }
-    accounts.add(balance.accountId);
+    instruments.add(balance.accountId+":"+balance.instrumentId);
+    accounts.add(balance.accountId + ":" + (balance.currency ?? ""));
   }
 }

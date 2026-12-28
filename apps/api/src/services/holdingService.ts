@@ -1,3 +1,4 @@
+import {eligibleCash} from "@family-ledger/shared";
 import Decimal from "decimal.js";
 import { ACCOUNT_PURPOSES, calculateHoldings as calculateSharedHoldings, getAppBusinessDate } from "@family-ledger/shared";
 import type {
@@ -33,7 +34,7 @@ export async function getHoldings(input: { currency?: string; user?: Authenticat
   }
   const reportingCurrency = await resolveReportingCurrency(input);
   const [transactions, allAccounts, instruments] = await Promise.all([
-    listTransactions({ purpose: input.purpose ?? "investment" }),
+    listTransactions({ to:getAppBusinessDate(), purpose: input.purpose ?? "investment" }),
     listAccounts(),
     listInstruments()
   ]);
@@ -80,10 +81,10 @@ export async function getAccountPurposeOverview(input: {
   if (input.from && input.to && input.from > input.to) {
     throw new ApiRequestError("VALIDATION_ERROR", "from cannot be after to.", 400);
   }
-  const [summary, accounts, transactions] = await Promise.all([
+  const [summary, accounts, transactions, instruments] = await Promise.all([
     getHoldings({ currency: input.currency, user: input.user, purpose }),
     listAccounts(),
-    listTransactions()
+    listTransactions(),listInstruments()
   ]);
   const purposeAccounts = accounts.filter((account) => account.purpose === purpose);
   const accountIds = new Set(purposeAccounts.map((account) => account.id));
@@ -97,13 +98,19 @@ export async function getAccountPurposeOverview(input: {
       const balance = unavailable
         ? null
         : holdings.reduce((sum, holding) => sum.plus(holding.marketValue ?? "0"), new Decimal(0)).toFixed(2);
-      return { account, balance, currency: summary.reportingCurrency };
+      const native = account.accountType === "bank"
+        ? holdings.filter(h => h.assetType === "cash").map(h => ({ currency: h.currency, quantity: h.quantity }))
+        : undefined;
+      if (native) for (const instrument of eligibleCash(account, instruments)) {
+        if (!native.some(h => h.currency === instrument.currency)) native.push({ currency: instrument.currency, quantity: "0" });
+      }
+      return { account, balance, currency: summary.reportingCurrency,native };
     });
   const flows = transactions.filter((transaction) =>
     accountIds.has(transaction.accountId) &&
     (!input.accountId || transaction.accountId === input.accountId) &&
-    transaction.transactionSource === "manual" &&
-    (transaction.transactionType === "deposit" || transaction.transactionType === "withdrawal") &&
+    transaction.transactionSource !== "generated_cash_leg" &&
+    (transaction.transactionType === "deposit" || transaction.transactionType === "withdrawal" || transaction.movementRole==="fee") &&
     (!input.from || transaction.tradeDate >= input.from) &&
     (!input.to || transaction.tradeDate <= input.to)
   );

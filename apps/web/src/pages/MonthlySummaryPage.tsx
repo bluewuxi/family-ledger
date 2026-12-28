@@ -589,7 +589,7 @@ function PrincipalFlowTable({
             transactions.map((transaction) => (
               <tr key={transaction.id}>
                 <td className="date-column">{formatMonthDay(transaction.tradeDate, language)}</td>
-                <td className="type-column">{getInvestmentLabel("transactionType", transaction.transactionType, language)}</td>
+                <td className="type-column">{transaction.movementKind && i18n.getFixedT(language,"transactions")(transaction.movementKind)} {getInvestmentLabel("transactionType", transaction.transactionType, language)}</td>
                 <td>{formatInstrument(transaction, language)}</td>
                 <td className={`numeric-cell ${signedToneClass(getPrincipalSignedDisplayAmount(transaction), gainColorScheme, 3)}`}>
                   {formatPrincipalAmount(transaction, language)}

@@ -80,6 +80,11 @@ const submit = (tree: Node) => { const form = nodes(tree).find(node => node.type
   const instruments = [{ id: "cash-nzd", assetType: "cash", shortName: "NZD source", currency: "NZD" }, { id: "cash-usd", assetType: "cash", shortName: "USD source", currency: "USD" }];
   const h = await harness("pages/AccountsPage.tsx", "AccountsPage", { apiGet: async (path: string) => { calls.push({ method: "GET", path }); return path === "/instruments" ? { instruments } : { user: { role: "admin" }, accounts: [] }; }, apiPost: async (path: string, body: unknown) => { calls.push({ method: "POST", path, body }); if (path === "/accounts") return { account }; if (++openings === 1) return { transaction: { id: "opening-one" } }; return new Promise((_yes, no) => { failOpening = no; }); } });
   let tree = await h.flush({ createOnly: true }); input(tree, "For example, Hatch US shares", "家人 Source"); tree = h.render({ createOnly: true });
+  const accountType=nodes(tree).find(node=>node.type==="select" && node.props.value==="brokerage");
+  assert(accountType);
+  (accountType.props.onChange as (event:unknown)=>void)({target:{value:"bank"}});
+  tree=h.render({createOnly:true});
+  assert(nodes(tree).some(node=>node.type==="select" && node.props.value==="daily_expense" && node.props.disabled));
   const toggle = nodes(tree).find(node => node.type === "input" && node.props.type === "checkbox"); assert(toggle); (toggle.props.onChange as (event: unknown) => void)({ target: { checked: true } }); tree = await h.flush({ createOnly: true });
   const change = (label: string, value: string) => { const node = nodes(tree).find(node => node.props["aria-label"] === label); assert(node, label); (node.props.onChange as (event: unknown) => void)({ target: { value } }); tree = h.render({ createOnly: true }); };
   change("Instrument in row 1", "cash-nzd"); change("Total cost or balance in row 1", "123.456");

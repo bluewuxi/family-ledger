@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { movementIntentJson } from "@family-ledger/shared";
 import { jointSessionStatus } from "../packages/shared/src/marketCalendar";
 import { compareMarketSession, recheckInferred } from "../apps/jobs/src/services/sessionComparison";
 import { createLedgerBackupObject, prepareLedgerRestoreRows, type LedgerBackupPayload } from "../apps/jobs/src/services/ledgerBackupBundle";
@@ -55,7 +57,11 @@ async function main() {
     assert.throws(() => sql("update instruments set price_publication_lag=-1"), /check constraint/);
     sql('create database restore_target template postgres');
     const targetArgs = args.map((v,i)=>i>0 && args[i-1]==='-d' ? 'restore_target' : v);
-    const targetSql = (input: string) => execFileSync(exe('psql'),targetArgs,{input,encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe']}).trim();
+    const targetSql = (input: string) => {
+      const script = join(temporary,"restore.sql");
+      writeFileSync(script,input);
+      return execFileSync(exe('psql'),[...targetArgs,"-f",script],{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe']}).trim();
+    };
     const id = (n: number) => '00000000-0000-4000-8000-'+String(n).padStart(12,'0');
     sql("update instruments set price_publication_lag=2, underlying_exchange='NASDAQ' where asset_type='mutual_fund'");
     sql(`insert into app_users(id,email) values('${id(1)}','fixture@example.invalid');
@@ -461,6 +467,53 @@ async function main() {
     assert.equal(state(),changed);
     assert.equal(sql(write({...sample,session_date:"2026-10-31"},0)),"1");
     assert.equal(state(),changed);
+    sql(`insert into investment_accounts(id,name,account_type,purpose,base_currency) values('${id(801)}','Bank','bank','daily_expense','NZD');
+      insert into instruments(id,symbol,short_name,name,market_region,exchange,currency,asset_type)
+      values('${id(802)}','NZDC','Cash','Cash','NZ','CASH','NZD','cash');
+      insert into transactions(account_id,instrument_id,transaction_type,trade_date,gross_amount,currency)
+      values('${id(801)}','${id(802)}','opening_balance','2026-12-01',20000,'NZD'),
+            ('${id(801)}','${id(3)}','opening_balance','2026-12-01',1,'USD');`);
+    assert.throws(()=>sql(`update investment_accounts set purpose='investment' where id='${id(801)}'`));
+    assert.throws(()=>sql(`insert into transactions(account_id,instrument_id,transaction_type,trade_date,gross_amount,currency)
+      values('${id(2)}','${id(802)}','deposit','2026-12-01',50,'NZD')`));
+    assert.throws(()=>sql(`insert into transactions(account_id,instrument_id,transaction_type,trade_date,quantity,gross_amount,currency)
+      values('${id(801)}','${id(4)}','opening_position','2026-12-01',1,50,'USD')`));
+    sql(`insert into investment_accounts(id,name,account_type,base_currency) values('${id(890)}','Second bank','bank','NZD')`);
+    assert.equal(sql(`select purpose from investment_accounts where id='${id(890)}'`),"daily_expense");
+    const attempt=`insert into transactions(account_id,instrument_id,transaction_type,trade_date,gross_amount,currency)
+      values('${id(890)}','${id(802)}','opening_balance','2026-12-03',42,'NZD')`;
+    const openingRace=await Promise.allSettled([asyncSql(attempt),asyncSql(attempt)]);
+    assert.equal(openingRace.filter(result=>result.status==="fulfilled").length,1);
+    const movement = {id:id(805),kind:"transfer",version:1,tradeDate:"2026-12-02",createdAt:"2026-12-02T00:00:00Z",
+      amount:"300",fee:"3",receipt:"300",sourceAccountId:id(2),destinationAccountId:id(801),sourceCurrency:"USD",destinationCurrency:"USD",rate:"1"} as const;
+    const fingerprint=createHash("sha256").update(movementIntentJson(movement)).digest("hex");
+    const legs = ["debit","credit","fee"].map((movementRole,i) => ({movementRole,id:id(810+i),accountId:i===1?id(801):id(2),
+      instrumentId:id(3),currency:"USD",transactionType:["withdrawal","deposit","fee"][i],grossAmount:i===2?null:"300",fee:i===2?"3":"0"}));
+    const writePair = (rows=legs, snapshots="[]",op="create") => `select write_cash_movement('${op}','${id(1)}',get_ledger_write_revision(),1,
+      '${JSON.stringify(movement)}','${JSON.stringify(rows)}','${snapshots}','${id(820)}','${fingerprint}')`;
+    assert.throws(()=>sql(writePair(legs.slice(0,1))),/Incomplete cash movement/);
+    assert.throws(()=>sql(writePair(legs,"[{}]")));
+    assert.equal(sql("select count(*) from cash_movements"),"0");
+    const retryResults=await Promise.all([asyncSql(writePair()),asyncSql(writePair())]);
+    assert.equal(retryResults[0],retryResults[1]);
+    assert.throws(()=>sql(writePair(legs,"[]","delete").replace("revision(),1","revision(),2")));
+    assert.throws(()=>sql(writePair(legs,"[]","delete").replace("get_ledger_write_revision()","'stale'")));
+    assert.throws(()=>sql(`update instruments set currency='GBP' where id='${id(3)}'`));
+    const duplicate=`insert into transactions(account_id,instrument_id,transaction_type,trade_date,gross_amount,currency)
+      values('${id(801)}','${id(802)}','opening_balance','2026-12-03',1,'NZD')`;
+    assert.throws(()=>sql(duplicate),/duplicate key/);
+    assert.equal(sql("select has_function_privilege('authenticated','write_cash_movement(text,uuid,text,int,jsonb,jsonb,jsonb,uuid,text)','execute')"),"f");
+    assert.throws(()=>sql(`update investment_accounts set base_currency='NZD' where id='${id(2)}'`));
+    assert.throws(()=>sql(`delete from transactions where movement_role='debit'`));
+    const note=writePair(legs,"[]","note").replace('"version":1','"version":2,"notes":"changed"');
+    const legAudit=sql("select jsonb_agg(to_jsonb(t) order by id) from transactions t where movement_id is not null");
+    sql(note);
+    assert.equal(sql("select jsonb_agg(to_jsonb(t) order by id) from transactions t where movement_id is not null"),legAudit);
+    assert.throws(()=>sql(note));
+    sql(writePair(legs,"[]","delete").replace("revision(),1","revision(),2"));
+    assert.equal(JSON.parse(sql(writePair())).id,movement.id);
+    assert.equal(sql("select count(*) from cash_movements"),"0");
+    sql(writePair().replace(id(820),id(821)).replace(id(805),id(806)));
     const exported = JSON.parse(sql('select export_ledger_backup()'));
     assert.equal(exported._market_sessions,"revisions-v1");
     assert.equal(exported.market_session_revisions.length,6);
@@ -474,6 +527,12 @@ async function main() {
     for(const table of RESTORE_ORDER) assert(exported[table].length > 0,table+' fixture must be nonempty');
     const bundle = createLedgerBackupObject({environment:'synthetic',generatedAt:'2026-10-31T00:00:00Z',rows:normalizeLedgerBackupRows(exported)});
     const decoded = JSON.parse(gunzipSync(bundle.body).toString('utf8')) as LedgerBackupPayload;
+    const badReceipt=structuredClone(decoded.tables);
+    (badReceipt.cash_movement_requests[0] as {fingerprint:string}).fingerprint="0".repeat(64);
+    assert.throws(()=>createLedgerBackupObject({environment:"synthetic",generatedAt:"2026-12-28T00:00:00Z",rows:badReceipt}),/movement receipt/);
+    const orphan=structuredClone(decoded.tables);
+    orphan.transactions=orphan.transactions.filter(t=>(t as {movement_role:string}).movement_role!=="credit");
+    assert.throws(()=>createLedgerBackupObject({environment:"synthetic",generatedAt:"2026-12-28T00:00:00Z",rows:orphan}),/movement group/);
     const broken = structuredClone(decoded.tables);
     (broken.market_sessions[2] as {revision:number}).revision = 1;
     assert.throws(()=>createLedgerBackupObject({environment:"synthetic",generatedAt:"2026-12-01T00:00:00Z",rows:broken}),/session revision chain/);
@@ -519,7 +578,7 @@ async function main() {
     assert.equal(targetSql("select has_function_privilege('authenticated','export_ledger_backup(uuid)','execute')"),'f');
     assert.equal(targetSql("select has_function_privilege('service_role','export_ledger_backup(uuid)','execute')"),'t');
     assert.equal(targetSql('select count(*) from kernel_price_anchors where derived_from_anchor_id is not null'),'2');
-    assert.equal(targetSql(`select sum(case when transaction_type='withdrawal' then -gross_amount else gross_amount end)::text from transactions where instrument_id='${id(3)}'`),'12345678901214.123456');
+    assert.equal(targetSql(`select sum(case when transaction_type='withdrawal' then -gross_amount else gross_amount end)::text from transactions where instrument_id='${id(3)}'`),'12345678901215.123456');
     assert.equal(targetSql(`select sum(quantity)::text from transactions where instrument_id='${id(4)}'`),'2.0000000000');
     assert.equal(targetSql("select sum(market_value_usd)::text from portfolio_account_snapshots where snapshot_date='2026-10-02'"),exported.portfolio_account_snapshots.find((a:Record<string,unknown>)=>a.snapshot_date==='2026-10-02').market_value_usd??'');
     console.log('Current-format full-table restore passed: '+RESTORE_ORDER.length+' tables, '+migrations.length+' real migrations, version '+decoded.manifest.version+', exact data equality, linked cash, pending state, application identity dependencies, privileges and late-failure rollback.');

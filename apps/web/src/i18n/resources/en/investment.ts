@@ -44,7 +44,7 @@ export default {
   },
   "transactionSource": {
     "manual": "Manual",
-    "generatedCashLeg": "Generated cash settlement"
+    movement:"Cash movement", "generatedCashLeg": "Generated cash settlement"
   },
   "adjustmentDirection": {
     "increase": "Increase",

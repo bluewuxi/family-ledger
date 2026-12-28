@@ -2,6 +2,8 @@ export default {
   "create": "新增账户",
   "editAccount": "编辑账户",
   "details": "账户详情",
+  purposeHistory:"更改用途会改变历史投资报表中此账户的归属，是否继续？",
+  bankHelp: "银行账户不计入投资资产。", discardIncompatible: "丢弃不兼容的期初行？",
   "partialCreated": "账户已创建。已确认期初记录 {{succeeded}} 条，剩余或结果未确认 {{remaining}} 条。请返回账户管理检查交易记录，不要再次创建账户。",
   "chooseInstrument": "请选择投资标的。",
   "openingRequired": "请至少填写一条期初资产。",

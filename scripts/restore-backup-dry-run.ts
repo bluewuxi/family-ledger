@@ -64,7 +64,7 @@ function validatePrimaryKeys(payload: LedgerBackupPayload): void {
   for (const name of RESTORE_ORDER) {
     const table = { name };
     const rows = payload.tables[table.name] as Array<Record<string, unknown>>;
-    const primaryKey = SESSION_TABLES.find(t => t.name === name)?.orderColumn ?? (table.name === "resource_revisions" ? "scope_key" : table.name === "investment_group_members" ? "instrument_id" : table.name === "price_acquisition_state" ? "source,instrument_id,query_kind,target_date" : table.name === "price_acquisition_attempts" ? "lease_token" : table.name === "snapshot_pending_dates" ? "snapshot_date" : table.name === "transaction_create_requests" ? "actor_id,request_key" : table.name === "account_access_policies" ? "user_id" : table.name.endsWith("_grants") ? "user_id,resource_id" : table.name === "kernel_nta_refresh_state" ? "instrument_id" : table.name === "currencies" ? "code" : table.name === "monthly_reviews" ? "month" : "id");
+    const primaryKey = name === "cash_movement_requests" ? "actor,request_key" : SESSION_TABLES.find(t => t.name === name)?.orderColumn ?? (table.name === "resource_revisions" ? "scope_key" : table.name === "investment_group_members" ? "instrument_id" : table.name === "price_acquisition_state" ? "source,instrument_id,query_kind,target_date" : table.name === "price_acquisition_attempts" ? "lease_token" : table.name === "snapshot_pending_dates" ? "snapshot_date" : table.name === "transaction_create_requests" ? "actor_id,request_key" : table.name === "account_access_policies" ? "user_id" : table.name.endsWith("_grants") ? "user_id,resource_id" : table.name === "kernel_nta_refresh_state" ? "instrument_id" : table.name === "currencies" ? "code" : table.name === "monthly_reviews" ? "month" : "id");
     const fields=primaryKey.split(",");
     const values = rows.filter(row=>fields.every(field=>row[field]!==null && row[field]!==undefined)).map(row=>JSON.stringify(fields.map(field=>row[field])));
 
@@ -131,6 +131,9 @@ function collectExternalUserIds(payload: LedgerBackupPayload): Set<string> {
   collectValues(payload.tables.instruments, "created_by_user_id", userIds);
   collectValues(payload.tables.instruments, "updated_by_user_id", userIds);
   collectValues(payload.tables.kernel_price_anchors, "created_by_user_id", userIds);
+  collectValues(payload.tables.cash_movements, "created_by", userIds);
+  collectValues(payload.tables.cash_movements, "updated_by", userIds);
+  collectValues(payload.tables.cash_movement_requests, "actor", userIds);
   collectValues(payload.tables.transactions, "created_by_user_id", userIds);
   collectValues(payload.tables.transactions, "updated_by_user_id", userIds);
   collectValues(payload.tables.monthly_reviews, "completed_by_user_id", userIds);

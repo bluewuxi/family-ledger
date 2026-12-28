@@ -66,7 +66,7 @@ const review={month:"2026-10",familyNotes:"Original family notes",reviewStatus:"
  h.switch("en");tree=h.render();assert(text(tree).includes("Check")||text(tree).includes("check"));click(tree,"Save notes");assert.equal(writes.length,2);assert.deepEqual(writes[1],writes[0]);
  resolve({user,monthlyReview:{...review,familyNotes:draft}});await tick();tree=h.render();assert(text(tree).includes("Family notes saved."));assert.equal(writes.length,2);
 }
-const balances={cashBalances:[{accountId:account.id,instrumentId:cash.id,quantity:"100000.00",warnings:[]}],holdings:[]};
+const balances={cashBalances:[{accountId:account.id,instrumentId:cash.id,currency:cash.currency,quantity:"100000.00",warnings:[]}],holdings:[]};
 for(const validationFailure of [false,true]){
  const reads:string[]=[],writes:Array<{path:string;body:unknown;key:string|undefined}>=[];
  let reject!:(error:unknown)=>void,resolve!:(value:unknown)=>void;

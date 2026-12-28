@@ -17,10 +17,10 @@ export function AccountTrendChart({ detail, view, gainColorScheme }: { detail: A
   <div className={view === "profit" ? "trend-panel-metrics profit-panel-metrics" : "trend-panel-metrics"}>
    <div className="trend-legend" aria-label={copy("legend", language)}>
     {view === "profit" ? <span><i className="trend-legend-profit" />{copy("periodProfit", language)}</span> : <>
-     <span><i className="trend-legend-portfolio" />{copy("netAssets", language)}</span><span><i className="trend-legend-principal" />{copy("netInvestment", language)}</span>
+     <span><i className="trend-legend-portfolio" />{copy("netAssets", language)}</span>{detail.account.accountType!=="bank" && <span><i className="trend-legend-principal" />{copy("netInvestment", language)}</span>}
     </>}
    </div>
   </div>
-  <InvestmentTrendChart key={[detail.account.id, detail.trend.range, view].join("/")} currency={detail.reportingCurrency} points={points} view={view} gainColorScheme={gainColorScheme} />
+  <InvestmentTrendChart assetsOnly={detail.account.accountType==="bank"} key={[detail.account.id, detail.trend.range, view].join("/")} currency={detail.reportingCurrency} points={points} view={view} gainColorScheme={gainColorScheme} />
  </div>;
 }

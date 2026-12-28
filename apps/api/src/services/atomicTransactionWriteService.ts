@@ -41,7 +41,8 @@ export async function writeTransactionAtomically(input: {
     const instrument = parent ? instruments.find(item => item.id === parent.instrumentId) : null;
     if (parent && !instrument) throw new ApiRequestError("VALIDATION_ERROR", "投资标的不存在，本次操作未保存。", 400, { reason: "REFERENCE_UNAVAILABLE" });
     if (parent?.settlementCurrency && parent.settlementAmount) {
-      const cashInstrument = instruments.find(item => item.assetType === "cash" && item.currency === parent.settlementCurrency);
+      const matches = instruments.filter(item => item.assetType === "cash" && item.currency === parent.settlementCurrency);
+      const cashInstrument = matches.length===1 && matches[0].active!==false ? matches[0] : null;
       if (!cashInstrument && !/^0(?:\.0+)?$/.test(parent.settlementAmount)) {
         throw new ApiRequestError("VALIDATION_ERROR", "未配置结算币种的现金标的，本次操作未保存。", 400, { reason: "MISSING_CASH_INSTRUMENT", currency: parent.settlementCurrency });
       }
@@ -67,19 +68,7 @@ export async function writeTransactionAtomically(input: {
         closePrice: price.closePrice, currency: price.currency, source: "manual", sourceSymbol: price.sourceSymbol ?? null,
         isAdjusted: false, isEstimated: false, createdAt: now, updatedAt: now });
     }
-    snapshots = [];
-    const listed = await loadListedEvidence(toDate, instruments.map(i => i.id));
-    const evidence = instruments.some(i => i.priceSource === "kernel_estimate")
-      ? await loadKernelClosureEvidence(dates.includes(kernelClosureDate)) : undefined;
-    for (const snapshotDate of dates) {
-      const datedTransactions = transactions.filter(item => item.tradeDate <= snapshotDate);
-      const preliminaryHoldings = calculateHoldings(datedTransactions, accounts, instruments);
-      const fxRates = await listValuationRatesForHoldings({ valuationDate: snapshotDate, transactions: datedTransactions,
-        holdings: preliminaryHoldings, extraCurrencies: ["NZD", "CNY"] });
-      const holdings = calculateHoldings(datedTransactions, accounts, instruments, { fxRates });
-      snapshots.push(calculateEligibleSnapshot({ snapshotDate, holdings, instruments, accounts, prices, fxRates,
-        listed, evidence }));
-    }
+    snapshots = await prepareSnapshots({transactions,accounts,instruments,prices,dates,toDate});
   } catch (error) {
     logCaughtError("atomicTransactionWriteService.writeTransactionAtomically", error);
     if (error instanceof ApiRequestError) throw error;
@@ -89,7 +78,7 @@ export async function writeTransactionAtomically(input: {
   return commitTransactionWrite({ ...input, cashLeg, price, snapshots, createdAt: parent?.createdAt });
 }
 
-function previewTransaction(id: string, input: CreateInvestmentTransactionInput, userId: string, now: string,
+export function previewTransaction(id: string, input: CreateInvestmentTransactionInput, userId: string, now: string,
   existing?: InvestmentTransaction): InvestmentTransaction {
   return {
     id, accountId: input.accountId, instrumentId: input.instrumentId,
@@ -103,4 +92,29 @@ function previewTransaction(id: string, input: CreateInvestmentTransactionInput,
     createdByUserId: existing?.createdByUserId ?? userId, updatedByUserId: userId,
     createdAt: existing?.createdAt ?? now, updatedAt: now
   };
+}
+
+export async function prepareSnapshots({ transactions, accounts, instruments, prices, dates, toDate }: {
+  transactions: InvestmentTransaction[]; accounts: Awaited<ReturnType<typeof listAccounts>>;
+  instruments: Awaited<ReturnType<typeof listInstruments>>; prices: PriceRecord[]; dates: string[]; toDate: string;
+}) {
+  const snapshots: PortfolioSnapshotValuation[] = [];
+  const listed = await loadListedEvidence(toDate, instruments.map(i => i.id));
+  const evidence = instruments.some(i => i.priceSource === "kernel_estimate")
+    ? await loadKernelClosureEvidence(dates.includes(kernelClosureDate)) : undefined;
+  for (const snapshotDate of dates) {
+    const datedTransactions = transactions.filter(item => item.tradeDate <= snapshotDate);
+    const preliminaryHoldings = calculateHoldings(datedTransactions, accounts, instruments);
+    const fxRates = await listValuationRatesForHoldings({
+      valuationDate: snapshotDate, transactions: datedTransactions,
+      holdings: preliminaryHoldings, extraCurrencies: ["NZD", "CNY"]
+    });
+    const holdings = calculateHoldings(datedTransactions, accounts, instruments, { fxRates });
+    snapshots.push(calculateEligibleSnapshot({
+      snapshotDate, holdings, instruments, accounts, prices, fxRates,
+      listed, evidence
+    }));
+  }
+
+  return snapshots;
 }

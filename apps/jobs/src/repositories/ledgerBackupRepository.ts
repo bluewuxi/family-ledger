@@ -23,6 +23,8 @@ export const LEDGER_BACKUP_TABLES = [
   { name: "resource_revisions", orderColumn: "scope_key" },
   { name: "kernel_price_anchors", orderColumn: "id" },
   { name: "kernel_nta_refresh_state", orderColumn: "instrument_id" },
+  { name: "cash_movements", orderColumn: "id" },
+  { name: "cash_movement_requests", orderColumn: "actor,request_key" },
   { name: "transactions", orderColumn: "id" },
   { name: "transaction_create_requests", orderColumn: "actor_id,request_key" },
   { name: "snapshot_repair_state", orderColumn: "id" },
@@ -70,6 +72,7 @@ export async function exportLedgerTables(input: { excludedJobRunId?: string | nu
   if ((data as Record<string, unknown>).__investment_groups_encoding !== "purpose-revisions-v1") throw new Error("Backup exporter requires investment groups migration.");
   if ((data as Record<string, unknown>)._kernel_foundation !== "dated-v1") throw new Error("Backup exporter requires dated Kernel references.");
   if ((data as Record<string, unknown>)._market_sessions !== "revisions-v1") throw new Error("Backup exporter requires session revisions.");
+  if ((data as Record<string, unknown>)._cash_movements !== "paired-v1") throw new Error("Backup exporter requires paired movements.");
   return normalizeLedgerBackupRows(data);
 }
 

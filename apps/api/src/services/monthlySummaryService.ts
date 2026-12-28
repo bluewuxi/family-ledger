@@ -1,3 +1,4 @@
+import { principalRows } from "./principalService";
 import Decimal from "decimal.js";
 import { getAppBusinessDate, resolveSnapshotAtOrBefore } from "@family-ledger/shared";
 import type {
@@ -69,14 +70,7 @@ export async function getMonthlySummary(input: {
     ?? requireMonthlySnapshotDate(startSnapshots[0] ?? null, previousDay);
   const endSnapshot = resolveSnapshotAtOrBefore(endSnapshots, valuationEnd, row => row.marketValue !== null).value
     ?? requireMonthlySnapshotDate(endSnapshots[0] ?? null, valuationEnd);
-  const principalTransactions = transactions
-    .filter((transaction) => transaction.transactionSource === "manual")
-    .filter((transaction) =>
-      transaction.transactionType === "opening_position" ||
-      transaction.transactionType === "opening_balance" ||
-      transaction.transactionType === "deposit" ||
-      transaction.transactionType === "withdrawal"
-    );
+  const principalTransactions = principalRows(transactions,false);
   const openingPrincipalTransactions = principalTransactions.filter(isOpeningPrincipalTransaction);
   const contributionPrincipalTransactions = principalTransactions.filter((transaction) => !isOpeningPrincipalTransaction(transaction));
   const adjustmentTransactions = transactions
@@ -130,7 +124,7 @@ export async function getMonthlySummary(input: {
   }
 
   const netPrincipalFlow = sumConvertedTransactions({
-    transactions: bridgePrincipalTransactions,
+    transactions: principalRows(bridgePrincipalTransactions),
     currency,
     ratesByCurrencyAndDate,
     warningCode: "MISSING_PRINCIPAL_FX_RATE",
@@ -205,7 +199,7 @@ export async function getMonthlySummary(input: {
       currency,
       ratesByCurrencyAndDate
     }),
-    principalTransactions: bridgePrincipalTransactions.sort(compareTransactionsDesc),
+    principalTransactions: principalRows(bridgePrincipalTransactions).sort(compareTransactionsDesc),
     accountChanges: buildAccountChanges({
       fullPeriodAvailable,
       startSnapshot,

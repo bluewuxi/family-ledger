@@ -11,6 +11,7 @@ export const RESTORE_ORDER = [
   "investment_groups", "investment_group_members",
   "kernel_price_anchors",
   "exchange_rates",
+  "cash_movements", "cash_movement_requests",
   "transactions",
   "transaction_create_requests",
   "education_reserve_funds",

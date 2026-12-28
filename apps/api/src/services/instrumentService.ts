@@ -1,3 +1,4 @@
+import {listTransactions} from "../repositories/transactionRepository";
 import { logCaughtError } from "../utils/errorLogging";
 import {
   ASSET_TYPES,
@@ -63,7 +64,13 @@ export async function updateInvestmentInstrument(
     throw new ApiRequestError("NOT_FOUND", "Instrument was not found.", 404);
   }
 
-  validateUnderlying({ ...existing, ...input });
+  const next={...existing,...input};
+  if ((existing.assetType==="cash" || next.assetType==="cash") &&
+      (existing.assetType!==next.assetType || existing.currency!==next.currency) &&
+      (await listTransactions({instrumentId:id})).length) {
+    throw new ApiRequestError("VALIDATION_ERROR","Cash identity is referenced by ledger history.",400);
+  }
+  validateUnderlying(next);
   validateInstrumentIdentity({
     assetType: input.assetType ?? existing.assetType,
     symbol: input.symbol !== undefined ? input.symbol : existing.symbol,

@@ -1,3 +1,5 @@
+import { fixedPurpose } from "@family-ledger/shared";
+import { listTransactions } from "../repositories/transactionRepository";
 import { listLatestAccountTotals } from "../repositories/portfolioSnapshotRepository";
 import { resolveReportingCurrency } from "./reportingCurrencyService";
 import { logCaughtError, logError } from "../utils/errorLogging";
@@ -64,7 +66,19 @@ export async function updateInvestmentAccount(
 ): Promise<InvestmentAccount> {
   assertUuid(id);
   const input = parseUpdateAccountInput(body);
-  rejectEducationAccount((await findAccountById(id))?.purpose);
+  const current = await findAccountById(id);
+  if (!current) throw new ApiRequestError("NOT_FOUND", "Account was not found.", 404);
+  rejectEducationAccount(current.purpose);
+  const merged = {...current, ...input};
+  validatePurpose(merged);
+  if (merged.accountType !== current.accountType || merged.baseCurrency !== current.baseCurrency) {
+    const history = await listTransactions({accountId:id});
+    if (history.some(t => merged.accountType === "bank" ? t.instrumentAssetType !== "cash"
+      : (t.instrumentAssetType === "cash" && t.currency !== merged.baseCurrency) ||
+        (t.settlementCurrency && t.settlementCurrency !== merged.baseCurrency))) {
+      throw new ApiRequestError("VALIDATION_ERROR", "账户变更与历史交易冲突。", 400);
+    }
+  }
   rejectEducationAccount(input.purpose);
 
   try {
@@ -115,15 +129,22 @@ function rejectEducationAccount(purpose: AccountPurpose | undefined): void {
   if (purpose === "education") throw new ApiRequestError("VALIDATION_ERROR", "教育储备请在家庭收支的教育收支页签管理，旧账户仅供历史核查。", 400, { reason: "LEGACY_EDUCATION_READ_ONLY" });
 }
 
+function validatePurpose(account: Pick<InvestmentAccount,"accountType"|"purpose">) {
+  const fixed = fixedPurpose(account.accountType);
+  if (fixed && account.purpose !== fixed) throw new ApiRequestError("VALIDATION_ERROR", "账户类型与用途不符。", 400);
+}
+
 export function parseCreateAccountInput(body: unknown): CreateInvestmentAccountInput {
   const record = asRecord(body);
   const name = requiredString(record.name, "name");
 
+  const accountType = requiredEnum(record.accountType, ACCOUNT_TYPES, "accountType");
+  const purpose = record.purpose === undefined ? fixedPurpose(accountType) ?? "investment" : requiredEnum(record.purpose, ACCOUNT_PURPOSES, "purpose");
+  validatePurpose({accountType,purpose});
   return {
     name,
     broker: optionalString(record.broker, "broker"),
-    accountType: requiredEnum(record.accountType, ACCOUNT_TYPES, "accountType"),
-    purpose: record.purpose === undefined ? "investment" : requiredEnum(record.purpose, ACCOUNT_PURPOSES, "purpose"),
+    accountType, purpose,
     baseCurrency: requiredEnum(record.baseCurrency, CURRENCY_CODES, "baseCurrency"),
     marketRegion: requiredEnum(record.marketRegion, MARKET_REGIONS, "marketRegion"),
     notes: optionalString(record.notes, "notes"),

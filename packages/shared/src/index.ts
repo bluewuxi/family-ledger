@@ -331,7 +331,7 @@ export const ADJUSTMENT_DIRECTION_LABELS: Record<AdjustmentDirection, string> = 
   decrease: "\u51cf\u5c11"
 };
 
-export const TRANSACTION_SOURCES = ["manual", "generated_cash_leg"] as const;
+export const TRANSACTION_SOURCES = ["manual", "generated_cash_leg", "movement"] as const;
 export type TransactionSource = (typeof TRANSACTION_SOURCES)[number];
 
 export const ACCOUNT_TYPES = ["brokerage", "fund_platform", "bank", "retirement", "other"] as const;
@@ -567,6 +567,10 @@ export interface InvestmentTransaction {
   tax: string;
   currency: CurrencyCode;
   adjustmentDirection: AdjustmentDirection | null;
+  movementId?: string | null;
+  movementRole?: "debit" | "credit" | "fee" | null;
+  movement?: CashMovement;
+  movementKind?: CashMovement["kind"];
   transactionSource: TransactionSource;
   linkedTransactionId: string | null;
   settlementCurrency: CurrencyCode | null;
@@ -912,11 +916,12 @@ function findValuationRateToUsdOnOrBefore(
   return latestDate ? selectPreferredExchangeRateRecord(ratesByDate.get(latestDate) ?? []) : null;
 }
 
+const CashDecimal = Decimal.clone({precision:48,toExpPos:50});
 function createHoldingState(account: InvestmentAccount, instrument: Instrument, trackUsdCostBasis: boolean): HoldingState {
   return {
     account,
     instrument,
-    quantity: new Decimal(0),
+    quantity: instrument.assetType==="cash"?new CashDecimal(0):new Decimal(0),
     costAmount: new Decimal(0),
     costAmountUsd: new Decimal(0),
     trackUsdCostBasis,
@@ -1971,7 +1976,7 @@ function toSnapshotAccountValuation(
 
 export interface AccountPurposeOverview {
   purpose: AccountPurpose;
-  balances: Array<{ account: InvestmentAccount; balance: string | null; currency: SnapshotDisplayCurrency }>;
+  balances: Array<{ native?:Array<{currency:CurrencyCode;quantity:string}>; account: InvestmentAccount; balance: string | null; currency: SnapshotDisplayCurrency }>;
   flows: InvestmentTransaction[];
 }
 
@@ -2169,7 +2174,51 @@ export interface AccountTotal { accountId: string; marketValue: string | null; c
 export interface AccountDetailWarning { sessionDate?: string; attention?: string; missingSessions?: number; origin?: "holding" | "valuation" | "snapshot" | "principal"; code: string; instrumentId?: string; instrumentShortName?: string; currency?: CurrencyCode; date?: string; priceDate?: string; message: string; }
 export interface TransactionBalancesResponse {
   holdings: HoldingSummary[];
-  cashBalances: Array<Pick<HoldingSummary, "accountId" | "instrumentId" | "quantity" | "warnings">>;
+  cashBalances: Array<Pick<HoldingSummary, "accountId" | "instrumentId" | "quantity" | "warnings"> & {currency: CurrencyCode}>;
 }
 export * from "./resourceIdentity";
 export * from "./runtimeDatabase";
+
+export function fixedPurpose(type: AccountType): AccountPurpose | undefined {
+  return type === "bank" ? "daily_expense" : type === "brokerage" ? "investment" : undefined;
+}
+
+export function eligibleCash(account: Pick<InvestmentAccount, "accountType" | "baseCurrency">, instruments: Instrument[]) {
+  return instruments.filter(i => i.assetType === "cash" && i.active !== false &&
+    (account.accountType === "bank" || account.baseCurrency === i.currency) &&
+    instruments.filter(other => other.assetType === "cash" && other.currency === i.currency).length === 1);
+}
+
+export interface CashMovementInput {
+  kind: "transfer" | "exchange";
+  tradeDate: string;
+  sourceAccountId: string;
+  destinationAccountId: string;
+  sourceCurrency: CurrencyCode;
+  destinationCurrency: CurrencyCode;
+  amount: string;
+  receipt?: string;
+  fee?: string;
+  notes?: string | null;
+}
+export interface CashMovement extends CashMovementInput {
+  id: string;
+  version: number;
+  receipt: string;
+  fee: string;
+  rate: string;
+}
+export interface MovementPreview {
+  movement: CashMovement;
+  debit: string;
+  sourceAfter: string;
+  destinationAfter: string;
+}
+
+// Keep retry fingerprints independent of JSONB property order and audit metadata.
+export function movementIntentJson(value: Omit<CashMovement, "id" | "version">): string {
+  const { kind, sourceAccountId, destinationAccountId, sourceCurrency, destinationCurrency,
+    amount, receipt, fee, tradeDate, notes, rate } = value;
+  return JSON.stringify({ kind, sourceAccountId, destinationAccountId, sourceCurrency, destinationCurrency,
+    amount, receipt, fee, tradeDate, notes: notes ?? null, rate });
+}

@@ -69,6 +69,8 @@ interface TransactionRow {
   tax: string;
   currency: InvestmentTransaction["currency"];
   adjustment_direction: InvestmentTransaction["adjustmentDirection"];
+  movement_id: string | null;
+  movement_role: InvestmentTransaction["movementRole"];
   transaction_source: InvestmentTransaction["transactionSource"];
   linked_transaction_id: string | null;
   settlement_currency: InvestmentTransaction["settlementCurrency"];
@@ -274,17 +276,17 @@ const transactionSelect = [
   "transaction_type",
   "trade_date",
   "settlement_date",
-  "quantity",
-  "price",
-  "gross_amount",
-  "fee",
-  "tax",
+  "quantity::text",
+  "price::text",
+  "gross_amount::text",
+  "fee::text",
+  "tax::text",
   "currency",
   "adjustment_direction",
-  "transaction_source",
+  "transaction_source", "movement_id", "movement_role",
   "linked_transaction_id",
   "settlement_currency",
-  "settlement_amount",
+  "settlement_amount::text",
   "notes",
   "created_by_user_id",
   "updated_by_user_id",
@@ -357,6 +359,7 @@ function mapTransactionRow(row: TransactionRow): InvestmentTransaction {
     currency: row.currency,
     adjustmentDirection: row.adjustment_direction,
     transactionSource: row.transaction_source,
+    movementId:row.movement_id, movementRole:row.movement_role,
     linkedTransactionId: row.linked_transaction_id,
     settlementCurrency: row.settlement_currency,
     settlementAmount: row.settlement_amount,

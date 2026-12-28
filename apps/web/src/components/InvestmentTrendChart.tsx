@@ -34,7 +34,7 @@ type ChartToneStyle = CSSProperties & {
   "--color-chart-negative": string;
 };
 
-export function InvestmentTrendChart({ points, view, gainColorScheme, currency }: { currency: string; points: TrendChartPoint[]; view: "profit" | "assets"; gainColorScheme: GainColorScheme }) {
+export function InvestmentTrendChart({ points, view, gainColorScheme, currency, assetsOnly }: { assetsOnly?:boolean;currency: string; points: TrendChartPoint[]; view: "profit" | "assets"; gainColorScheme: GainColorScheme }) {
   const { language } = useUiLanguage();
   const gradientPrefix = useId().replaceAll(":", "");
   const profitChartData = useMemo(() => buildProfitChartData(points), [points]);
@@ -66,7 +66,7 @@ export function InvestmentTrendChart({ points, view, gainColorScheme, currency }
       <div aria-live="polite" aria-busy={preview !== null} aria-atomic="true">
         <span>{formatCalendarDate(point.date.replace("__live_endpoint__", ""), "-", language)}{"liveValue" in point ? point.liveValue != null && copy("liveSuffix", language) : point.isSynthetic && copy("liveSuffix", language)}</span>
         <strong>{copy(view === "profit" ? "periodProfit" : "netAssets", language)} {view === "profit" ? formatSignedTooltipMoney(point.value, language) : formatTooltipMoney(point.value, language)} {currency}</strong>
-        {"totalInvestment" in point && <span>{copy("netInvestment", language)} {point.totalInvestment == null ? "—" : formatTooltipMoney(point.totalInvestment, language)}</span>}
+        {!assetsOnly && "totalInvestment" in point && <span>{copy("netInvestment", language)} {point.totalInvestment == null ? "—" : formatTooltipMoney(point.totalInvestment, language)}</span>}
         {point.snapshotDate && point.snapshotDate !== point.date && <span>{copy("carried", language, {date: formatCalendarDate(point.snapshotDate, "-", language)})}</span>}
       </div>
       <button type="button" aria-label={copy("laterPoint", language)} disabled={current === valid.length - 1} onClick={() => setSelection(selectionKey(valid[current + 1]))}>›</button>

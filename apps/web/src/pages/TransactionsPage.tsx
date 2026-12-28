@@ -1,3 +1,5 @@
+import { CashMovementDrawer } from "../components/CashMovementDrawer";
+import { eligibleCash, type CashMovement, CURRENCY_CODES } from "@family-ledger/shared";
 import { useUiLanguage } from "../i18n/LanguageProvider";
 import { i18n } from "../i18n/instance";
 import { getDisplayLocale, type UiLanguage } from "../i18n/language";
@@ -15,7 +17,7 @@ import { ChevronDown, ChevronRight, Eraser, Eye, Filter, Plus, RefreshCw, Save, 
 import {
   ADJUSTMENT_DIRECTIONS,
   TRANSACTION_TYPES,
-  getLocalDateString,
+  getAppBusinessDate,
   type AdjustmentDirection,
   type AuthenticatedUser,
   type CreateInvestmentTransactionInput,
@@ -71,6 +73,7 @@ interface TransactionFormState {
 }
 
 interface TransactionFilters {
+  kind?:string; currency?:string;
   from: string;
   to: string;
   accountId: string;
@@ -80,7 +83,7 @@ interface TransactionFilters {
 
 type DrawerMode = "create" | "view" | "modify";
 
-const today = getLocalDateString();
+
 
 const emptyFilters: TransactionFilters = { from: "", to: "", accountId: "", instrumentId: "", transactionType: "" };
 const editableTransactionTypes = [...TRANSACTION_TYPES.filter((transactionType) => transactionType !== "tax" && transactionType !== "opening_balance"), "opening_balance" as const];
@@ -164,6 +167,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
   const [sortBy, setSortBy] = useState<TransactionSortBy>("tradeDate");
   const [sortDirection, setSortDirection] = useState<TransactionSortDirection>("desc");
   const [cashLegs, setCashLegs] = useState<InvestmentTransaction[]>([]);
+  const [movement,setMovement]=useState<{kind:CashMovement["kind"];initial?:CashMovement}|null>(null);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [filters, setFilters] = useState<TransactionFilters>(emptyFilters);
   const [form, setForm] = useState<TransactionFormState>(() => emptyForm());
@@ -177,8 +181,8 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
 
   const isAdmin = user?.role === "admin";
   const eligibleInstruments = useMemo(
-    () => instruments.filter((instrument) => isCompatibleInstrument(form.transactionType, instrument) && instrument.active !== false),
-    [form.transactionType, instruments]
+    () => instruments.filter((instrument) => isCompatibleInstrument(form.transactionType, instrument) && instrument.active !== false && (instrument.assetType !== "cash" || instrument.currency === accounts.find(a => a.id === form.accountId)?.baseCurrency)),
+    [form.transactionType, instruments, accounts, form.accountId]
   );
   const accountNames = useMemo(() => new Map(accounts.map((account) => [account.id, account.name])), [accounts]);
   const instrumentNames = useMemo(
@@ -188,12 +192,14 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
   const selectedAccount = accounts.find((account) => account.id === form.accountId);
   const isBankCashAccount = selectedAccount?.accountType === "bank";
   const bankCashInstruments = useMemo(
-    () => (selectedAccount ? getBankCashInstruments(selectedAccount, instruments).filter(item => item.active !== false || (editingTransactionId !== null && item.id === form.instrumentId)) : []),
+    () => (selectedAccount ? instruments.filter(i=>eligibleCash(selectedAccount,instruments).includes(i) ||
+      (editingTransactionId!==null && i.id===form.instrumentId && i.assetType==="cash")) : []),
     [selectedAccount, instruments, editingTransactionId, form.instrumentId]
   );
-  const bankCashInstrument = bankCashInstruments.length === 1 ? bankCashInstruments[0] : null;
+  const bankCashInstrument = bankCashInstruments.find(i => i.id === form.instrumentId)
+    ?? bankCashInstruments.find(i => i.currency === selectedAccount?.baseCurrency) ?? bankCashInstruments[0];
   const bankCashInstrumentError = isBankCashAccount
-    ? getBankCashInstrumentError(selectedAccount, bankCashInstruments)
+    ? getBankCashInstrumentError(selectedAccount, bankCashInstrument ? [bankCashInstrument] : [])
     : null;
   const selectedInstrument = instruments.find((instrument) => instrument.id === form.instrumentId);
   const editingTransaction = transactions.find((transaction) => transaction.id === editingTransactionId);
@@ -201,7 +207,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
     () => (selectedAccount ? getBankCashInstruments(selectedAccount, instruments) : []),
     [selectedAccount, instruments]
   );
-  const accountCashInstrument = accountCashInstruments.length === 1 ? accountCashInstruments[0] : null;
+  const accountCashInstrument = isBankCashAccount ? bankCashInstrument ?? null : accountCashInstruments.length === 1 ? accountCashInstruments[0] : null;
   const tradeAvailability = getTradeAvailability({
     form,
     holdingsSummary,
@@ -254,7 +260,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
 
   useEffect(() => {
     const p = new URLSearchParams(search);
-    const restored: TransactionFilters = { from:p.get("from") ?? "", to:p.get("to") ?? "", accountId:p.get("accountId") ?? "", instrumentId:p.get("instrumentId") ?? "", transactionType:(TRANSACTION_TYPES as readonly string[]).includes(p.get("transactionType") ?? "") ? p.get("transactionType") as TransactionType : "" };
+    const restored: TransactionFilters = {kind:p.get("kind")??"",currency:p.get("currency")??"", from:p.get("from") ?? "", to:p.get("to") ?? "", accountId:p.get("accountId") ?? "", instrumentId:p.get("instrumentId") ?? "", transactionType:(TRANSACTION_TYPES as readonly string[]).includes(p.get("transactionType") ?? "") ? p.get("transactionType") as TransactionType : "" };
     const limit = [20,50,100].includes(Number(p.get("limit"))) ? Number(p.get("limit")) : 50;
     const start = Number(p.get("offset") ?? 0);
     const order = ["tradeDate", "settlementDate", "instrument", "transactionType"].includes(p.get("sortBy") ?? "") ? p.get("sortBy") as TransactionSortBy : "tradeDate";
@@ -263,7 +269,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
   }, [search, fetchPageData]);
 
   useEffect(() => {
-    if (!isBankCashAccount) {
+    if (!isBankCashAccount || editingTransactionId) {
       return;
     }
 
@@ -285,7 +291,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
       fee: "",
       tax: ""
     }));
-  }, [bankCashInstrument, form.instrumentId, form.transactionType, isBankCashAccount]);
+  }, [editingTransactionId,bankCashInstrument, form.instrumentId, form.transactionType, isBankCashAccount]);
 
   async function loadPageData(nextFilters = appliedFilters, nextOffset = offset, nextLimit = pageSize, nextSortBy = sortBy, nextDirection = sortDirection) {
     const next = toQuery({ ...nextFilters, limit:nextLimit, offset:nextOffset, sortBy:nextSortBy, sortDirection:nextDirection });
@@ -407,9 +413,13 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
   }
 
   function startDetail(transaction: InvestmentTransaction) {
+    if (transaction.movement) {
+      setMovement({kind:transaction.movement.kind,initial:transaction.movement});
+      return;
+    }
     setError(null);
     setEditingTransactionId(transaction.id);
-    setDrawerMode(isAdmin && transaction.transactionSource !== "generated_cash_leg" ? "modify" : "view");
+    setDrawerMode(isAdmin && transaction.transactionSource === "manual" ? "modify" : "view");
     setForm({
       accountId: transaction.accountId,
       instrumentId: transaction.instrumentId,
@@ -437,7 +447,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
       ...form,
       transactionType: nextTransactionType,
       instrumentId: isBankCashAccount ? bankCashInstrument?.id ?? "" : "",
-      settlementDate: isOpeningType ? "" : form.settlementDate || today,
+      settlementDate: isOpeningType ? "" : form.settlementDate || getAppBusinessDate(),
       quantity: "",
       price: "",
       grossAmount: "",
@@ -523,6 +533,8 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
           <p>{t("subtitle")}</p>
         </div>
         <div className="header-actions">
+          {isAdmin && <button type="button" className="secondary-button" onClick={()=>setMovement({kind:"transfer"})}>{t("transfer")}</button>}
+          {isAdmin && accounts.some(a=>a.accountType==="bank") && <button type="button" className="secondary-button" onClick={()=>setMovement({kind:"exchange"})}>{t("exchange")}</button>}
           {isAdmin ? (
             <div className="transaction-create-menu" ref={createMenuRef}>
               <button className="primary-button" type="button" aria-expanded={createMenuOpen}
@@ -548,6 +560,10 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
       ) : null}
 
       <DatePresets labels={{ aria:t("datePresets"), month:t("thisMonth"), previous:t("previousMonth"), year:t("thisYear") }} onChange={range => setFilters(old => ({...old,...range}))} /><form className="filter-bar transaction-filter-bar" onSubmit={submitFilters}>
+        <label>{t("movementKind")}<select value={filters.kind??""} onChange={e=>setFilters({...filters,kind:e.target.value})}>
+          <option value="">—</option><option value="transfer">{t("transfer")}</option><option value="exchange">{t("exchange")}</option></select></label>
+        <label>{t("currency")}<select value={filters.currency??""} onChange={e=>setFilters({...filters,currency:e.target.value})}>
+          <option value="">—</option>{CURRENCY_CODES.map(c=><option key={c}>{c}</option>)}</select></label>
         <label>{t("account")}
           <select value={filters.accountId} onChange={(event) => setFilters({ ...filters, accountId: event.target.value })}>
             <option value="">{t("allAccounts")}</option>
@@ -682,6 +698,8 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
           onClick={() => observeAsync(loadPageData(appliedFilters, offset + pageSize))}>{t("next")}</button>
       </div>
 
+      {movement && <CashMovementDrawer readOnly={!isAdmin} {...movement} accounts={accounts} instruments={instruments}
+        close={()=>setMovement(null)} refresh={()=>{observeAsync(loadBalances());observeAsync(loadPageData());}}/>}
       <Drawer
         open={drawerOpen}
         title={drawerTitle}
@@ -749,7 +767,9 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
           <label className="transaction-instrument-field">
             {t("investmentInstrument")}
             {isBankCashAccount ? (
-              <input className="readonly-display-input" value={bankCashInstrument ? formatInstrument(bankCashInstrument) : "-"} disabled />
+              <select value={form.instrumentId} disabled={drawerMode === "view"} onChange={event => setForm({...form,instrumentId:event.target.value})}>
+                {bankCashInstruments.map(i => <option key={i.id} value={i.id}>{i.currency}</option>)}
+              </select>
             ) : (
               <select
                 value={form.instrumentId}
@@ -776,7 +796,7 @@ const fetchPageData = useEventCallback(async function(nextFilters: TransactionFi
 
           {isBankCashAccount ? (
             <div className="bank-cash-balance-panel wide-field">
-              <span>{t("balance")}{balanceLoading ? t("loading") : !holdingsSummary ? "--" : `${selectedAccount?.baseCurrency ?? "-"} ${bankCashBalance ? formatDisplayAmount(bankCashBalance.quantity, getDisplayLocale(language)) : "--"}`}</span>
+              <span>{t("balance")}{balanceLoading ? t("loading") : !holdingsSummary ? "--" : `${bankCashInstrument?.currency ?? "-"} ${bankCashBalance ? formatDisplayAmount(bankCashBalance.quantity, getDisplayLocale(language)) : "--"}`}</span>
               {bankCashInstrumentError ? <span className="bank-cash-balance-warning">{translateInvestmentMessage(bankCashInstrumentError, language)}</span> : null}
               {bankCashBalance?.warnings.includes("NEGATIVE_POSITION") ? (
                 <span className="bank-cash-balance-warning">{t("negativeCash")}</span>
@@ -930,8 +950,8 @@ function emptyForm(accountId = "", transactionType: TransactionType = "buy", ins
     accountId,
     instrumentId,
     transactionType,
-    tradeDate: today,
-    settlementDate: today,
+    tradeDate: getAppBusinessDate(),
+    settlementDate: getAppBusinessDate(),
     quantity: "",
     price: "",
     grossAmount: "",
@@ -951,7 +971,7 @@ function getTransactionTypeOptions(isBankCashAccount: boolean, currentTransactio
 }
 
 function getBankCashInstruments(account: InvestmentAccount, instruments: Instrument[]): Instrument[] {
-  return instruments.filter((instrument) => instrument.assetType === "cash" && instrument.currency === account.baseCurrency);
+  return eligibleCash(account,instruments);
 }
 
 function getBankCashInstrumentError(
@@ -1165,13 +1185,14 @@ function renderTransactionRow(input: RenderTransactionRowInput, language: UiLang
         ) : null}
       </td>
       <td>{formatCalendarDate(transaction.tradeDate,"-",language)}</td>
-      <td>{accountNames.get(transaction.accountId) ?? "-"}</td>
+      <td>{transaction.movement ? [transaction.movement.sourceAccountId,transaction.movement.destinationAccountId].map(id=>accountNames.get(id)).join(" → ") : accountNames.get(transaction.accountId) ?? "-"}</td>
       <td>
         <span className="transaction-type-cell">
-          <span className={transactionTypeClassName(transaction)}>{formatTransactionType(transaction, language)}</span>
+          <span className={transactionTypeClassName(transaction)}>{transaction.movementKind?t(transaction.movementKind):formatTransactionType(transaction, language)}</span>
         </span>
       </td>
-      <td className="numeric-cell">{displayAmount(transaction, language)} {transaction.currency}</td>
+      <td className="numeric-cell">{transaction.movement ? <>{transaction.movement.amount} {transaction.movement.sourceCurrency} → {transaction.movement.receipt} {transaction.movement.destinationCurrency}<br/>{t("fee")} {transaction.movement.fee} {transaction.movement.sourceCurrency}</> : <>{transaction.movementKind && (transaction.transactionType==="withdrawal"?"−":"+")}{displayAmount(transaction, language)} {transaction.currency}
+        {transaction.movementKind && !/^0(?:\.0+)?$/.test(transaction.fee) && <small> · {t("fee")} {transaction.fee} {transaction.currency}</small>}</>}</td>
       <td>
         <span title={instrumentNames.get(transaction.instrumentId) ?? ""} className={`transaction-truncated ${isChildRow ? "transaction-child-indent" : ""}`}>
           {instrumentNames.get(transaction.instrumentId) ?? "-"}
@@ -1194,7 +1215,7 @@ function renderTransactionRow(input: RenderTransactionRowInput, language: UiLang
           >
             <Eye size={16} aria-hidden="true" />
           </button>
-          {isAdmin && transaction.transactionSource !== "generated_cash_leg" ? (
+          {isAdmin && transaction.transactionSource === "manual" ? (
             <button
               aria-label={t("deleteRecord", {date:formatCalendarDate(transaction.tradeDate,"-",language)})}
               className="icon-button danger-icon-button"

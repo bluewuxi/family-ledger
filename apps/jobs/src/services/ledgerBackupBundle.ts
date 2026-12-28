@@ -1,4 +1,5 @@
-import { marketCalendars } from "@family-ledger/shared";
+import Decimal from "decimal.js";
+import { CURRENCY_CODES, movementIntentJson, type CashMovement, marketCalendars } from "@family-ledger/shared";
 import { validateFoundationRestore, validateKernelAnchorRestore } from "./kernelAnchorRestore";
 import { validateBackupFinancialValues } from "./backupFinancialValues";
 import { accountLast4, sanitizeSpendingMetadata } from "@family-ledger/shared";
@@ -6,8 +7,8 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { LEDGER_BACKUP_TABLES, SESSION_TABLES, type LedgerBackupRows, type LedgerBackupTableName } from "../repositories/ledgerBackupRepository";
 
-export const LEDGER_BACKUP_VERSION = 19;
-export const LEDGER_BACKUP_MIGRATION_HIGH_WATER_MARK = "20261227030000_market_sessions";
+export const LEDGER_BACKUP_VERSION = 20;
+export const LEDGER_BACKUP_MIGRATION_HIGH_WATER_MARK = "20261228010000_cash_movements";
 const HASH_ALGORITHM = "sha256";
 const JSON_SERIALIZATION = "stable-json-v1";
 
@@ -26,7 +27,7 @@ export interface LedgerBackupExternalDependencies {
 }
 
 export interface LedgerBackupManifest {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | typeof LEDGER_BACKUP_VERSION;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | typeof LEDGER_BACKUP_VERSION;
   backupKind: "postgres_public_ledger";
   environment: string;
   generatedAt: string;
@@ -61,8 +62,9 @@ export function createLedgerBackupObject(input: {
   rows: LedgerBackupRows;
 }): LedgerBackupObject {
   const legacy = Array.isArray(input.rows.portfolio_snapshots);
-  if (!legacy) { validateBackupFinancialValues(input.rows); validateInvestmentGroupBackup(input.rows); validateSessionBackup(input.rows); }
+  if (!legacy) { validateBackupFinancialValues(input.rows); validateInvestmentGroupBackup(input.rows); validateSessionBackup(input.rows); validateCashMovements(input.rows); }
   const tableDefinitions = LEDGER_BACKUP_TABLES.filter((table) => !legacy || ![
+    "cash_movements","cash_movement_requests",
     ...SESSION_TABLES.map(t => t.name),
     "account_access_policies", "account_ledger_grants", "account_spending_grants", "account_education_grants", "account_access_audit",
     "investment_groups", "investment_group_members", "resource_revisions",
@@ -109,6 +111,7 @@ export function createLedgerBackupObject(input: {
         "instruments.created_by_user_id",
         "instruments.updated_by_user_id",
         "kernel_price_anchors.created_by_user_id",
+        "cash_movements.created_by","cash_movements.updated_by","cash_movement_requests.actor",
         "transactions.created_by_user_id",
         "transactions.updated_by_user_id",
         "monthly_reviews.completed_by_user_id",
@@ -156,7 +159,7 @@ export function createLedgerBackupObject(input: {
 }
 
 export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, LEDGER_BACKUP_VERSION].includes(payload.manifest.version)) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, LEDGER_BACKUP_VERSION].includes(payload.manifest.version)) {
     throw new Error(`Unsupported backup version: ${String(payload.manifest.version)}.`);
   }
 
@@ -181,6 +184,7 @@ export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void 
   }
 
   const currentTableNames = LEDGER_BACKUP_TABLES.map((table) => table.name)
+    .filter(name => payload.manifest.version >= 20 || !["cash_movements","cash_movement_requests"].includes(name))
     .filter(name => payload.manifest.version >= 19 || !SESSION_TABLES.some(t => t.name === name))
     .filter(name => payload.manifest.version >= 16 || !["investment_groups", "investment_group_members", "resource_revisions"].includes(name))
     .filter(name => payload.manifest.version >= 13 || !["price_acquisition_state", "price_acquisition_attempts", "instrument_price_revisions", "snapshot_pending_dates"].includes(name))
@@ -277,6 +281,7 @@ export function validateLedgerBackupPayload(payload: LedgerBackupPayload): void 
   if (payload.manifest.fileChecksumSha256 !== expectedFileChecksum) {
     throw new Error("Backup file checksum does not match the manifest.");
   }
+  if (payload.manifest.version >= 20) validateCashMovements(payload.tables);
   if (payload.manifest.version >= 19) validateSessionBackup(payload.tables);
   if (payload.manifest.version >= 17) validateInstrumentCalendars(payload.tables);
   if (payload.manifest.version >= 16) validateInvestmentGroupBackup(payload.tables);
@@ -528,5 +533,52 @@ function validateInstrumentCalendars(rows: LedgerBackupRows) {
     if (asset_type === "pie_fund" || typeof lag !== "number" || !Number.isInteger(lag) || lag < 0 || lag > 32767 ||
         (underlying_exchange !== null && (asset_type !== "mutual_fund" || typeof underlying_exchange !== "string" ||
           !marketCalendars.has(underlying_exchange)))) throw new Error("Invalid instrument calendar in backup.");
+  }
+}
+
+function validateCashMovements(rows: LedgerBackupRows) {
+  type Row = Record<string, unknown>;
+  const headers = rows.cash_movements as Row[];
+  const receipts = new Map<string, string>();
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  for (const request of rows.cash_movement_requests as Array<{
+    actor: string; request_key: string; fingerprint: string; result: CashMovement & { createdAt: string }
+  }>) {
+    const r = request.result;
+    const date = new Date(r.tradeDate);
+    if (![request.actor, request.request_key, r.id, r.sourceAccountId, r.destinationAccountId].every(id => typeof id === "string" && uuid.test(id))
+      || request.request_key[14] !== "4" || receipts.has(r.id) || r.version !== 1
+      || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== r.tradeDate
+      || typeof r.createdAt !== "string" || !Number.isFinite(Date.parse(r.createdAt))
+      || (r.notes != null && (typeof r.notes !== "string" || r.notes.length>2000))
+      || !CURRENCY_CODES.includes(r.sourceCurrency) || !CURRENCY_CODES.includes(r.destinationCurrency)
+      || !new Decimal(r.amount).gt(0) || !new Decimal(r.receipt).gt(0)
+      || new Decimal(r.receipt).div(r.amount).toFixed() !== r.rate
+      || (r.kind === "transfer" ? r.sourceAccountId === r.destinationAccountId || r.amount !== r.receipt || r.sourceCurrency !== r.destinationCurrency
+        : r.kind !== "exchange" || r.sourceAccountId !== r.destinationAccountId || r.sourceCurrency === r.destinationCurrency)
+      || createHash("sha256").update(movementIntentJson(r)).digest("hex") !== request.fingerprint) {
+      throw new Error("Invalid cash movement receipt.");
+    }
+    receipts.set(r.id, request.actor);
+  }
+  const legs = (rows.transactions as Row[]).filter(t => t.transaction_source === "movement" || t.movement_id != null || t.movement_role != null);
+  const invalid = () => { throw new Error("Invalid cash movement group."); };
+  if (new Set(headers.map(h => h.id)).size !== headers.length ||
+    legs.some(t => t.transaction_source !== "movement" || !headers.some(h => h.id === t.movement_id))) invalid();
+  for (const h of headers) {
+    const group = legs.filter(t => t.movement_id === h.id);
+    if (typeof h.id !== "string" || receipts.get(h.id) !== h.created_by || !Number.isSafeInteger(h.version) || Number(h.version)<1) invalid();
+    const [d, c, f] = ["debit", "credit", "fee"].map(role => group.find(t => t.movement_role === role));
+    if (!d || !c || group.length !== (f ? 3 : 2) || d.transaction_type !== "withdrawal" || c.transaction_type !== "deposit" ||
+      group.some(t => t.quantity != null || t.price != null || t.settlement_currency != null || t.settlement_amount != null ||
+        t.adjustment_direction != null || t.notes != null || !/^0(?:\.0+)?$/.test(String(t.tax)) ||
+        (t === f ? t.gross_amount != null : !/^0(?:\.0+)?$/.test(String(t.fee))) || t.trade_date !== h.trade_date || t.created_at !== h.created_at || t.linked_transaction_id != null ||
+        !(rows.instruments as Row[]).some(i => i.id === t.instrument_id && i.asset_type === "cash" && i.currency === t.currency) ||
+        !(rows.investment_accounts as Row[]).some(a => a.id === t.account_id && a.purpose !== "education" &&
+          (a.account_type === "bank" || (h.kind === "transfer" && a.base_currency === t.currency)))) ||
+      ![d.gross_amount, c.gross_amount, ...(f ? [f.fee] : [])].every(n => typeof n === "string" && /^\d{1,22}(?:\.\d{1,6})?$/.test(n) && /[1-9]/.test(n)) ||
+      (f && (f.transaction_type !== "fee" || f.account_id !== d.account_id || f.instrument_id !== d.instrument_id)) ||
+      (h.kind === "transfer" ? d.account_id === c.account_id || d.instrument_id !== c.instrument_id || d.gross_amount !== c.gross_amount :
+        h.kind !== "exchange" || d.account_id !== c.account_id || d.currency === c.currency)) invalid();
   }
 }

@@ -1,14 +1,18 @@
+import { useUiLanguage } from "../i18n/LanguageProvider";
+import { i18n } from "../i18n/instance";
 import { observeAsync } from "../lib/observeAsync";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { AccountPurposeOverview } from "@family-ledger/shared";
-import { ACCOUNT_PURPOSE_LABELS } from "@family-ledger/shared";
+import { getInvestmentLabel } from "../i18n/investmentLabels";
 import { PageTitle } from "../components/PageTitle";
 import { loadAccountPurposeOverview } from "../lib/accountPurposeClient";
 import { formatDisplayAmount } from "../lib/numberFormat";
 import { usePreferences } from "../lib/preferencesContext";
 
 export function AccountPurposePage({ purpose, embedded = false }: { purpose: "daily_expense" | "education"; embedded?: boolean }) {
+  const { language } = useUiLanguage();
+  const t = i18n.getFixedT(language, "transactions");
   const navigate = useNavigate();
   const { preferences } = usePreferences();
   const [overview, setOverview] = useState<AccountPurposeOverview | null>(null);
@@ -21,16 +25,16 @@ export function AccountPurposePage({ purpose, embedded = false }: { purpose: "da
   function change(key: string, value: string) {
     setParams(old => { const next = new URLSearchParams(old); if (value) next.set(key, value); else next.delete(key); return next; });
   }
-  const [error, setError] = useState<string | null>(null);
-  const label = ACCOUNT_PURPOSE_LABELS[purpose];
+  const [error, setError] = useState(false);
+  const label = getInvestmentLabel("accountPurpose", purpose, language);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setError(null);
+    setError(false); setOverview(null); setIsAdmin(false);
     void loadAccountPurposeOverview({ purpose, currency: preferences.preferredCurrency, accountId, from, to })
       .then((data) => { if (active) { setOverview(data.overview); setIsAdmin(data.user.role === "admin"); } })
-      .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "加载失败，请稍后重试。"); })
+      .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [purpose, preferences.preferredCurrency, accountId, from, to]);
@@ -38,22 +42,22 @@ export function AccountPurposePage({ purpose, embedded = false }: { purpose: "da
   const accounts = overview?.balances.map((item) => item.account) ?? [];
   return <section>
     <header className="page-header">
-      <div>{embedded ? <h2>账户收支</h2> : <PageTitle route={`/${purpose === "education" ? "education" : "daily-expense"}`}>{label}</PageTitle>}<p>查看账户余额和手动录入的入金、出金记录。</p></div>
-      <button className="primary-button" type="button" onClick={() => observeAsync((() => navigate("/transactions"))())}>{isAdmin ? "管理交易" : "查看交易"}</button>
+      <div>{embedded ? <h2>{t("activity")}</h2> : <PageTitle route={`/${purpose === "education" ? "education" : "daily-expense"}`}>{label}</PageTitle>}<p>{t("activityHelp")}</p></div>
+      <button className="primary-button" type="button" onClick={() => observeAsync((() => navigate("/transactions"))())}>{isAdmin ? t("manageActivity") : t("viewActivity")}</button>
     </header>
     <div className="filter-bar">
-      <label>账户<select value={accountId} onChange={(event) => change("accountId", event.target.value)}><option value="">全部账户</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-      <label>开始日期<input type="date" value={from} onChange={(event) => change("from", event.target.value)} /></label>
-      <label>结束日期<input type="date" value={to} onChange={(event) => change("to", event.target.value)} /></label>
+      <label>{t("account")}<select value={accountId} onChange={(event) => change("accountId", event.target.value)}><option value="">{t("allAccounts")}</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+      <label>{t("startDate")}<input type="date" value={from} onChange={(event) => change("from", event.target.value)} /></label>
+      <label>{t("endDate")}<input type="date" value={to} onChange={(event) => change("to", event.target.value)} /></label>
     </div>
-    {error ? <p className="form-error">{error}</p> : null}
-    {loading ? <p role="status">加载中…</p> : null}
-    <div className="table-wrap"><table><thead><tr><th>账户</th><th>基准货币</th><th className="numeric-cell">当前余额</th></tr></thead><tbody>
-      {overview?.balances.length ? overview.balances.filter(({ account }) => !accountId || account.id === accountId).map(({ account, balance, currency }) => <tr key={account.id}><td>{account.name}</td><td>{account.baseCurrency}</td><td className="numeric-cell">{balance === null ? "--" : `${currency} ${formatDisplayAmount(balance)}`}</td></tr>) : <tr><td colSpan={3}>{loading ? "正在加载账户…" : `暂无${label}账户。`}</td></tr>}
+    {error ? <p className="form-error">{t("loadFailed")}</p> : null}
+    {loading ? <p role="status">{t("loading")}</p> : null}
+    <div className="table-wrap"><table><thead><tr><th>{t("account")}</th><th>{t("amountCurrency")}</th><th className="numeric-cell">{t("currentCash")}</th></tr></thead><tbody>
+      {overview?.balances.length ? overview.balances.filter(({ account }) => !accountId || account.id === accountId).map(({ account, balance, currency, native }) => <tr key={account.id}><td>{account.name}</td><td>{native?.map(n => <div key={n.currency}>{n.currency} {n.quantity}</div>) ?? account.baseCurrency}</td><td className="numeric-cell">{balance === null ? "--" : `${currency} ${formatDisplayAmount(balance)}`}</td></tr>) : <tr><td colSpan={3}>{loading ? t("loading") : t("noAccount")}</td></tr>}
     </tbody></table></div>
-    <h2>入金与出金</h2>
-    <div className="table-wrap"><table><thead><tr><th>日期</th><th>账户</th><th>类型</th><th>币种</th><th className="numeric-cell">金额</th><th>备注</th></tr></thead><tbody>
-      {overview?.flows.length ? overview.flows.map((flow) => <tr key={flow.id}><td>{flow.tradeDate}</td><td>{accounts.find((account) => account.id === flow.accountId)?.name ?? "-"}</td><td>{flow.transactionType === "deposit" ? "入金" : "出金"}</td><td>{flow.currency}</td><td className="numeric-cell">{formatDisplayAmount(flow.grossAmount ?? "0")}</td><td>{flow.notes ?? "-"}</td></tr>) : <tr><td colSpan={6}>暂无入金或出金记录。</td></tr>}
+    <h2>{t("title")}</h2>
+    <div className="table-wrap"><table><thead><tr><th>{t("tradeDate")}</th><th>{t("account")}</th><th>{t("type")}</th><th>{t("currency")}</th><th className="numeric-cell">{t("amount")}</th><th>{t("notes")}</th></tr></thead><tbody>
+      {overview?.flows.length ? overview.flows.map((flow) => <tr key={flow.id}><td>{flow.tradeDate}</td><td>{accounts.find((account) => account.id === flow.accountId)?.name ?? "-"}</td><td>{flow.movementKind ? t(flow.movementKind) : getInvestmentLabel("transactionType", flow.transactionType, language)} {flow.transactionType === "fee" && t("fee")}</td><td>{flow.currency}</td><td className="numeric-cell">{flow.transactionType === "deposit" ? "+" : "−"}{formatDisplayAmount(flow.grossAmount ?? flow.fee)}</td><td>{flow.notes ?? "-"}</td></tr>) : <tr><td colSpan={6}>{t("emptyActivity")}</td></tr>}
     </tbody></table></div>
   </section>;
 }

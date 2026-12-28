@@ -1,5 +1,9 @@
 # Roadmap
 
+## Bank cash and transfers
+
+[Issue #162](plans/2026-12-28-bank-cash-transfers.md) is implemented and checked locally. The [TEST database migration](releases/2026-12-28-test-cash-movements.md) passed verification. Application delivery is tracked separately. Authenticated acceptance is deferred.
+
 ## Observed market sessions
 
 Short-interval probes found different cache behavior. Independent upstream publication remains unverified. Local snapshot writers, price recovery and repair consume effective listed evidence. Joint fund publication dates, Foundation lateness and Kernel manual availability now use the same session decisions locally. Maintenance now exposes dated diagnostics, revision-guarded administrator actions and separate comparison and activation modes locally. The migration leaves the switch unset. The user waived authenticated visual acceptance for #161 and accepted API checks for warning conditions. Environment-specific scheduled evidence remains pending.

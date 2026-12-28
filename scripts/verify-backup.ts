@@ -39,6 +39,13 @@ async function main(): Promise<void> {
 function restoreRows(payload: LedgerBackupPayload) { return prepareLedgerRestoreRows(payload, []); }
 
 function removeApplicationIdentities(payload: LedgerBackupPayload): void {
+ if (payload.manifest.version < 20) {
+   for (const name of ["cash_movements","cash_movement_requests"] as const) {
+     delete (payload.tables as Partial<LedgerBackupRows>)[name];
+     payload.manifest.tables = payload.manifest.tables.filter(t => t.name !== name);
+     payload.manifest.tableOrder = payload.manifest.tableOrder.filter(n => n !== name);
+   }
+ }
  if (payload.manifest.version < 19) {
    for (const t of SESSION_TABLES) delete (payload.tables as Partial<LedgerBackupRows>)[t.name];
    payload.manifest.tables = payload.manifest.tables.filter(t => !SESSION_TABLES.some(s => s.name === t.name));
@@ -72,7 +79,7 @@ async function runSelfTests(): Promise<void> {
   const rows = sampleBackupRows();
   const groupRows = {...rows, instruments:[{id:'security',active:true,underlying_exchange:null,price_publication_lag:0,asset_type:'stock'},{id:'cash',active:true,underlying_exchange:null,price_publication_lag:0,asset_type:'cash'}], investment_groups:[{id:'group',name:'科技',name_key:'科技'}], investment_group_members:[{group_id:'group',instrument_id:'security'}],resource_revisions:[{scope_key:'investment_groups',revision:'9007199254740993'}]};
   const grouped=createLedgerBackupObject({environment:'synthetic',generatedAt:'2026-11-06T00:00:00Z',rows:groupRows});
-  assert.equal(grouped.payload.manifest.version, 19);
+  assert.equal(grouped.payload.manifest.version, 20);
   const groupedRestored=restoreRows(grouped.payload);
   assert.deepEqual(groupedRestored.investment_group_members,groupRows.investment_group_members);
   assert.deepEqual(groupedRestored.resource_revisions,groupRows.resource_revisions);
@@ -95,7 +102,7 @@ async function runSelfTests(): Promise<void> {
   // Rebuild checksums through the existing rehash fixture below for historical payloads.
 
   Object.assign(legacyActivity.tables.instruments[0] as object,{asset_type:'pie_fund'});
-  assert.equal(backupObject.payload.manifest.version, 19);
+  assert.equal(backupObject.payload.manifest.version, 20);
   const exactRows = { ...rows, transactions: [{ gross_amount: "12345678901234.123456", price: "0", tax: null }] };
   const exact = createLedgerBackupObject({ environment: "test", generatedAt: "2026-10-31T00:00:00Z", rows: exactRows });
   assert.equal((restoreRows(JSON.parse(gunzipSync(exact.body).toString("utf8"))).transactions[0] as Record<string, unknown>).gross_amount, "12345678901234.123456");
@@ -110,6 +117,12 @@ async function runSelfTests(): Promise<void> {
     payload.manifest.payloadChecksumSha256 = hash({ manifest, tables: payload.tables });
     payload.manifest.fileChecksumSha256 = hash({ manifest: { ...manifest, payloadChecksumSha256: payload.manifest.payloadChecksumSha256 }, tables: payload.tables });
   };
+  const v19=structuredClone(grouped.payload);
+  v19.manifest.version=19;
+  v19.manifest.migrationHighWaterMark="20261227030000_market_sessions";
+  rehash(v19);
+  assert.deepEqual(restoreRows(v19).cash_movements,[]);
+  assert.deepEqual(restoreRows(v19).cash_movement_requests,[]);
   const old = structuredClone(grouped.payload);
   old.manifest.version = 18;
   old.manifest.migrationHighWaterMark = "20261226090000_kernel_foundation";

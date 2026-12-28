@@ -1,5 +1,11 @@
 # Backup And Restore
 
+## Cash movement format 20
+
+Require [paired movements](../../supabase/migrations/20261228010000_cash_movements.sql) and exporter marker _cash_movements=paired-v1. Check bank and brokerage purpose, bank securities, all non-bank cash and settlement history, currency instruments and openings independently in each environment before enforcement. Stop on discrepancies for a separate decision. Keep writes contained until API, web, jobs and recovery tooling support this format. Older exporters omit headers and receipts.
+
+Validate historical checksums before filling absent cash_movements and cash_movement_requests with empty arrays. Restore identities, accounts and instruments first, then headers and receipts before transactions in one deferred transaction. Preserve deleted-operation receipts. Reject incomplete groups and verify exact re-export with the disposable full-restore fixture. After new-format data use a compatible forward fix or authorized recovery.
+
 ## Observed sessions format 19
 
 The local format requires [the session migration](../../supabase/migrations/20261227030000_market_sessions.sql) and exporter marker `_market_sessions=revisions-v1`. Restore application identities and instruments before the policy, ordered decision revisions, current pointers and dated gap revisions. Preserve original venue dates, comparison versions, partial activity dates, actor references and pending work. Reject broken revision chains, stale pointers and orphan references. Verify original checksums for older formats, then initialize all four absent tables empty. Never infer a switch or historical decision during restore.

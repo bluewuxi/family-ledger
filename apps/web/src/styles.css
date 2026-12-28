@@ -911,6 +911,16 @@ textarea {
   cursor: not-allowed;
 }
 
+#movement .bank-cash-balance-panel {
+  display: grid;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+#movement label, #movement select { min-width: 0; }
+@media (max-width: 540px) {
+  #movement.transaction-form { grid-template-columns: minmax(0, 1fr); }
+}
+
 .bank-cash-balance-panel {
   display: flex;
   flex-wrap: wrap;

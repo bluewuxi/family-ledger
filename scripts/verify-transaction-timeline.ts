@@ -51,4 +51,11 @@ const microsecondHistory = [
 ] as InvestmentTransaction[];
 assert.equal(calculateHoldings(microsecondHistory, [{id: "a", name: "Account"}] as InvestmentAccount[], instruments)[0].costAmount,
   null, "Holdings uses the same normalized chronological order as mutation validation");
+const debit:InvestmentTransaction={...row("d","2026-01-03","withdrawal","9"),movementId:"pair",movementRole:"debit",transactionSource:"movement"};
+const fee:InvestmentTransaction={...debit,id:"f",movementRole:"fee",transactionType:"fee",grossAmount:null,fee:"1"};
+assert.deepEqual(check([],[fee,deposit,debit]),[]);
+assert.equal(check([deposit,debit,fee],[debit,fee])[0].requestedAmount,"10");
+assert.equal(check([],[deposit,debit,fee,{...buy,tradeDate:"2026-01-04"}])[0].transactionId,buy.id);
+const large="100000000000000000000";
+assert.equal(check([],[{...deposit,grossAmount:large},{...debit,grossAmount:large},fee])[0].deficit,"1");
 console.log("Transaction timeline verification: success");

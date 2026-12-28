@@ -1,3 +1,4 @@
+import {cashMovement} from "../services/cashMovementService";
 import { investmentGroupRoute } from "./investmentGroupRoutes";
 import { parseApiErrorDetails } from "@family-ledger/shared";
 import { authRoute } from "./authRoutes";
@@ -125,6 +126,16 @@ const routes: Record<string, RouteHandler> = {
   "GET /transactions/balances": async (event) => {
     await requireRole(event, "viewer");
     return success(await getTransactionBalances());
+  },
+  "POST /cash-movements/preview": async event => {
+    const user = await requireRole(event, "admin");
+    const key = Object.entries(event.headers ?? {}).find(([name]) => name.toLowerCase() === "idempotency-key")?.[1];
+    return success(await cashMovement(key ? "lookup" : "preview", user.id, parseJsonBody(event), undefined, key));
+  },
+  "POST /cash-movements": async event => {
+    const user = await requireRole(event, "admin");
+    const key = Object.entries(event.headers ?? {}).find(([name]) => name.toLowerCase() === "idempotency-key")?.[1];
+    return success(await cashMovement("create", user.id, parseJsonBody(event), undefined, key), 201);
   },
   "POST /transactions": async (event) => {
     const user = await requireRole(event, "admin");
@@ -368,6 +379,20 @@ const dynamicRoutes: Array<{
     }
   },
   {
+    method:"PUT",
+    pattern:/^\/cash-movements\/(?<id>[^/]+)$/,
+    handler:async(event,params)=>{
+      const user=await requireRole(event,"admin");
+      return success(await cashMovement("update",user.id,parseJsonBody(event),params.id));
+    }
+  },{
+    method:"DELETE",
+    pattern:/^\/cash-movements\/(?<id>[^/]+)$/,
+    handler:async(event,params)=>{
+      const user=await requireRole(event,"admin");
+      return success(await cashMovement("delete",user.id,{expectedVersion:Number(event.queryStringParameters?.expectedVersion)},params.id));
+    }
+  },{
     method: "PUT",
     pattern: /^\/transactions\/(?<id>[^/]+)$/,
     handler: async (event, params) => {

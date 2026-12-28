@@ -1,3 +1,4 @@
+import { eligibleCash, fixedPurpose } from "@family-ledger/shared";
 import { describeUiError, translateUiError, type UiErrorDescriptor } from "../i18n/uiErrors";
 import { i18n } from "../i18n/instance";
 import { getInvestmentLabel } from "../i18n/investmentLabels";
@@ -16,7 +17,7 @@ import {
   CURRENCY_CODES,
   MARKET_REGIONS,
   SNAPSHOT_DISPLAY_CURRENCIES,
-  getLocalDateString,
+  getAppBusinessDate,
   type AccountType,
   type AccountPurpose,
   type AuthenticatedUser,
@@ -96,7 +97,7 @@ interface OpeningEntryFormRow {
 
 type DrawerMode = "create" | "view" | "modify";
 
-const today = getLocalDateString();
+
 
 const emptyForm: AccountFormState = {
   name: "",
@@ -144,7 +145,7 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
   const [drawerMode, setDrawerMode] = useState<DrawerMode>("create");
   const [drawerOpen, setDrawerOpen] = useState(createOnly);
   const [includeOpeningAssets, setIncludeOpeningAssets] = useState(false);
-  const [openingTradeDate, setOpeningTradeDate] = useState(today);
+  const [openingTradeDate, setOpeningTradeDate] = useState(getAppBusinessDate());
   const [openingRows, setOpeningRows] = useState<OpeningEntryFormRow[]>(() => [emptyOpeningRow()]);
   const [extraPassword, setExtraPassword] = useState("");
   const [revealedTradingPassword, setRevealedTradingPassword] = useState<string | null>(null);
@@ -153,7 +154,7 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
   const [passwordError, setPasswordError] = useState<UiErrorDescriptor | null>(null);
   const [expandedAccountId, setExpandedAccountId] = useState<string | null>(null);
 
-  const renderedError = error === null ? null : typeof error === "string" ? error === "partialCreated" ? a("partialCreated", { succeeded: openingProgress.current.succeeded, remaining: openingProgress.current.total - openingProgress.current.succeeded }) : a(error) : translateUiError(error, language);
+  const renderedError = error === null ? null : typeof error === "string" ? error === "partialCreated" ? a("partialCreated", { succeeded: openingProgress.current.succeeded, remaining: openingProgress.current.total - openingProgress.current.succeeded }) + " " + openingRows.slice(openingProgress.current.succeeded).map(row=>instruments.find(i=>i.id===row.instrumentId)?.shortName).join(", ") : a(error) : translateUiError(error, language);
   const isAdmin = user?.role === "admin";
   const fallbackSnapshotCurrency = toSnapshotDisplayCurrency(preferences.preferredCurrency);
   const formTitle = drawerMode === "create" ? a("create") : drawerMode === "modify" ? a("editAccount") : a("details");
@@ -209,6 +210,10 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
       return;
     }
 
+    if(editingAccountId && accounts.find(a=>a.id===editingAccountId)?.purpose!==form.purpose &&
+        !window.confirm(a("purposeHistory"))) return;
+    if(includeOpeningAssets && openingRows.some(row=>!row.instrumentId || !row.grossAmount.trim() ||
+      !openingOptions(form).some(i=>i.id===row.instrumentId))) { setError("openingRequired");return; }
     setSaving(true);
     setError(null);
     setPasswordError(null);
@@ -269,7 +274,7 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
     const created: InvestmentTransaction[] = [];
 
     for (const payload of payloads) {
-      const data = await apiPost<TransactionResponse>("/transactions", payload);
+      const data = await apiPost<TransactionResponse>("/transactions", payload, openingRows[openingProgress.current.succeeded].id);
       created.push(data.transaction);
       openingProgress.current.succeeded++;
     }
@@ -365,8 +370,24 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
   function resetDrawerForm() {
     setForm(emptyForm);
     setIncludeOpeningAssets(false);
-    setOpeningTradeDate(today);
+    setOpeningTradeDate(getAppBusinessDate());
     setOpeningRows([emptyOpeningRow()]);
+  }
+
+  function openingOptions(values: typeof form) {
+    const cash = eligibleCash(values, instruments);
+    return instruments.filter(i => i.active !== false && (i.assetType === "cash" ? cash.includes(i) : values.accountType !== "bank"));
+  }
+
+  function changeAccountType(accountType: AccountType, baseCurrency = form.baseCurrency) {
+    const next = {...form,accountType,baseCurrency,purpose:fixedPurpose(accountType) ?? form.purpose};
+    const options = openingOptions(next);
+    const invalid = openingRows.filter(row => row.instrumentId && !options.some(i => i.id === row.instrumentId));
+    if (invalid.length) {
+      if (!window.confirm(a("discardIncompatible"))) return;
+      setOpeningRows(openingRows.map(row => invalid.includes(row) ? emptyOpeningRow() : row));
+    }
+    setForm(next);
   }
 
   function updateOpeningRow(id: string, patch: Partial<OpeningEntryFormRow>) {
@@ -627,7 +648,7 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
             {a("accountType")}
             <select
               value={form.accountType}
-              onChange={(event) => setForm({ ...form, accountType: event.target.value as AccountType })}
+              onChange={(event) => changeAccountType(event.target.value as AccountType)}
               disabled={isDrawerReadOnly}
             >
               {ACCOUNT_TYPES.map((accountType) => (
@@ -641,10 +662,11 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
           <label>
 
             {a("purpose")}
+            {form.accountType === "bank" && <small>{a("bankHelp")}</small>}
             <select
               value={form.purpose}
               onChange={(event) => setForm({ ...form, purpose: event.target.value as AccountPurpose })}
-              disabled={isDrawerReadOnly}
+              disabled={isDrawerReadOnly || !!fixedPurpose(form.accountType)}
             >
               {ACCOUNT_PURPOSES.filter(purpose => purpose !== "education").map((purpose) => (
                 <option key={purpose} value={purpose}>{getInvestmentLabel("accountPurpose", purpose, language)}</option>
@@ -657,7 +679,7 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
             {a("baseCurrency")}
             <select
               value={form.baseCurrency}
-              onChange={(event) => setForm({ ...form, baseCurrency: event.target.value as CurrencyCode })}
+              onChange={(event) => changeAccountType(form.accountType,event.target.value as CurrencyCode)}
               disabled={isDrawerReadOnly}
             >
               {CURRENCY_CODES.map((currency) => (
@@ -807,7 +829,7 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
                         required
                       >
                         <option value="">{a("selectInstrument")}</option>
-                        {instruments.filter(item => item.active !== false).map((item) => (
+                        {openingOptions(form).filter(i => i.assetType !== "cash" || !openingRows.some(other => other.id !== row.id && other.instrumentId === i.id)).map((item) => (
                           <option key={item.id} value={item.id}>
                             {formatInstrument(item)}
                           </option>

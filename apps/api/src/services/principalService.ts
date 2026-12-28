@@ -163,3 +163,13 @@ function fxRateKey(currency: CurrencyCode, rateDate: string): string {
 }
 
 function uniqueValues<T>(values: T[]): T[] { return [...new Set(values)]; }
+
+// Cancel internal transfers only after selecting the authorized reporting accounts.
+export function principalRows(rows: InvestmentTransaction[], aggregate = true) {
+  const flows = rows.filter(t => t.transactionSource !== "generated_cash_leg" &&
+    ["opening_position", "opening_balance", "deposit", "withdrawal"].includes(t.transactionType));
+  if (!aggregate) return flows;
+  const credits = new Set(flows.filter(t => t.movementRole === "credit").map(t => t.movementId));
+  const internal = new Set(flows.filter(t => t.movementRole === "debit" && credits.has(t.movementId)).map(t => t.movementId));
+  return flows.filter(t => !t.movementId || !internal.has(t.movementId));
+}

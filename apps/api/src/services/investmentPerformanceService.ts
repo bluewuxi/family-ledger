@@ -1,12 +1,11 @@
+import { principalRows } from "./principalService";
 import Decimal from "decimal.js";
 import type { ExchangeRateRecord, InvestmentPerformance, InvestmentTransaction, SnapshotDisplayCurrency } from "@family-ledger/shared";
 import { listExactValuationRatesToUsdForDates } from "../repositories/fxRateRepository";
 import { calculatePrincipalPoints, getRequiredPrincipalFxCurrencies, toPrincipalEvent } from "./principalService";
 
 export function selectPrincipalTransactions(transactions: InvestmentTransaction[], businessDate: string): InvestmentTransaction[] {
-  return transactions.filter((transaction) => transaction.tradeDate <= businessDate &&
-    transaction.transactionSource === "manual" &&
-    ["opening_position", "opening_balance", "deposit", "withdrawal"].includes(transaction.transactionType))
+  return principalRows(transactions.filter(t => t.tradeDate <= businessDate))
     .sort((left, right) => left.tradeDate.localeCompare(right.tradeDate));
 }
 

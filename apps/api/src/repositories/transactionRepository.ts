@@ -1,3 +1,5 @@
+import Decimal from "decimal.js";
+import type { CashMovement } from "@family-ledger/shared";
 import { scopeAccountQuery } from "../auth/accountAccessContext";
 import { logDependencyError } from "../utils/errorLogging";
 import type {
@@ -16,6 +18,8 @@ import { getSupabaseAdmin } from "../db/supabaseServer";
 import { readAllRows } from "./readAllRows";
 
 export interface TransactionListFilters {
+  kind?: string;
+  currency?:string;
   excludeEducation?: boolean;
   sortBy?: TransactionSortBy;
   sortDirection?: TransactionSortDirection;
@@ -52,6 +56,9 @@ interface InvestmentTransactionRow {
   tax: string | number;
   currency: InvestmentTransaction["currency"];
   adjustment_direction: InvestmentTransaction["adjustmentDirection"];
+  movement_id?: string | null;
+  movement_role?: InvestmentTransaction["movementRole"];
+  cash_movements?: {kind:CashMovement["kind"];version:number;notes:string|null} | null;
   transaction_source: TransactionSource;
   linked_transaction_id: string | null;
   settlement_currency: InvestmentTransaction["settlementCurrency"];
@@ -100,6 +107,7 @@ async function transactionQuery(input: TransactionListFilters, exactCount = fals
   if (input.purpose) query = query.eq("investment_accounts.purpose", input.purpose);
   if (input.excludeEducation) query = query.neq("investment_accounts.purpose", "education");
 
+  if (input.currency) query = query.eq("currency",input.currency);
   if (input.from) {
     query = query.gte("trade_date", input.from);
   }
@@ -128,10 +136,19 @@ async function transactionQuery(input: TransactionListFilters, exactCount = fals
 }
 
 export async function listTransactionPage(input: TransactionListFilters & { limit: number; offset: number }) {
-  const { query } = await transactionQuery(input, true);
-  const { data, error, count } = await query.range(input.offset, input.offset + input.limit - 1);
-  if (error) { logDependencyError("transactionRepository.listTransactionPage", error, []); throw new Error("Failed to list transactions."); }
-  return { items: (data as unknown as InvestmentTransactionRow[]).map(mapTransactionRow), total: count ?? 0 };
+  if (!input.kind && (input.excludeCashInstruments || (input.transactionType && !["deposit","withdrawal","fee"].includes(input.transactionType)))) {
+    const { query } = await transactionQuery(input, true);
+    const { data, error, count } = await query.range(input.offset, input.offset + input.limit - 1);
+    if (error) throw new Error("Failed to list transactions.");
+    return { items: (data as unknown as InvestmentTransactionRow[]).map(mapTransactionRow), total: count ?? 0 };
+  }
+  const {limit,offset,...filters} = input;
+  const matches = await listTransactions(filters);
+  const filtered = input.accountId || input.instrumentId || input.purpose || input.currency || input.transactionType || input.transactionTypes;
+  const visible = filtered && matches.some(t => t.movementId)
+    ? await listTransactions({ from: input.from, to: input.to, excludeEducation: true }) : matches;
+  const items = groupMovements(matches,visible,input.kind);
+  return {items:items.slice(offset,offset+limit),total:items.length};
 }
 
 export async function listTransactions(input: TransactionListFilters = {}): Promise<InvestmentTransaction[]> {
@@ -161,7 +178,7 @@ export async function listManualPrincipalTransactionsUntil(tradeDate: string, pu
     to: tradeDate, purpose,
     transactionTypes: ["opening_position", "opening_balance", "deposit", "withdrawal"]
   });
-  return rows.filter((row) => row.transactionSource === "manual").reverse();
+  return rows.filter((row) => row.transactionSource !== "generated_cash_leg").reverse();
 }
 
 export async function findTransactionById(id: string): Promise<InvestmentTransaction | null> {
@@ -305,17 +322,17 @@ const transactionSelect = [
   "transaction_type",
   "trade_date",
   "settlement_date",
-  "quantity",
-  "price",
-  "gross_amount",
-  "fee",
-  "tax",
+  "quantity::text",
+  "price::text",
+  "gross_amount::text",
+  "fee::text",
+  "tax::text",
   "currency",
   "adjustment_direction",
-  "transaction_source",
+  "transaction_source","movement_id","movement_role","cash_movements(kind,version,notes)",
   "linked_transaction_id",
   "settlement_currency",
-  "settlement_amount",
+  "settlement_amount::text",
   "notes",
   "created_by_user_id",
   "updated_by_user_id",
@@ -329,7 +346,7 @@ const transactionSelectWithInnerInstrument = transactionSelect.replace(
 );
 
 function mapTransactionRow(row: InvestmentTransactionRow): InvestmentTransaction {
-  return {
+  const result: InvestmentTransaction = {
     id: row.id,
     accountId: row.account_id,
     instrumentId: row.instrument_id,
@@ -343,11 +360,12 @@ function mapTransactionRow(row: InvestmentTransactionRow): InvestmentTransaction
     quantity: row.quantity == null ? null : String(row.quantity),
     price: row.price == null ? null : String(row.price),
     grossAmount: row.gross_amount == null ? null : String(row.gross_amount),
-    fee: String(row.fee),
-    tax: String(row.tax),
+    fee: /^0(?:\.0+)?$/.test(String(row.fee)) ? "0" : String(row.fee),
+    tax: /^0(?:\.0+)?$/.test(String(row.tax)) ? "0" : String(row.tax),
     currency: row.currency,
     adjustmentDirection: row.adjustment_direction,
     transactionSource: row.transaction_source,
+    ...(row.cash_movements ? {movementKind:row.cash_movements.kind}:{}),
     linkedTransactionId: row.linked_transaction_id,
     settlementCurrency: row.settlement_currency,
     settlementAmount: row.settlement_amount == null ? null : String(row.settlement_amount),
@@ -357,6 +375,12 @@ function mapTransactionRow(row: InvestmentTransactionRow): InvestmentTransaction
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
+  // Internal linkage must never serialize from a raw single-account read.
+  if (row.movement_id) Object.defineProperties(result,{
+    movementId:{value:row.movement_id},movementRole:{value:row.movement_role},
+    header:{value:row.cash_movements}
+  });
+  return result;
 }
 
 export function toTransactionRow(input: CreateInvestmentTransactionInput) {
@@ -496,4 +520,56 @@ export async function listGeneratedCashLegs(parentIds: string[]): Promise<Invest
     .eq("transaction_source", "generated_cash_leg").in("linked_transaction_id", parentIds);
   if (error) { logDependencyError("transactionRepository.listGeneratedCashLegs", error, []); throw new Error("Failed to list linked cash transactions."); }
   return (data as unknown as InvestmentTransactionRow[]).map(mapTransactionRow);
+}
+
+export function groupMovements(matches: InvestmentTransaction[], visible: InvestmentTransaction[], kind?: string) {
+  const groups = new Map<string, InvestmentTransaction[]>();
+  for (const row of visible) {
+    if (!row.movementId) continue;
+    const group = groups.get(row.movementId) ?? [];
+    group.push(row);
+    groups.set(row.movementId, group);
+  }
+  const seen = new Set<string>();
+  const results: InvestmentTransaction[] = [];
+  for (const item of matches) {
+    const id = item.movementId;
+    if (!id) { if (!kind) results.push(item); continue; }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const group = groups.get(id) ?? [];
+    const d = group.find(t => t.movementRole === "debit");
+    const c = group.find(t => t.movementRole === "credit");
+    const f = group.find(t => t.movementRole === "fee");
+    const h = (item as InvestmentTransaction & { header?: InvestmentTransactionRow["cash_movements"] }).header;
+    if (!group.some(t => t.id === item.id) || group.some(t =>
+      (t as InvestmentTransaction & { header?: InvestmentTransactionRow["cash_movements"] }).header?.version !== h?.version)) {
+      throw new ApiRequestError("CONFLICT", "Movement changed during read.", 409);
+    }
+    if (kind && h?.kind !== kind) continue;
+    if (!d || !c || !h) {
+      const local = d ?? c;
+      if (local) results.push({ ...local, fee: f?.fee ?? "0" });
+      continue;
+    }
+    const movement: CashMovement = {
+      id, kind: h.kind, version: h.version, notes: h.notes, tradeDate: d.tradeDate,
+      sourceAccountId: d.accountId, destinationAccountId: c.accountId, sourceCurrency: d.currency, destinationCurrency: c.currency,
+      amount: d.grossAmount!, receipt: c.grossAmount!, fee: f?.fee ?? "0", rate: new Decimal(c.grossAmount!).div(d.grossAmount!).toFixed()
+    };
+    results.push({ ...(item.movementRole === "fee" ? d : item), id, notes: h.notes, movement });
+  }
+  return results;
+}
+
+export async function movementRpc(params: Record<string, unknown>): Promise<CashMovement | null> {
+  const db = await getSupabaseAdmin();
+  const { data, error } = await db.rpc("write_cash_movement", params);
+  if (error) {
+    if (error.code === "42501") throw new ApiRequestError("FORBIDDEN", "Administrator required.", 403);
+    if (error.code === "40001") throw new ApiRequestError("CONFLICT", "Refresh and review the movement.", 409);
+    if (error.code === "23514") throw new ApiRequestError("VALIDATION_ERROR", "Invalid movement.", 400);
+    throw new ApiRequestError("INTERNAL_ERROR", "Check movement history before retrying.", 500);
+  }
+  return data as CashMovement | null;
 }

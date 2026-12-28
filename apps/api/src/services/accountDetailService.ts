@@ -1,3 +1,5 @@
+import {eligibleCash} from "@family-ledger/shared";
+import { principalRows } from "./principalService";
 import { getNextQuoteRefreshAt } from "./priceAcquisitionService";
 import { getInvestmentPerformance, completeInvestmentPerformance } from "./investmentPerformanceService";
 import { refreshDashboardQuotes } from "./dashboardService";
@@ -70,8 +72,8 @@ export async function getAccountDetail(input: {
     timed("account.snapshots", () => listAccountSnapshotTrendRows({ accountId, currency: reportingCurrency, from: earliestDate, to: valuationBusinessDate, order: "asc" }))
   ]);
   const accounts = [account];
-  const performanceRequest = () => getInvestmentPerformance({ totalAssets: null, transactions, currency: reportingCurrency, businessDate: valuationBusinessDate });
-  const trendRequest = () => buildAccountTrend({ accountId, currency: reportingCurrency, range: trendRange, today: valuationBusinessDate, rows: trendRows, transactions });
+  const performanceRequest = () => getInvestmentPerformance({ totalAssets: null, transactions:account.accountType==="bank"?[]:transactions, currency: reportingCurrency, businessDate: valuationBusinessDate });
+  const trendRequest = () => buildAccountTrend({ accountId, currency: reportingCurrency, range: trendRange, today: valuationBusinessDate, rows: trendRows, transactions:account.accountType==="bank"?undefined:transactions });
   const accountTransactions = transactions.filter((transaction) => transaction.accountId === accountId);
   const preliminaryHoldings = calculateHoldings(transactions, accounts, instruments)
     .filter((holding) => holding.accountId === accountId);
@@ -97,13 +99,18 @@ export async function getAccountDetail(input: {
   const valuation = calculateHoldingsValuation(holdings, prices, fxRates, reportingCurrency, quotes);
   const investmentPerformance = completeInvestmentPerformance(preliminaryPerformance, valuation.totalMarketValue);
   const warnings = collectAccountWarnings(valuation.holdings, valuation.warnings, trendRows.filter(row => trend.points.some(point => point.snapshotDate === row.snapshotDate)).flatMap(row => row.warnings.map(warning => ({ ...warning, date: row.snapshotDate ?? undefined }))), investmentPerformance.warnings);
+  const cashBalances=buildCashBalances(valuation.holdings);
+  if (account.accountType==="bank") for (const i of eligibleCash(account,instruments)) {
+    if(!cashBalances.some(c=>c.instrumentId===i.id)) cashBalances.push({instrumentId:i.id,instrumentSymbol:i.symbol,
+      instrumentName:i.name,instrumentShortName:i.shortName,currency:i.currency,balance:"0",marketValue:"0",holdingWarnings:[],valuationWarnings:[]});
+  }
   const recentTransactions = buildRecentTransactions(accountTransactions, recentLimit);
   const latestSnapshot = trend.points
     .filter((point): point is AccountDetailSnapshotPoint & { snapshotDate: string } => point.snapshotDate !== null)
     .sort((left, right) => right.snapshotDate.localeCompare(left.snapshotDate))[0] ?? null;
 
   return {
-    quoteRefreshWarnings, investmentPerformance, nextRefreshAt: await getNextQuoteRefreshAt(holdings, instruments, quotes, now), valuedAt: now.toISOString(), warnings,
+    quoteRefreshWarnings, investmentPerformance:account.accountType==="bank"?undefined:investmentPerformance, nextRefreshAt: await getNextQuoteRefreshAt(holdings, instruments, quotes, now), valuedAt: now.toISOString(), warnings,
     reportingCurrency,
     account,
     currentValue: {
@@ -112,11 +119,11 @@ export async function getAccountDetail(input: {
       nonCashMarketValue: sumValuedHoldings(valuation.holdings, (holding) => holding.assetType !== "cash"),
       unrealizedGain: valuation.totalUnrealizedGain,
       holdingCount: valuation.holdings.filter((holding) => holding.assetType !== "cash").length,
-      cashBalanceCount: valuation.holdings.filter((holding) => holding.assetType === "cash").length,
+      cashBalanceCount: cashBalances.length,
       valuationBusinessDate
     },
     holdings: valuation.holdings,
-    cashBalances: buildCashBalances(valuation.holdings),
+    cashBalances,
     recentTransactions,
     trend,
     latestSnapshot,
@@ -143,7 +150,7 @@ export async function buildAccountTrend(input: {
       order: "asc"
     });
   if (input.transactions) {
-    const principalTransactions = input.transactions.filter(transaction => transaction.transactionSource === "manual" && ["opening_position", "opening_balance", "deposit", "withdrawal"].includes(transaction.transactionType));
+    const principalTransactions = principalRows(input.transactions);
     const portfolioTrend = await buildPortfolioTrend({ currency: input.currency, range: input.range, today: rangeEnd,
       snapshots: rows.map(toPortfolioSnapshotSummary), principalTransactions });
     return { range: input.range, rangeStart: portfolioTrend.summary.rangeStart, rangeEnd, currency: input.currency,

@@ -83,6 +83,7 @@ export function AccountDetailPage() {
       .finally(() => { if (active) setTrendLoading(false); });
     return () => { active = false; };
   }, [accountId, detail, reportingCurrency, trendRange]);
+  const bank=detail?.account.accountType==="bank";
   const chartDetail = detail ? { ...detail, trend: selectedTrend ?? detail.trend } : null;
 
   useEffect(() => {
@@ -103,7 +104,7 @@ return (
       <header className="page-header account-header holding-detail-header account-detail-header">
         <div>
           <PageBackLink to="/accounts" label={a("investmentAccounts")} />
-          <PageTitle route="/accounts">{a("performance")}</PageTitle>
+          <PageTitle route="/accounts">{bank?a("accountInfo"):a("performance")}</PageTitle>
           <p>
             {detail
               ? `${detail.account.name} · ${detail.account.broker ?? a("noBroker")} · ${getInvestmentLabel("marketRegion", detail.account.marketRegion, language)}`
@@ -149,14 +150,14 @@ return (
           <div className="metric-grid holdings-metrics account-detail-metrics">
             <MetricCard label={a("currentTotal")} currency={activeCurrency} value={formatNullableAmount(detail.currentValue.marketValue, language)} />
             <MetricCard label={a("cash")} currency={activeCurrency} value={formatNullableAmount(detail.currentValue.cashMarketValue, language)} />
-            <MetricCard label={a("noncash")} currency={activeCurrency} value={formatNullableAmount(detail.currentValue.nonCashMarketValue, language)} />
+            {!bank && <><MetricCard label={a("noncash")} currency={activeCurrency} value={formatNullableAmount(detail.currentValue.nonCashMarketValue, language)} />
             <MetricCard
               label={a("investmentProfit")}
               currency={activeCurrency}
               value={formatNullableSignedAmount(detail.investmentPerformance?.investmentProfit ?? null, language)}
               toneClass={signedToneClass(detail.investmentPerformance?.investmentProfit ?? null, preferences.gainColorScheme, 3)}
             />
-            <MetricCard label={a("holdingCount")} value={String(detail.currentValue.holdingCount)} />
+            <MetricCard label={a("holdingCount")} value={String(detail.currentValue.holdingCount)} /></>}
             <MetricCard label={a("latestSnapshotDate")} value={formatCalendarDate(detail.latestSnapshot?.snapshotDate ?? null, "--", language)} />
           </div>
 
@@ -190,11 +191,11 @@ return (
             </select>
           </label>
               </div>
-              <div className="trend-tabs" role="tablist" aria-label={a("trend")}>
+              {!bank && <div className="trend-tabs" role="tablist" aria-label={a("trend")}>
                 {(["profit", "assets"] as const).map(view => <button type="button" role="tab" aria-selected={trendView === view} key={view} onClick={() => setTrendView(view)} onKeyDown={event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) { event.preventDefault(); const next = event.key === "Home" ? "profit" : event.key === "End" ? "assets" : view === "profit" ? "assets" : "profit"; setTrendView(next); event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[next === "profit" ? 0 : 1]?.focus(); } }} tabIndex={trendView === view ? 0 : -1}>{view === "profit" ? a("periodProfit") : a("assetTrend")}</button>)}
-              </div>
+              </div>}
               {trendError ? <p className="form-error">{translateUiError(trendError, language)}</p> : null}
-              {trendLoading ? <LoadingBlock label={a("loadingTrend")} /> : chartDetail ? <AccountTrendChart detail={chartDetail} view={trendView} gainColorScheme={preferences.gainColorScheme} /> : null}
+              {trendLoading ? <LoadingBlock label={a("loadingTrend")} /> : chartDetail ? <AccountTrendChart detail={chartDetail} view={bank?"assets":trendView} gainColorScheme={preferences.gainColorScheme} /> : null}
             </article>
 
             <article className="flow-card holding-detail-panel">
@@ -210,7 +211,9 @@ return (
             </article>
           </section>
 
-          <section className="flow-card holding-detail-panel">
+          {bank ? <section className="flow-card holding-detail-panel"><h2>{a("cash")}</h2>
+            <dl className="detail-list">{detail.cashBalances.map(c=><DetailRow key={c.instrumentId} label={c.currency} value={c.balance}/>)}</dl>
+          </section> : <section className="flow-card holding-detail-panel">
             <div className="holding-detail-section-header">
               <h2>{a("currentHoldings")}</h2>
               <span>{detail.holdings.length}  {a("items")}</span>
@@ -261,7 +264,7 @@ return (
                 </tbody>
               </table>
             </div>
-          </section>
+          </section>}
 
           <section>
             <article className="flow-card holding-detail-panel">
@@ -289,7 +292,7 @@ return (
                       detail.recentTransactions.map((row) => (
                         <tr key={row.transaction.id}>
                           <td>{formatCalendarDate(row.transaction.tradeDate, "-", language)}</td>
-                          <td>{getInvestmentLabel("transactionType", row.transaction.transactionType, language)}</td>
+                          <td>{row.transaction.movementKind && i18n.getFixedT(language,"transactions")(row.transaction.movementKind)} {getInvestmentLabel("transactionType", row.transaction.transactionType, language)}</td>
                           <td>{formatTransactionInstrument(row.transaction)}</td>
                           <td className="numeric-cell">{formatTransactionAmount(row.transaction, language)}</td>
                           <td>{row.linkedCashLeg ? formatTransactionAmount(row.linkedCashLeg, language) : "-"}</td>
@@ -390,7 +393,7 @@ function formatTransactionInstrument(transaction: AccountDetailSummary["recentTr
 function formatTransactionAmount(transaction: AccountDetailSummary["recentTransactions"][number]["transaction"], language: UiLanguage = "zh-CN"): string {
   const displayLocale = getDisplayLocale(language);
   if (transaction.grossAmount) {
-    return `${transaction.currency} ${formatDisplayAmount(transaction.grossAmount, displayLocale)}`;
+    return `${transaction.transactionType==="withdrawal"?"−":""}${transaction.currency} ${formatDisplayAmount(transaction.grossAmount, displayLocale)}`;
   }
 
   if (transaction.fee !== "0") {

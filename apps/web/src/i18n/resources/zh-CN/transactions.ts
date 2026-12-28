@@ -1,4 +1,11 @@
 export default {
+  movementKind:"划转类型",activity:"账户收支",activityHelp:"查看账户余额、入金、出金、转账和换汇记录。",
+  manageActivity:"管理交易",viewActivity:"查看交易",emptyActivity:"暂无交易记录。",noAccount:"暂无账户。",currentCash:"当前余额",loadFailed:"无法加载账户收支。",
+  transfer:"现金转账", exchange:"账户换汇", sourceAccount:"转出账户", destinationAccount:"转入账户",
+  receivedCurrency:"收款币种", receipt:"实际到账金额", afterMovement:"入账后余额",
+  staleMovement:"账本已变更，请刷新并核对后再保存。",
+  invalidMovement:"请检查金额、币种和 {{date}} 的可用余额。",
+  noIntersection:"没有可用币种，请选择其他账户或先记录银行换汇。",
   "createTitle": "新增交易记录",
   "editTitle": "编辑交易记录",
   "detailTitle": "交易记录详情",

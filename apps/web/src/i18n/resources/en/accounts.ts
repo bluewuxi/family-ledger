@@ -2,6 +2,8 @@ export default {
   "create": "Create account",
   "editAccount": "Edit account",
   "details": "Account details",
+  purposeHistory:"Changing purpose changes which historical investment reports include this account. Continue?",
+  bankHelp: "Bank balances are excluded from investment assets.", discardIncompatible: "Discard incompatible opening rows?",
   "partialCreated": "The account was created. Confirmed opening records: {{succeeded}}; remaining or unconfirmed: {{remaining}}. Return to account management and check transactions. Do not create the account again.",
   "chooseInstrument": "Choose an investment instrument.",
   "openingRequired": "Enter at least one opening asset.",

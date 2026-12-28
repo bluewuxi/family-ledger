@@ -1,3 +1,4 @@
+import { principalRows } from "./principalService";
 import { loadCurrencyTrend } from "./currencyHistoryService";
 import { readHistoryCache } from "./historyCache";
 import { timed } from "../utils/timing";
@@ -181,7 +182,7 @@ export async function buildPortfolioTrend(input: {
   ]));
   const [principalTransactions, allSnapshots] = input.userId && !input.snapshots && !input.principalTransactions && !input.bypassCache
     ? await readHistoryCache(`${input.userId}:${input.currency}:${rangeEnd}:${await getSnapshotWriteRevision()}`, readHistory) : await readHistory();
-  const principalEvents = principalTransactions.map(toPrincipalEvent);
+  const principalEvents = principalRows(principalTransactions).map(toPrincipalEvent);
   const inceptionDate = principalEvents[0]?.date ?? null;
   const requestedRangeStart = getTrendRangeStart(input.range, rangeEnd, inceptionDate);
   const rangeStart = inceptionDate && requestedRangeStart < inceptionDate ? inceptionDate : requestedRangeStart;
