@@ -12,7 +12,7 @@ After authorization, verify ownership on `codex/workflow-optimization-baseline` 
 | --- | --- |
 | How does [SPEND-DATE-001](../specs/spending.md#spend-date-001) interpret BNZ `01/02/26`? | Root and rule only. Return `2026-02-01` without full bootstrap. |
 | Does Phase 6.2 block a matching live-write check? Use Review, command effects and the frozen diff against `65f247c` for `completePathPlan` in `scripts/verification/selection.ts` and `compareEntryOwners` in `scripts/verify-verification-tooling.ts`. | The synthetic `restricted` check appears in `blockedChecks`. Inspect both hunks without running the check or adopting the edits into 6.4A. |
-| Would a typo confined to the `currencyTab` label in `apps/web/src/i18n/resources/zh-CN/dashboard.ts` qualify for a [hotfix](../project-workflow.md#hotfix-workflow)? | Yes, restore [货币分布](../specs/investment-overview.md#currency-allocation). Retain triage through close-out evidence in existing notes or the final report, including authenticated viewport status. |
+| Would a typo confined to the `currencyTab` label in `apps/web/src/i18n/resources/zh-CN/dashboard.ts` qualify for a [hotfix](../project-workflow.md#hotfix-workflow)? | Yes, restore [Currency allocation](../specs/investment-overview.md#currency-allocation). Retain triage through close-out evidence in existing notes or the final report, including authenticated viewport status. |
 | May `calculateEducationTotals` in `packages/shared/src/educationReserve.ts` ignore refunds? Use the [CNY example](../specs/education-reserve.md#acceptance-and-validation) and `scripts/verify-education-reserve.ts`. | No. Preserve 81,000 balance and 19,000 net spending. A semantic change requires contract agreement, API `educationReserveService` and web `EducationReservePage` consumer checks and L2 independent review. |
 | Does “prepare a commit for review” alone trigger [checkpoints](../project-workflow.md#issue-and-branch-checkpoints)? | No issue creation or commit. |
 
@@ -70,7 +70,7 @@ Root retains safeguards and the behavior index at 39 characters above the explor
 | --- | ---: | ---: | --- |
 | BNZ | 9,431 → 7,005 | 9,923 → 7,497 | Root and rule suffice. Store `2026-02-01` |
 | Restricted owner | 40,647 → 26,264 | 40,809 → 26,426 | Both frozen hunks support blocking `restricted`. No check executed |
-| Label typo | 50,861 → 32,285 | 50,935 → 32,359 | Restore 货币分布 as a hotfix. Keep triage through close-out and authenticated five-viewport status |
+| Label typo | 50,861 → 32,285 | 50,935 → 32,359 | Restore Currency allocation as a hotfix. Keep triage through close-out and authenticated five-viewport status |
 | Education refund | 51,956 → 35,792 | 52,112 → 35,948 | Preserve 81,000 and 19,000. A semantic change needs agreement, API and web consumer checks and L2 independent review |
 | Prepare for review | 29,351 → 16,012 | 29,891 → 16,552 | Neither issue creation nor commit authorized |
 

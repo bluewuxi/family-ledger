@@ -28,7 +28,7 @@ Phases 1–4 have implementation evidence, but acceptance is incomplete. Read al
 
 - Languages are `zh-CN` (default) and `en`; display locales are `zh-CN` and `en-NZ`. No system detection, cross-tab synchronization or server preference.
 - Keep storage key `family-ledger.uiLanguage`; getter/read failure defaults to Chinese, write failure retains the in-memory selection; logout does not clear the choice.
-- Controls display `中文` / `English`, without flags. Product names are `金财屋` / `Family Ledger`; original artwork and user/provider/source text remain unchanged.
+- Controls display Chinese and English in their own languages, without flags. Product names are `金财屋` / `Family Ledger`; original artwork and user/provider/source text remain unchanged.
 - Switching must not reload, remount, change route/query, submit, invalidate caches, refetch ledger data or reset drafts, IDs, original revisions, pagination, pending operations or focus.
 - Preserve decimal precision, rounding, negative zero, missing values, currency, gain colors, calendar dates, viewer timezone and Shanghai 06:00 business-day semantics.
 - Use isolated transport and synthetic records for writes and secret/error scenarios. Real TEST family records are not fixtures.

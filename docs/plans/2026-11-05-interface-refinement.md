@@ -34,10 +34,10 @@ The two conversation mockups represent a dashboard and a full-page statement pre
 
 | Group | Entries in order |
 | --- | --- |
-| 概览 | 财富足迹, 月度回顾 |
-| 投资 | 持仓总览, 交易记录, 投资标的 |
-| 家庭 | 家庭收支, 账户管理 |
-| Bottom utilities | 数据维护, 设置 |
+| Overview | Wealth journey, Monthly review |
+| Investment | Holdings, Transactions, Investment instruments |
+| Family | Family cashflow, Accounts |
+| Bottom utilities | Data maintenance, Settings |
 
 Move the About entry into Settings while keeping `/about` directly accessible. Keep current route URLs and family-cashflow tab URLs. Accounts remain cross-purpose. Desktop retains collapsible navigation; mobile retains its initially closed overlay drawer. No new bottom navigation or deeply nested menu is included.
 
@@ -51,9 +51,9 @@ Move the About entry into Settings while keeping `/about` directly accessible. K
 
 ### Account-scope wording
 
-- Remove the global `可见账户合计` notice and avoid replacement banners implying that other accounts are hidden or that the user sees only part of the household.
-- Use ordinary labels such as `当前估值`, `投资盈利`, and `账户数量`. Keep the distinction between overall headline metrics and `筛选结果`.
-- For an empty authorized dataset, use neutral page-specific copy such as `暂无账户` or `暂无数据`; never reveal hidden counts, remainders or totals.
+- Remove the global `Visible account total` notice and avoid replacement banners implying that other accounts are hidden or that the user sees only part of the household.
+- Use ordinary labels such as `Current valuation`, `Lifetime investment profit`, and `Account count`. Keep the distinction between overall headline metrics and `Filtered results`.
+- For an empty authorized dataset, use neutral page-specific copy such as `No accounts yet` or `No data yet`; never reveal hidden counts, remainders or totals.
 - Preserve administrator access-management controls and all server authorization, filtered aggregates, revision invalidation and session protections. Do not delete authorization-related `/me` reads elsewhere merely because the notice is removed.
 - This explicit user request supersedes the visible-scope-label clause when implemented. Update the maintained investment and account-visibility specifications accordingly; keep their security requirements.
 
@@ -71,7 +71,7 @@ Move the About entry into Settings while keeping `/about` directly accessible. K
 - No financial formulas, valuation eligibility, quote-refresh timing, business dates, reporting currencies or provider behavior change.
 - Preserve actual snapshot dates and carried-date warnings from the current market-data recovery contract. Never replace real data quality with the mockup's unconditional green status.
 - Distribution remains securities by individual investment account plus pooled cash; do not copy the mockup's single aggregated securities row or invented asset groups.
-- Use existing spending classification labels: `收入`, `消费`, `退款/返现`, `转账/不计入`, `待确认`. The mockup's `日常支出` and `待核对` are not new domain values.
+- Use existing spending classification labels: `Income`, `Spending`, `Refunds and cashback`, `Transfer or excluded`, `Needs review`. The mockup's `Daily expenses` and `Pending verification` are not new domain values.
 - Duplicate candidates default to skipped but can be explicitly retained under the existing approval rules. Invalid rows block import; pending classification is not itself a new commit blocker. Preview creates no ledger transactions.
 - Preserve viewer/admin boundaries, original-file restrictions, sensitive-password handling, scope invalidation and URL filter semantics.
 - Keep horizontally scrollable data tables on phones. Do not replace them with cards in this scope.
@@ -141,7 +141,7 @@ Move the About entry into Settings while keeping `/about` directly accessible. K
 **Files:** `apps/web/src/App.tsx`, `pages/SpendingPage.tsx`, `components/spending/SpendingStatementsDrawer.tsx`, `lib/spendingClient.ts`, `pages/AccountsPage.tsx`; create `pages/SpendingImportPage.tsx`, `components/spending/SpendingImportWorkspace.tsx`, and `pages/AccountCreatePage.tsx` under `apps/web/src/` as needed for these responsibilities.
 
 - [x] First extract import UI/state from its drawer shell without changing requests. Keep history and attachment/undo/cancel controls accessible through the existing entry point.
-- [x] Add `/daily-expense/import` and an existing-batch route `/daily-expense/import/:statementId`. Keep active navigation on 家庭收支 and use `PageBackLink` to return to the applied spending query.
+- [x] Add `/daily-expense/import` and an existing-batch route `/daily-expense/import/:statementId`. Keep active navigation on Family cashflow and use `PageBackLink` to return to the applied spending query.
 - [x] Present upload, preview and result stages, source/account context, exact counts, duplicate/error controls, paginated table and persistent action summary. Retain encoding selection, explicit skip/duplicate decisions, original record numbers and all current bank metadata.
 - [x] Reuse existing authorized statement reads on reload/deep link. Handle missing/expired/cancelled/committed batches explicitly. Never put file bodies, signed URLs, credentials or preview decisions in URL parameters; never automatically commit after navigation.
 - [x] Guard departure with unsaved preview choices and pending operations. Preserve the server token and exact decision set for retry; show prior committed results rather than making a new batch after uncertain outcomes.

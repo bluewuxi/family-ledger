@@ -8,7 +8,7 @@ Implementation plan: [Custom investment groups](../plans/2026-11-06-investment-g
 
 ## Intent and confirmed scope
 
-Help family members understand allocation across products that represent the same index or a personally meaningful investment category. For example, QQQM, 159501, and Foundation Nasdaq-100 PIE may be assigned to one group. Names such as `美股科技` and `A股科技` are also valid. Membership is an administrator's classification, not a system-certified equivalence of investment risk, currency exposure, fees, or index tracking.
+Help family members understand allocation across products that represent the same index or a personally meaningful investment category. For example, QQQM, 159501, and Foundation Nasdaq-100 PIE may be assigned to one group. Names such as `US tech` and `China A-share tech` are also valid. Membership is an administrator's classification, not a system-certified equivalence of investment risk, currency exposure, fees, or index tracking.
 
 Confirmed decisions:
 
@@ -16,9 +16,9 @@ Confirmed decisions:
 - Each non-cash instrument belongs to zero or one group, across all its accounts.
 - Ungrouped instruments remain individual allocation rows; cash remains one pooled row.
 - Preserve instrument-level allocation alongside group allocation.
-- Replace the existing distribution heading/control with `证券分布` and `分组分布` tabs, using the dashboard's `期间盈利` / `资产趋势` interaction and styling conventions.
-- Show `管理分组` only within the group tab, at its bottom right. The explanatory text sits at the bottom left in the same footer row, vertically aligned with the button.
-- Keep the maintenance entry under `投资标的` with `证券列表` / `分组管理`; the dashboard action is a shortcut to that maintenance view.
+- Replace the existing distribution heading/control with `Security distribution` and `Group distribution` tabs, using the dashboard's `Period investment profit` / `Asset trend` interaction and styling conventions.
+- Show `Manage groups` only within the group tab, at its bottom right. The explanatory text sits at the bottom left in the same footer row, vertically aligned with the button.
+- Keep the maintenance entry under `Investment instruments` with `Securities` / `Group management`; the dashboard action is a shortcut to that maintenance view.
 - Support group creation, rename, membership changes, and deletion with the behaviors below.
 - Defer grouped historical valuation curves. Do not change daily snapshot generation, storage, eligibility, repair, or schedules.
 - Use a generic `resource_revisions` table keyed by business purpose. This feature introduces only the `investment_groups` purpose; existing revision/state mechanisms are not migrated. Evaluate suitable migrations as a separate future TODO.
@@ -56,7 +56,7 @@ For concurrency metadata, a dedicated singleton group-state table and a shared p
 
 Included: shared group definitions; admin-only maintenance; current group amounts and allocation percentages; existing reporting currencies; account-scoped reads; explicit missing-data states; backup compatibility.
 
-Excluded: historical group charts, effective-dated membership, historical regrouping, benchmark or constituent look-through, automatic index detection, preset mappings, nested groups, overlapping tags, weighted membership, target allocations, rebalancing advice, group profit/return calculations, combined quantities/unit prices/average costs, and changes to holdings tables, account charts, monthly reports, or the separate `证券账户与现金` panel.
+Excluded: historical group charts, effective-dated membership, historical regrouping, benchmark or constituent look-through, automatic index detection, preset mappings, nested groups, overlapping tags, weighted membership, target allocations, rebalancing advice, group profit/return calculations, combined quantities/unit prices/average costs, and changes to holdings tables, account charts, monthly reports, or the separate `Securities accounts and cash` panel.
 
 No new market provider, scheduled job, always-on service, RBAC model, or separate user-owned portfolios are introduced. Grouping does not change instrument identity, currency, price configuration, activity, transactions, settlement, or cost basis.
 
@@ -64,25 +64,25 @@ No new market provider, scheduled job, always-on service, RBAC model, or separat
 
 ### Dashboard
 
-1. Default to `证券分布` on a fresh dashboard mount. Preserve the selected tab while refreshing data or changing reporting currency, and when returning from group management. No new persisted user preference is required in v1 (design recommendation).
+1. Default to `Security distribution` on a fresh dashboard mount. Preserve the selected tab while refreshing data or changing reporting currency, and when returning from group management. No new persisted user preference is required in v1 (design recommendation).
 2. Both tabs use the same valuation response, reporting currency, valuation time, total assets, and warning context. Switching tabs alone performs no quote refresh and does not reload the page.
 3. Instrument distribution retains existing values and membership. Group distribution replaces member instrument rows with one group row and leaves ungrouped instruments and pooled cash visible.
 4. Use stable, namespaced row IDs for colors and keys. Rename must not change row identity. Sort available non-cash rows by descending value, then name/ID for ties; preserve existing placement conventions for cash and unavailable rows.
 5. A group row shows its name, current market value, percentage when valid, and a compact list/count of contributing instruments. Counts are distinct instruments, not account positions. Names/counts come only from authorized current holdings; do not reveal membership inferred from hidden accounts.
 6. Hide groups with no contributing current positions, while retaining them in admin maintenance. A contributing position with zero market value is not the same as no position and remains represented. With no groups configured, group distribution contains the same instrument/cash values as instrument distribution.
-7. Footer text: `占比以全部投资净资产为分母，含现金。` The admin-only `管理分组` button shares this row, right aligned. On narrow widths, text wraps inside the left column; the button stays in the right column, vertically centered. Do not create a separate lower action row or horizontal overflow.
+7. Footer text: `Percentages use total investment net assets, including cash.` The admin-only `Manage groups` button shares this row, right aligned. On narrow widths, text wraps inside the left column; the button stays in the right column, vertically centered. Do not create a separate lower action row or horizontal overflow.
 8. Viewers can use both tabs but see no management action. Loading, empty, incomplete, and failure states remain explicit. An unavailable group configuration must not silently appear as an empty configuration or a successful ungrouped result; retain the usable instrument tab and show a retryable group error.
 
 ### Group maintenance
 
-- `投资标的` exposes `证券列表` and admin-only `分组管理`. The instrument list may display the classification beside each instrument; admin classification links lead to maintenance. Viewer instrument listing remains read-only and does not gain a global membership-directory endpoint.
-- The maintenance list includes group name and configured member count, including instruments without current holdings. Select `编辑` or `新建分组` to edit name and members in a contextual editor using existing drawer/accessibility conventions. The prototype's side panel demonstrates the editing fields, not a requirement to create a new panel framework.
+- `Investment instruments` exposes `Securities` and admin-only `Group management`. The instrument list may display the classification beside each instrument; admin classification links lead to maintenance. Viewer instrument listing remains read-only and does not gain a global membership-directory endpoint.
+- The maintenance list includes group name and configured member count, including instruments without current holdings. Select `Edit` or `Create group` to edit name and members in a contextual editor using existing drawer/accessibility conventions. The prototype's side panel demonstrates the editing fields, not a requirement to create a new panel framework.
 - Names are trimmed, nonblank, and at most 32 Unicode code points. A stored normalized key (trimmed and lowercased) is unique; the API and database must use one canonical normalization implementation. Internal spaces and punctuation remain meaningful. This is a technical recommendation, not index validation.
 - All existing non-cash instruments, including inactive instruments, may be classified. Inactive status does not remove existing holdings or membership. Cash cannot be selected. If a future instrument edit would change a classified instrument to cash, reject it until membership is removed; never retain a cash membership.
 - Each member selector shows the current group. Selecting a member from another group visibly states that saving moves it; the old membership is replaced atomically. Unchecking an existing member makes it ungrouped unless reassigned in the same operation.
 - Creating an empty group is valid. Deleting a group requires confirmation that members become ungrouped; it deletes only classification records, not instruments or financial records.
 - Save name and membership together. Disable duplicate submission while pending. On validation, conflict, or dependency failure, preserve edits and show the error. Never report success or navigate away before the write succeeds. Protect meaningful unsaved changes on cancel, navigation, and drawer dismissal.
-- After saving, invalidate classification-dependent reads. Returning to the dashboard restores `分组分布` when management was entered there, and shows the saved mapping. Reuse valid quote inputs rather than forcing new market requests.
+- After saving, invalidate classification-dependent reads. Returning to the dashboard restores `Group distribution` when management was entered there, and shows the saved mapping. Reuse valid quote inputs rather than forcing new market requests.
 
 ## Calculation and availability
 
@@ -220,7 +220,7 @@ Any adopted migration requires its own scoped design, compatibility and backup r
 Use synthetic isolated fixtures with converted CNY amounts: QQQM account A 10,000 and account B 20,000; 159501 15,000; Foundation Nasdaq-100 PIE 25,000; VOO 20,000; ungrouped gold instrument 10,000; cash 10,000. Total is 110,000.
 
 - Instrument view shows QQQM 30,000, the other four individual securities, and pooled cash.
-- With the first three instruments assigned to `纳斯达克100`, group view shows 70,000 for that group, 20,000 for VOO or its assigned group, gold 10,000, and cash 10,000. The group's percentage is 63.64% before any existing display formatting.
+- With the first three instruments assigned to `Nasdaq 100`, group view shows 70,000 for that group, 20,000 for VOO or its assigned group, gold 10,000, and cash 10,000. The group's percentage is 63.64% before any existing display formatting.
 - Switching tabs leaves total assets, valuation time, original instrument amounts, headline profit, daily movement, and quotes unchanged.
 - Moving VOO into the first group makes it 90,000 and removes the now-empty old group from distribution, without changing the 110,000 total.
 - Missing one member price/FX produces a null group amount and no pie/percentages, never a 45,000 or other surviving subtotal presented as complete.
@@ -242,8 +242,8 @@ Use synthetic isolated fixtures with converted CNY amounts: QQQM account A 10,00
 
 ### Interaction and layout
 
-- `证券分布` / `分组分布` follow the dashboard trend-tab pattern. Switching has no extra quote request; report currency remains shared.
-- `管理分组` appears only for admins in group distribution. It shares the footer row with the left explanation and is aligned right without an extra row.
+- `Security distribution` / `Group distribution` follow the dashboard trend-tab pattern. Switching has no extra quote request; report currency remains shared.
+- `Manage groups` appears only for admins in group distribution. It shares the footer row with the left explanation and is aligned right without an extra row.
 - Both maintenance entry paths work. Save and return restore the group view and current classification. Unsaved-edit dismissal, failure, conflict, cancellation, and deletion confirmation behave as specified.
 - Empty/loading/error states are understandable. Keyboard navigation, focus entry/return, labeled controls, touch targets, long names, and left-text wrapping work in both themes.
 - Future authenticated acceptance must cover all five viewports and the real-user login/readiness procedure in [local testing](../local-testing.md#authenticated-browser-acceptance). The conversational mockup is not that acceptance.

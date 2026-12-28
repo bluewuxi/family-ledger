@@ -362,13 +362,13 @@ The dashboard derives holdings through the existing holdings calculation and may
 - Dashboard quote cache rows are refreshed when older than five minutes and do not replace stored market-close `instrument_prices`. If a stale cache row cannot be refreshed, the dashboard ignores it and falls back to stored closes.
 - Yahoo Finance and Eastmoney each have a six-second deadline for their quote batch with at most two concurrent upstream requests, including response-body reading. On deadline expiry, completed quotes are returned and cached; no further instruments are requested in that batch. An entirely timed-out batch returns no quotes. Instruments without a fresh quote use stored-close fallback and become eligible again after their persisted cooldown. Non-timeout HTTP and invalid-response errors are isolated per instrument; completed successful items are retained and failed items receive bounded cooldowns, including upstream Retry-After.
 - Holdings are valued internally in USD using USD-centered valuation FX rates in `exchange_rates`, then converted to the requested reporting currency.
-- `todayChange` retains its wire name; the UI labels it `本日变动`. It compares current quantities at eligible current quotes or estimated prices with the preceding stored close. Cash is excluded. Eligibility depends on data freshness and kind, not asset type: lagged fund unit prices and confirmed historical closes alone do not qualify. Prices must match the current global app business day: US/UK provider dates are the preceding calendar date, and other markets use the business date itself. Older prices and confirmed closes remain available for valuation but contribute no daily movement; weekends/holidays do not roll old movement forward. Instruments without eligible current quotes or estimates are excluded. Missing preceding closes or FX for participating instruments return unavailable daily fields. `todayChangePct = todayChange / totalAssets * 100`, using the current total investment assets in the same reporting currency, including cash and instruments excluded from the numerator. Missing/non-positive total assets return null. Never use participating instruments or their preceding values as this denominator. This is price movement, excluding cash flows and FX movement, rather than portfolio daily P&L or snapshot change.
+- `todayChange` retains its wire name; the UI labels it `Current business-day change`. It compares current quantities at eligible current quotes or estimated prices with the preceding stored close. Cash is excluded. Eligibility depends on data freshness and kind, not asset type: lagged fund unit prices and confirmed historical closes alone do not qualify. Prices must match the current global app business day: US/UK provider dates are the preceding calendar date, and other markets use the business date itself. Older prices and confirmed closes remain available for valuation but contribute no daily movement; weekends/holidays do not roll old movement forward. Instruments without eligible current quotes or estimates are excluded. Missing preceding closes or FX for participating instruments return unavailable daily fields. `todayChangePct = todayChange / totalAssets * 100`, using the current total investment assets in the same reporting currency, including cash and instruments excluded from the numerator. Missing/non-positive total assets return null. Never use participating instruments or their preceding values as this denominator. This is price movement, excluding cash flows and FX movement, rather than portfolio daily P&L or snapshot change.
 - Current market value and latest-price movement use latest valuation FX. Unrealized gain uses transaction-date USD cost basis when historical FX is available, so reported cost does not move with later FX rates.
 - `unrealizedGain` applies only to non-cash holdings with available remaining cost basis.
 - `dailyTradeCount` counts buy/sell transactions on the current app business date, excluding generated cash legs and cash instruments.
 - `accountCount` includes accounts with no non-zero holdings.
-- `allocations` drives the `证券账户与现金` chart and contains account rows plus one combined cash row.
-- `holdingAllocations` drives the `证券分布` chart. It aggregates each non-cash instrument across accounts and combines all cash holdings into one `现金` row. If any row in an aggregate has unavailable `marketValue`, the aggregate `marketValue` and `percentageOfTotal` are `null`. Percentages are `null` when `totalAssets` is `null` or zero.
+- `allocations` drives the [Securities accounts and cash](specs/ui-internationalization.md#ui-glossary) chart and contains account rows plus one combined cash row. The examples preserve the source name for cash. Use the row identifier to localize the display label.
+- `holdingAllocations` drives the `Security distribution` chart. It aggregates each non-cash instrument across accounts and combines all cash holdings into one `Cash` row. If any row in an aggregate has unavailable `marketValue`, the aggregate `marketValue` and `percentageOfTotal` are `null`. Percentages are `null` when `totalAssets` is `null` or zero.
 - `quoteFetchedAt` and `quoteDate` describe the newest dashboard quote cache row used in the response, or `null` when no dashboard quotes are available.
 
 Aggregate totals are not reported as partial values. A missing latest price or required FX rate returns `null` for all affected monetary metrics. A missing preceding close returns `null` only for daily-change fields. Unavailable cost basis returns `null` only for unrealized gain. The `warnings` array identifies the affected instrument and one of `MISSING_LATEST_PRICE`, `MISSING_PREVIOUS_PRICE`, `MISSING_FX_RATE`, or `COST_BASIS_UNAVAILABLE`. Expected NZ PIE/FundRock publication lag is not itself a warning when an older published unit price exists with `price_date <=` the valuation date.
@@ -392,7 +392,7 @@ It returns aggregate valued totals plus one non-zero row for each account and in
   "holdings": [
     {
       "accountId": "uuid",
-      "accountName": "Hatch 美股账户",
+      "accountName": "Hatch US equities account",
       "instrumentId": "uuid",
       "instrumentSymbol": "VGT",
       "instrumentName": "Vanguard Information Technology ETF",
@@ -521,15 +521,15 @@ Response data:
 
 It returns a read-only monthly family review using stored portfolio snapshots, manual ledger cash-flow records, account-level snapshot rows, buy/sell activity, cash adjustments, dividend rows, and data-quality warnings.
 
-The value bridge remains:
+The [monthly review terms](specs/ui-internationalization.md#monthly-review) follow the English UI. The value bridge remains:
 
 ```text
-资产变化 = 净投入 + 现金校准 + 估值变动
+Asset change = net principal flow + cash adjustment + valuation movement
 ```
 
-`月初资产` requires a snapshot exactly on the day before the selected month. `月末资产` requires exactly the earlier of calendar month-end and the last completed app business date. An earlier selected row retains its date but has unavailable valuation and `SNAPSHOT_DATE_MISMATCH`; it is not an initialization baseline. Transactions stop at that same closing date. `净投入` normally uses manual opening, deposit, and withdrawal transactions plus net scoped transfers in the month; generated buy/sell/dividend cash legs are excluded. `现金校准` uses manual cash `adjustment` transactions in the month, direction-aware. `估值变动` is the residual after subtracting net principal flow and cash calibration from asset change; it covers price movement, FX movement, and other valuation effects.
+`Opening assets` requires a snapshot exactly on the day before the selected month. `Closing assets` requires exactly the earlier of calendar month-end and the last completed app business date. An earlier selected row retains its date but has unavailable valuation and `SNAPSHOT_DATE_MISMATCH`; it is not an initialization baseline. Transactions stop at that same closing date. `Net principal flow` normally uses manual opening, deposit, and withdrawal transactions plus net scoped transfers in the month; generated buy/sell/dividend cash legs are excluded. `Cash adjustment` uses manual cash `adjustment` transactions in the month, direction-aware. `Valuation movement` is the residual after subtracting net principal flow and cash adjustment from asset change; it covers price movement, FX movement, and other valuation effects.
 
-Dividend transactions and `dividendSummary` are still returned for API compatibility and audit use. The web monthly review intentionally does not render a separate dividend section, so family members stay focused on `净投入`, `现金校准`, and `估值变动`. Generated dividend cash deposits are included in snapshots and therefore flow into the value bridge through `资产变化`; economically, dividends remain part of the residual `估值变动` rather than new principal.
+Dividend transactions and `dividendSummary` are still returned for API compatibility and audit use. The web monthly review intentionally does not render a separate dividend section, so family members stay focused on `Net principal flow`, `Cash adjustment`, and `Valuation movement`. Generated dividend cash deposits are included in snapshots and therefore flow into the value bridge through `Asset change`; economically, dividends remain part of the residual `Valuation movement` rather than new principal.
 
 Account changes use the union of account rows from the selected start and end snapshots plus accounts with monthly principal or cash-adjustment flow. A missing snapshot row on one side is treated as zero for display, so accounts opened or closed during the month can still be reviewed. `assetChange` is end value minus start value. `valuationMovement` is the account residual after subtracting account-level `netPrincipalFlow` and `cashAdjustmentImpact`; dividends remain part of this residual through snapshots. `valuationContributionPct` is account `valuationMovement` divided by the sum of absolute account-level `valuationMovement` values, so in-month principal changes do not inflate contribution shares. If an account row exists with unavailable market value, account-level FX is missing, the total valuation movement is unavailable, or the account-level contribution denominator is zero, the affected fields are returned as `null`.
 
@@ -547,7 +547,7 @@ Missing start/end snapshots, unavailable snapshot market values, missing opening
 
 ```json
 {
-  "familyNotes": "本月主要变化和家庭讨论结论。",
+  "familyNotes": "Key changes this month and family discussion outcomes.",
   "reviewStatus": "complete"
 }
 ```
@@ -672,7 +672,7 @@ Response data:
 }
 ```
 
-Snapshots are stored canonically in USD and converted for display using the FX rates persisted on each snapshot. Missing valuation inputs are returned as `null` rather than partial totals. The dashboard does not render a snapshot list. Data maintenance requests API comparisons so the previous persisted row remains available across page and date-filter boundaries. Do not reuse `dailyChange` or `dailyChangePct` for `较上一快照`; those fields are latest-price movement on current snapshot holdings, not cash-flow-adjusted portfolio daily P&L.
+Snapshots are stored canonically in USD and converted for display using the FX rates persisted on each snapshot. Missing valuation inputs are returned as `null` rather than partial totals. The dashboard does not render a snapshot list. Data maintenance requests API comparisons so the previous persisted row remains available across page and date-filter boundaries. Do not reuse `dailyChange` or `dailyChangePct` for `Change from previous snapshot`; those fields are latest-price movement on current snapshot holdings, not cash-flow-adjusted portfolio daily P&L.
 
 Trend `portfolioValue` points normally use every stored daily snapshot in the selected range so the value curve remains faithful to daily data. Long ranges also retain all stored snapshot dates; hover selection in the dashboard does not thin the curve data. `totalInvestment` is calculated from manual opening positions, opening balances, deposits, withdrawals and net scoped transfers; generated trade cash legs and income/fee/tax/adjustment transactions are excluded. Principal events use exact trade-date valuation FX. If required FX is missing, `totalInvestment` and `currentTotalInvestment` are returned as `null` and `summary.warnings` includes `MISSING_PRINCIPAL_FX_RATE`; this should be fixed as a data issue rather than hidden with fallback FX.
 
@@ -689,13 +689,13 @@ Create request:
 
 ```json
 {
-  "name": "Hatch 美股账户",
+  "name": "Hatch US equities account",
   "broker": "Hatch",
   "accountType": "brokerage",
   "baseCurrency": "USD",
   "marketRegion": "US",
-  "notes": "可选备注",
-  "tradingInfo": "App 安装方式、登录入口和操作提示"
+  "notes": "Optional notes",
+  "tradingInfo": "App installation, sign-in link and usage tips"
 }
 ```
 
@@ -707,13 +707,13 @@ Create/update response data:
 {
   "account": {
     "id": "uuid",
-    "name": "Hatch 美股账户",
+    "name": "Hatch US equities account",
     "broker": "Hatch",
     "accountType": "brokerage",
     "baseCurrency": "USD",
     "marketRegion": "US",
-    "notes": "可选备注",
-    "tradingInfo": "App 安装方式、登录入口和操作提示",
+    "notes": "Optional notes",
+    "tradingInfo": "App installation, sign-in link and usage tips",
     "createdByUserId": "uuid",
     "updatedByUserId": "uuid",
     "createdAt": "2026-05-22T00:00:00.000Z",
@@ -920,7 +920,7 @@ Opening position request:
   "quantity": "8",
   "grossAmount": "120.00",
   "currency": "USD",
-  "notes": "期初持仓"
+  "notes": "Opening position"
 }
 ```
 
@@ -934,7 +934,7 @@ Opening cash balance request:
   "tradeDate": "2026-01-01",
   "grossAmount": "250.00",
   "currency": "USD",
-  "notes": "期初余额"
+  "notes": "Opening balance"
 }
 ```
 

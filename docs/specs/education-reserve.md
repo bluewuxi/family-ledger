@@ -16,12 +16,12 @@ API DTOs are maintained in [API](../api.md), persistence in [data model](../data
 
 ## UI
 
-Use one 家庭收支 navigation entry with three tabs for daily transactions, education activity, and shared querying. Reuse filters, record tables, amount formatting, drawers, pagination, and empty/loading states.
+Use one [Family cashflow](ui-internationalization.md#ui-glossary) navigation entry with three tabs for daily transactions, education activity, and shared querying. Reuse filters, record tables, amount formatting, drawers, pagination, and empty/loading states.
 
-- Education: show `剩余教育储备` and `累计教育支出` by currency, followed by records. Support manual opening balance, contribution, expense, refund, withdrawal, and currency exchange.
-- Expense categories: tuition (`学费`), accommodation (`住宿费`), living allowance (`生活费`), and other (`其他`). Living allowances count as used education funds when transferred to the student; do not also count the student's downstream purchases.
+- Education: show `Remaining education reserve` and `Lifetime net education spending` by currency, followed by records. Support manual opening balance, contribution, expense, refund, withdrawal, and currency exchange.
+- Expense categories: tuition, accommodation, living allowance, and other. Living allowances count as used education funds when transferred to the student; do not also count the student's downstream purchases.
 - Daily: retain existing CSV/PDF import, classification, tags, and charts.
-- Shared record/report view: the 收支查询 tab within 家庭收支 provides 收支范围 buttons for 全部, 日常, and 教育. Keep this distinct from transaction classification and expense category. Preserve each tab's filters in the URL and apply them to pagination and every summary/chart.
+- Shared record/report view: the Cashflow report tab within Family cashflow provides Cashflow scope buttons for All, Daily, and Education. Keep this distinct from transaction classification and expense category. Preserve each tab's filters in the URL and apply them to pagination and every summary/chart.
 - Current balance and lifetime education spending remain clearly labeled. Date filters affect records and a separately labeled period spending summary, not the meaning of current balance.
 - Mobile controls stack with 44px minimum tap targets. Tables remain horizontally scrollable.
 
@@ -55,3 +55,20 @@ For a combined activity view, normalize DTOs with `domain`, `sourceId`, date, cu
 - Existing CSV imports, duplicate detection, undo, attachments, and daily classifications remain functional.
 - Run focused education, spending, purpose-read-path, backup, and time-policy verification as applicable, followed by `corepack pnpm typecheck` and `corepack pnpm build`.
 - Verify UI at the [five required viewports](../local-testing.md#authenticated-browser-acceptance). For authenticated browser checks, offer verification and wait for the user to log in and confirm readiness as required by AGENTS.md.
+
+## UI glossary
+
+See the [shared UI glossary](ui-internationalization.md#ui-glossary) for navigation and actions.
+
+| English | Simplified Chinese |
+| --- | --- |
+| Remaining education reserve | 剩余教育储备 |
+| Lifetime net education spending | 累计教育支出 |
+| Tuition | 学费 |
+| Accommodation | 住宿费 |
+| Living allowance | 生活费 |
+| Other | 其他 |
+| Cashflow scope | 收支范围 |
+| All | 全部 |
+| Daily | 日常 |
+| Education | 教育 |

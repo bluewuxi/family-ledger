@@ -102,8 +102,8 @@
 **Files:** Modify `apps/web/src/pages/SettingsPage.tsx`, `lib/apiClient.ts`, `lib/authContext.tsx`, `lib/readCache.ts`, affected account/holdings/dashboard/cashflow/maintenance page components found in Task 1; create `apps/web/src/components/AccountAccessEditor.tsx` and `apps/web/verify-account-access-client.ts`.
 
 - [x] Add client fixtures for user change, scope revision change, stale responses arriving after invalidation, empty scope, and demotion payload defaults. Register `verify:account-access-client`; demonstrate failure before implementing state handling.
-- [x] Add grouped `全部账户`/`指定账户` selection with empty-scope support and fixed admin all-access display. Save whole configurations with revisions and show conflicts. Demotion warning must state all existing/future accounts remain visible unless narrowed.
-- [x] Mark calculated views `可见账户合计`; use `暂无可访问账户` for no account access. Hide viewer original-download controls while retaining authorized parsed rows, counterparties, and shared reviews. Avoid showing full-family totals briefly during loading.
+- [x] Add grouped `All accounts`/`Selected accounts` selection with empty-scope support and fixed admin all-access display. Save whole configurations with revisions and show conflicts. Demotion warning must state all existing/future accounts remain visible unless narrowed.
+- [x] Mark calculated views `Visible account total`; use `No accessible accounts` for no account access. Hide viewer original-download controls while retaining authorized parsed rows, counterparties, and shared reviews. Avoid showing full-family totals briefly during loading.
 - [x] Invalidate private UI caches and removed details on detected revision change; use a user/revision generation guard to discard older in-flight responses. Reload affected totals. Do not promise server-pushed screen erasure.
 - [x] Run client fixtures, `verify:loading`, and `verify:family-cashflow-ui`. Follow [frontend guidelines](../frontend-guidelines.md); actual authenticated visual acceptance is Task 8 and requires user login.
 

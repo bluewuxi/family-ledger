@@ -62,7 +62,7 @@ Example for the proposed TEST boundary: if December 23 is the last eligible pric
 
 ## Instrument configuration
 
-Use `mutual_fund` (场外基金) for funds valued from published unit prices or their approved daily estimates. Retire `pie_fund` from the active type list. Listed shares and exchange-traded funds retain `stock` and `etf`. A fund's underlying listing does not turn the fund itself into a listed security.
+Use `mutual_fund` (Off-exchange fund) for funds valued from published unit prices or their approved daily estimates. Retire `pie_fund` from the active type list. Listed shares and exchange-traded funds retain `stock` and `etf`. A fund's underlying listing does not turn the fund itself into a listed security.
 
 The user confirmed four `pie_fund` rows and zero `mutual_fund` rows in each of PROD and TEST. Recheck counts and identities per environment before conversion. Under that condition, rename the stored type in place and tighten `instruments_asset_type_check`. Preserve IDs, group memberships, transactions, prices, anchors and snapshot history. No merging of instruments, new PIE flag or tax inference is required. The new type alone cannot identify PIE status for future products.
 

@@ -34,7 +34,7 @@ Shared coverage is explicit: shell navigation/brand/footer, document titles, loa
 
 - Language IDs `zh-CN` and `en`; display locales `zh-CN` and `en-NZ`; Chinese default and browser-local persistence independent of account/logout.
 - Keep Phase 1's exact Vite DEV + loopback gate (`localhost`, `127.0.0.1`, `[::1]`). Public builds remain Chinese even with stored English. No deployment/env/auth configuration change.
-- Offer `中文` / `English` controls at login and in the shell only inside that gate. Retain the partial-translation notice. No public release switch before Phase 5.
+- Offer Chinese and English controls labelled in their own languages at login and in the shell only inside that gate. Retain the partial-translation notice. No public release switch before Phase 5.
 - Switching preserves route/query, drafts, selected IDs, page/filter state, open overlays, focus, pending operations and session. It must cause zero additional ledger/auth requests, cache invalidations, form submits or automatic retries.
 - Preserve source/user names, instrument names, original artwork and stable IDs. Preserve Chinese business wording, formulas, order, currency, gain colors, permissions and date semantics.
 - Complete sentences and typed semantic keys; plain `{{identifier}}` interpolation only. No raw `error.message` translation, HTML interpolation or arbitrary server error text in migrated surfaces.

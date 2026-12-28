@@ -28,7 +28,7 @@ This is a cross-layer change of moderate-to-large scope. Most effort is in compl
 | History | A grant exposes all history of that resource. Current grants determine both current and historical results; no date-limited grants. |
 | Education | The existing logical multi-currency reserve is one grantable resource, not separate bank accounts or currencies. |
 | Unauthorized resource | Omit from lists; direct account or child-resource access returns a consistent not-found response without confirming existence. |
-| Empty scope | Show `暂无可访问账户`; return empty scoped results without family totals or counts. |
+| Empty scope | Show `No accessible accounts`; return empty scoped results without family totals or counts. |
 
 Existing authentication, active-role checks, temporary-password session restrictions, and viewer exceptions remain in force. Access scope never grants an operation forbidden by role. Account trading-password reveal requires both account access and the existing extra-password gate.
 
@@ -79,7 +79,7 @@ The system will not infer and redact arbitrary account references embedded in us
 
 ## Settings experience
 
-Extend existing user management with `全部账户` and `指定账户`. Group selection by ledger accounts, daily spending accounts, and education reserve; preserve domain distinctions even when names coincide. Explain that all-account scope includes future accounts and that selected scope does not. Show administrator scope as fixed all-account access.
+Extend existing user management with `All accounts` and `Selected accounts`. Group selection by ledger accounts, daily spending accounts, and education reserve; preserve domain distinctions even when names coincide. Explain that all-account scope includes future accounts and that selected scope does not. Show administrator scope as fixed all-account access.
 
 Allow an empty selection with an explicit explanation. Save the complete configuration in one operation, report stale-edit conflicts, and show success only after server confirmation. Account access controls do not imply editing rights. Follow existing Simplified Chinese labels, accessibility, and mobile guidelines; final layout is left to implementation.
 

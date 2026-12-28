@@ -10,33 +10,9 @@ Ordinary builds support the browser-local language choice. Development diagnosti
 
 Bundle nested string resources in namespaces `common`, `format`, `preview`, `auth`, `navigation`, `errors`, `investmentGroups`, `investment`, `dashboard`, `holdings`, `monthlyReview`, `accounts`, `instruments`, `transactions`; use typed semantic camelCase keys, complete sentences, safe text interpolation and Chinese fallback. Raw-resource verification, independent of fallback, checks shape, symmetric semantic keys, non-empty strings, parameter sets and cardinal plural categories from `Intl.PluralRules`. Plural families require locale-specific suffixes; optional `_zero` has matching parameters. Context/ordinal variants are unsupported. Only plain `{{identifier}}` interpolation is supported in Phase 1 resources; formatted, unescaped, dotted-path and malformed tokens fail validation instead of being ignored.
 
-`common.productName` is `金财屋` / `Family Ledger`. Self-language controls always read `中文` / `English`, without flags. Format sentences:
+`common.productName` is `金财屋` / `Family Ledger`. Use language names in their own language, without flags. See the [UI glossary](#ui-glossary) for labels and format strings.
 
-| Key | Parameters | Chinese | English |
-| --- | --- | --- | --- |
-| `format.localTimeNote` | value | `{{value}}（本地时间）` | `{{value}} (local time)` |
-| `format.businessDayCountdown` | date, duration | `交易日 {{date}} 将于 {{duration}} 结束` | `Business day {{date}} ends in {{duration}}` |
-| `format.hoursMinutes` | hours, minutes (zero-padded) | `{{hours}}小时 {{minutes}}分` | `{{hours}}h {{minutes}}m` |
-
-## Financial glossary
-
-The glossary identifies the metrics independently of individual resource namespaces. Scope and formulas follow [investment](investment-overview.md), [API](../api.md#dashboard-read-api), and [data model](../data-model.md#financial-values).
-
-| Chinese label | English term | Metric identity | Definition and owner |
-| --- | --- | --- | --- |
-| 总资产 | Total assets | portfolio.totalAssets | Current scoped investment valuation including pooled cash; [API](../api.md#dashboard-read-api) |
-| 资产净值 | Net assets | trend.netAssets | Valued investment assets on the trend date; [investment](investment-overview.md#dashboard-composition-and-trends) |
-| 累计净投入 | Cumulative net investment | trend.cumulativeNetInvestment | Manual openings/deposits minus withdrawals at exact transaction-date FX; internal flows cancel; [investment](investment-overview.md#portfolio-performance) |
-| 投资盈利 | Lifetime investment profit | portfolio.lifetimeInvestmentProfit | Current investment net assets minus all manual net investment, including closed-position effects; [investment](investment-overview.md#portfolio-performance) |
-| 投资收益 | Account investment profit | account.investmentProfit | Account total assets minus account cumulative net investment, not allocated to positions; [investment](investment-overview.md#account-detail) |
-| 期间盈利 | Period investment profit | trend.periodInvestmentProfit | Change in assets minus net investment from the first valid period point; no period return percentage; [investment](investment-overview.md#dashboard-composition-and-trends) |
-| 未实现盈亏 | Unrealized gain/loss | position.unrealizedGainLoss | Non-cash holding valuation minus available carrying cost; [data model](../data-model.md#derived-holdings) |
-| 最新变动 / 本日变动 | Latest change / Current business-day change | position.latestChange / portfolio.businessDayChange | Preserve context-specific wording; dashboard is eligible current-price movement at current quantities, excluding cash/FX flows; [API](../api.md#dashboard-read-api) |
-| 可用现金 | Available cash | account.availableCash | Available native/reporting cash balances in the relevant account scope; [investment](investment-overview.md#account-detail) |
-| 价格 | Price | position.price | Native-currency price with provider/exchange date; [data model](../data-model.md#market-data-foundation) |
-| 数量 | Quantity | position.quantity | Ledger holding quantity, not a monetary amount; [data model](../data-model.md#financial-values) |
-| 汇率 | Exchange rate | valuation.exchangeRate | Explicit currency-pair valuation conversion, independent of language; [data model](../data-model.md#market-data-foundation) |
-| 估值日期 | Valuation date | valuation.date | Calendar date of valuation, distinct from acquisition instant; [time policy](../time-policy.md) |
+See the [financial glossary](#financial-glossary) for metric identities and definitions.
 
 ## Formatting and callers
 
@@ -72,13 +48,7 @@ Pilot delete/conflict-reload confirmations use a native modal dialog with reacti
 
 Language changes preserve stable routes/queries, component keys, original revisions, drafts, selection, pending actions and open currency menus. Ordinary overlays have no local language entry; their text and errors remain globally reactive without weakening focus containment. Caller-supplied shared-control labels and source names remain owned by their workflows.
 
-| Chinese | English | Resource owner |
-| --- | --- | --- |
-| 分组管理 | Group management | investmentGroups.groups |
-| 配置成员数 | Configured members | investmentGroups.count (configured directory count, admin only) |
-| 成员证券 | Member securities | investmentGroups.members |
-| 未分组 | Ungrouped | investmentGroups.ungrouped |
-| 重新加载并检查 | Reload and review | investmentGroups.reload |
+See [investment group labels](#investment-group-labels) for resource ownership.
 
 ## Phase 3 investment coverage
 
@@ -113,3 +83,100 @@ English count-sensitive warnings, group members, pagination and import confirmat
 Router titles derive from explicit display language and current session state. Guest login/recovery routes keep their titles using the router’s case-insensitive/trailing-slash matching semantics; otherwise a forced-password session takes precedence over any protected path, including unknown paths. Ordinary unknown routes retain product-only titles. Bootstrap failure retains independent title ownership outside AuthProvider.
 
 Deterministic cashflow validation uses the reason-only [API contract](../api.md#response-contract) and context-specific semantic errors. Amount format/sign, date/range, currency, classification, account format/suffix and education type/category/positive amount/exchange currency identify corrective action. Reasons for fields absent from the active form are ignored; malformed legacy month filters and category filters retain safe filter guidance. Generic row failures do not imply an account identity lock; ambiguous account failures only mention possible restrictions. Legacy/unknown/unrelated details retain localized fallback and unknown-outcome guidance. No arbitrary server text is rendered.
+
+## UI glossary
+
+| English | Simplified Chinese |
+| --- | --- |
+| Overview | 概览 |
+| Wealth journey | 财富足迹 |
+| Monthly review | 月度回顾 |
+| Investment | 投资 |
+| Holdings | 持仓总览 |
+| Transactions | 交易记录 |
+| Investment instruments | 投资标的 |
+| Family | 家庭 |
+| Family cashflow | 家庭收支 |
+| Daily transactions | 日常交易 |
+| Education activity | 教育收支 |
+| Cashflow report | 收支查询 |
+| Accounts | 账户管理 |
+| Data maintenance | 数据维护 |
+| Settings | 设置 |
+| About | 关于 |
+| Log in | 登录 |
+| Forgot password? | 忘记密码？ |
+| Change login password | 修改登录密码 |
+| Refresh users | 刷新用户 |
+| Filtered results | 筛选结果 |
+| Search | 查询 |
+| Reset | 重置 |
+| Next | 下一步 |
+| Confirm creation | 确认创建 |
+| Securities accounts and cash | 证券账户与现金 |
+| Security distribution | 证券分布 |
+| Group distribution | 分组分布 |
+| Currency allocation | 货币分布 |
+| Manage groups | 管理分组 |
+| Securities | 证券列表 |
+| Asset trend | 资产趋势 |
+| Asset snapshots | 资产快照 |
+
+### Investment group labels
+
+| Chinese | English | Resource owner |
+| --- | --- | --- |
+| 分组管理 | Group management | investmentGroups.groups |
+| 配置成员数 | Configured members | investmentGroups.count (configured directory count, admin only) |
+| 成员证券 | Member securities | investmentGroups.members |
+| 未分组 | Ungrouped | investmentGroups.ungrouped |
+| 重新加载并检查 | Reload and review | investmentGroups.reload |
+
+### Language and format strings
+
+| Language | Menu label |
+| --- | --- |
+| English | English |
+| Chinese | 中文 |
+
+Display each language name in its own language, without flags.
+
+| Key | Parameters | Chinese | English |
+| --- | --- | --- | --- |
+| `format.localTimeNote` | value | `{{value}}（本地时间）` | `{{value}} (local time)` |
+| `format.businessDayCountdown` | date, duration | `交易日 {{date}} 将于 {{duration}} 结束` | `Business day {{date}} ends in {{duration}}` |
+| `format.hoursMinutes` | hours, minutes (zero-padded) | `{{hours}}小时 {{minutes}}分` | `{{hours}}h {{minutes}}m` |
+
+## Financial glossary
+
+The glossary identifies the metrics independently of individual resource namespaces. Scope and formulas follow [investment](investment-overview.md), [API](../api.md#dashboard-read-api), and [data model](../data-model.md#financial-values).
+
+| Chinese label | English term | Metric identity | Definition and owner |
+| --- | --- | --- | --- |
+| 总资产 | Total assets | portfolio.totalAssets | Current scoped investment valuation including pooled cash; [API](../api.md#dashboard-read-api) |
+| 资产净值 | Net assets | trend.netAssets | Valued investment assets on the trend date; [investment](investment-overview.md#dashboard-composition-and-trends) |
+| 累计净投入 | Cumulative net investment | trend.cumulativeNetInvestment | Manual openings/deposits minus withdrawals at exact transaction-date FX; internal flows cancel; [investment](investment-overview.md#portfolio-performance) |
+| 投资盈利 | Lifetime investment profit | portfolio.lifetimeInvestmentProfit | Current investment net assets minus all manual net investment, including closed-position effects; [investment](investment-overview.md#portfolio-performance) |
+| 投资收益 | Account investment profit | account.investmentProfit | Account total assets minus account cumulative net investment, not allocated to positions; [investment](investment-overview.md#account-detail) |
+| 期间盈利 | Period investment profit | trend.periodInvestmentProfit | Change in assets minus net investment from the first valid period point; no period return percentage; [investment](investment-overview.md#dashboard-composition-and-trends) |
+| 未实现盈亏 | Unrealized gain/loss | position.unrealizedGainLoss | Non-cash holding valuation minus available carrying cost; [data model](../data-model.md#derived-holdings) |
+| 最新变动 / 本日变动 | Latest change / Current business-day change | position.latestChange / portfolio.businessDayChange | Preserve context-specific wording; dashboard is eligible current-price movement at current quantities, excluding cash/FX flows; [API](../api.md#dashboard-read-api) |
+| 可用现金 | Available cash | account.availableCash | Available native/reporting cash balances in the relevant account scope; [investment](investment-overview.md#account-detail) |
+| 价格 | Price | position.price | Native-currency price with provider/exchange date; [data model](../data-model.md#market-data-foundation) |
+| 数量 | Quantity | position.quantity | Ledger holding quantity, not a monetary amount; [data model](../data-model.md#financial-values) |
+| 汇率 | Exchange rate | valuation.exchangeRate | Explicit currency-pair valuation conversion, independent of language; [data model](../data-model.md#market-data-foundation) |
+| 估值日期 | Valuation date | valuation.date | Calendar date of valuation, distinct from acquisition instant; [time policy](../time-policy.md) |
+
+### Monthly review
+
+The [monthly summary](../api.md#monthly-summary-read-api) defines the bridge. Net principal flow covers the selected month. Cumulative net investment covers the history through a trend point.
+
+| English | Simplified Chinese |
+| --- | --- |
+| Opening assets | 月初资产 |
+| Closing assets | 月末资产 |
+| Asset change | 资产变化 |
+| Net principal flow | 净投入 |
+| Cash adjustment | 现金校准 |
+| Valuation movement | 估值变动 |
+| Principal flow details | 净投入明细 |

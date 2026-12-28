@@ -37,15 +37,15 @@ Limits: 2 MiB CSV, 5,000 transaction records, 32,000 characters per CSV record a
 
 One classification controls reporting:
 
-- `income` / 收入: positive amount, included in income.
-- `spending` / 消费: negative amount, reported as positive gross spending.
-- `refund` / 退款/返现: positive amount, reduces net spending in its transaction month.
-- `excluded` / 转账/不计入: either sign, outside income/spending.
-- `review` / 待确认: either sign, outside income/spending until reviewed.
+- `income` / Income: positive amount, included in income.
+- `spending` / Spending: negative amount, reported as positive gross spending.
+- `refund` / Refunds and cashback: positive amount, reduces net spending in its transaction month.
+- `excluded` / Transfer or excluded: either sign, outside income/spending.
+- `review` / Needs review: either sign, outside income/spending until reviewed.
 
 Known CCB consumption and negative BNZ POS rows suggest spending. Explicit repayments/redemptions suggest excluded; clear interest/payroll descriptions suggest income; clear refunds suggest refund. Other movements remain review. These are suggestions and can be overridden in preview or later, individually or in bulk. No general tagging-rule editor.
 
-Money is PostgreSQL `numeric(20,6)` and decimal strings in API/backup JSON. SQL aggregates the full filtered dataset separately by account currency. Totals are income, gross spending, refunds, net spending, record count and pending count. Tag proportions use gross spending including 未分类; negative net values are not pie slices. Frontend numeric conversions are only for chart geometry/percentage presentation. Missing months are not claims of zero spending or complete coverage.
+Money is PostgreSQL `numeric(20,6)` and decimal strings in API/backup JSON. SQL aggregates the full filtered dataset separately by account currency. Totals are income, gross spending, refunds, net spending, record count and pending count. Tag proportions use gross spending including Untagged; negative net values are not pie slices. Frontend numeric conversions are only for chart geometry/percentage presentation. Missing months are not claims of zero spending or complete coverage.
 
 ## Import safety
 
@@ -88,7 +88,7 @@ Account format/currency/identity can be corrected when only draft/preview batche
 
 Each imported transaction has nullable own/counterparty account suffixes, exactly four digits. Credit exports provide the own card per row, debit exports provide the own account in the preamble and the counterparty in 对方账号, and BNZ provides both party account columns. Missing debit own account information falls back to the configured suffix; other unknown values remain null. No internal-account pairing is inferred from suffixes. Positive amounts indicate incoming funds, negative outgoing, and zero has no inferred direction.
 
-The structured metadata account columns are redacted to suffixes before persistence/API output; raw CSV/PDF sources remain private original files. Fingerprints retain the legacy algorithm using transient raw values before redaction. Literal description search and independent exact own/counterparty suffix filters affect rows, totals and charts together. Refund wording is 退款/返现; the stored refund classification value and calculations remain unchanged.
+The structured metadata account columns are redacted to suffixes before persistence/API output; raw CSV/PDF sources remain private original files. Fingerprints retain the legacy algorithm using transient raw values before redaction. Literal description search and independent exact own/counterparty suffix filters affect rows, totals and charts together. Refund wording is Refunds and cashback; the stored refund classification value and calculations remain unchanged.
 
 <a id="spend-cancel-001"></a>
 **SPEND-CANCEL-001** Pending or expired draft/preview batches can be cancelled by admins. Cancellation is idempotent and serializes with commit on account then batch locks; late preview/commit/attachment writes cannot revive a cancelled batch. A race leaves either a committed batch with the selected rows or a cancelled batch with none. Existing files remain readable; pending objects keep their existing lifecycle. History shows imported/total, skipped, rejected and surviving counts. Unparsed totals are unknown; undo preserves historical imported counts. Pagination displays current/total pages and exact record counts, including 0/0 for empty results.
@@ -101,7 +101,7 @@ CCB debit counterparty_name is stored separately from 对方户名 and displayed
 
 The import, preview, result and statement history workspace is routed at /daily-expense/import, with authorized batch restoration at /daily-expense/import/:statementId. Preserve the applied family-cashflow query on return. Upload, preview and result stages retain encoding selection, source record numbers, classification, duplicate decisions, pagination, original-file restrictions, attachments, cancellation and undo. See [import safety](#import-safety). Viewers can inspect authorized history but cannot import or mutate it.
 
-Show 文件交易日期范围 from parsed preview transactions and 本次导入交易日期范围 from saved date_from/date_to in history. These describe transaction spans, not official bank statement periods. Skipped transactions do not contribute to the committed span; all-skipped imports have no saved span.
+Show the file transaction date range from parsed preview transactions and the imported transaction date range from saved `date_from` and `date_to` in history. These describe transaction spans, not official bank statement periods. Skipped transactions do not contribute to the committed span; all-skipped imports have no saved span.
 
 Meaningful unsaved choices and pending operations guard route departure. Expired previews require re-previewing.
 
@@ -116,3 +116,16 @@ Meaningful unsaved choices and pending operations guard route departure. Expired
 Monthly income, gross spending and refunds use fixed teal, ochre and blue semantic theme roles. These roles are independent of investment gain/loss preferences and category color allocation. Axis ticks and legends use readable neutral theme text; grid, cursor, tooltip surface/border and tooltip item text use explicit theme roles. Normal tooltip/legend text targets 4.5:1, series marks target 3:1 against the surface. Tooltip content wraps within a viewport-aware width to keep long English labels and exact amounts inside narrow screens. Exact decimal tooltip values continue to come from the existing exact report payload.
 
 Tag bars retain one uniform fill, with theme-aware fill/track contrast targeting 3:1, section border, hover and visible keyboard focus. Native targets remain at least 44px, with visible names, exact amounts and percentages of gross spending. Monthly bar clicks preserve month, cleared from/to range, currency and income/spending/refund classifications; tag clicks preserve tag/untagged, currency and spending classification. Presentation, language, theme and legend do not filter or issue requests. Currency separation, missing-month coverage and refund-heavy accounting are unchanged.
+
+## UI glossary
+
+See the [shared UI glossary](ui-internationalization.md#ui-glossary) for navigation and actions.
+
+| English | Simplified Chinese |
+| --- | --- |
+| Income | 收入 |
+| Spending | 消费 |
+| Refunds and cashback | 退款/返现 |
+| Transfer or excluded | 转账/不计入 |
+| Needs review | 待确认 |
+| Untagged | 未分类 |

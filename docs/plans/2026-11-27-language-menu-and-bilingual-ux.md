@@ -42,14 +42,14 @@ Read [project workflow](../project-workflow.md), [architecture](../architecture.
 
 | Surface | Required presentation |
 | --- | --- |
-| Expanded desktop sidebar | One row in bottom utilities, above Logout: Languages icon, current `中文` or `English`, small chevron. No permanent button border or filled background; use existing warm neutral theme tokens, hover treatment and visible focus. |
+| Expanded desktop sidebar | One row in bottom utilities, above Logout: Languages icon, native name of the active language, small chevron. No permanent button border or filled background; use existing warm neutral theme tokens, hover treatment and visible focus. |
 | Collapsed desktop sidebar | One icon trigger with an accessible name and tooltip; no stacked language buttons or tiny language abbreviations. |
 | Mobile | One icon trigger on the right of the existing mobile header. Remove the duplicate sidebar language entry at the mobile breakpoint. Preserve the menu opener, brand and 44px targets without squeezing or overlap. |
 | Login, recovery/reset alias, standalone password change and startup/session failure | One menu in the panel's top-right header area, in normal layout flow. Keep back navigation and headings readable; do not absolutely position it over content. |
 | Ordinary drawers and confirmations | No language control. Text, errors and accessible labels continue to subscribe to global language. Modal focus containment, dismissal and pending/dirty protections remain intact. |
 | Long workflows | Account creation and statement import retain the shared application-shell entry. Do not add another control inside their business forms. |
 
-The menu contains exactly `中文` and `English`, displays a check for the active selection, and closes after selection. Switching is immediate and browser-local; it is independent of Settings' Save action. Do not add a Settings-only navigation requirement, another toolbar, a floating control or an account-level preference.
+The menu lists only [Chinese and English](../specs/ui-internationalization.md#language-and-format-strings) in their own languages, displays a check for the active selection, and closes after selection. Switching is immediate and browser-local; it is independent of Settings' Save action. Do not add a Settings-only navigation requirement, another toolbar, a floating control or an account-level preference.
 
 ### Global constraints
 
@@ -64,7 +64,7 @@ The menu contains exactly `中文` and `English`, displays a check for the activ
 
 ## Approaches and implementation choices
 
-The user selected a lightweight global menu after comparing direct `中文 / English` links, a compact menu and a Settings-only preference. Direct links remain simple but keep both choices visible everywhere; Settings-only reduces clutter but makes recovery from an unfamiliar language harder. The compact menu provides a consistent discoverable entry with less permanent visual weight.
+The user selected a lightweight global menu after comparing direct `Chinese / English` links, a compact menu and a Settings-only preference. Direct links remain simple but keep both choices visible everywhere; Settings-only reduces clutter but makes recovery from an unfamiliar language harder. The compact menu provides a consistent discoverable entry with less permanent visual weight.
 
 Implementation choices below are engineering proposals within that direction, not claims that the user selected a browser API:
 

@@ -26,7 +26,7 @@ Use accounts, import batches, and transactions as the primary concepts. A monthl
 - Preserve posting date, source transaction type, source time, references, card identity and additional source fields as metadata rather than mandatory user inputs. Do not derive card identity from unrelated reference numbers.
 - Remove statement month/date requirements, manual entry-completion status, original-currency/original-amount inputs, and the combination of descriptive transaction type plus `is_spending`.
 
-Proposed classification: income, spending, refund, excluded transfer/other movement, and needs review. Use Chinese labels 收入、消费、退款、转账/不计入、待确认. One classification owns report inclusion; no competing switch.
+Proposed classification: income, spending, refund, excluded transfer/other movement, and needs review. Use Simplified Chinese labels for these five classifications. One classification owns report inclusion; no competing switch.
 
 Normalize amounts to incoming/credit positive and outgoing/charge negative: debit `income - expense`, BNZ Amount unchanged, CCB credit-card booked amount negated. Credit-card credits represent liability reductions, not automatically household income. UI can show direction plus absolute amount. Use PostgreSQL numeric and decimal-string DTOs throughout.
 
@@ -72,11 +72,11 @@ Recognisable CCB consumption and BNZ POS transactions can receive spending sugge
 ## 5. Simplify the UI and add reporting
 
 - Keep the existing investment/account-flow view separate from imported household spending; do not integrate imported rows into investment calculations.
-- Provide transaction list, account management, import history/preview, and charts within 日常收支.
+- Provide transaction list, account management, import history/preview, and charts within Daily spending.
 - Default transaction columns: date, account, description, amount/currency, classification and tag. Put source details and notes in the detail drawer.
 - Support bulk classification and tagging, needs-review/untagged filters, date/account/currency/tag/search filters, and chart-to-transactions drill-down.
 - Monthly totals: income, gross spending, refunds, and net spending. Pending/excluded rows do not enter these totals; show pending counts clearly. Refunds apply in their own transaction month initially.
-- Tag ratio: gross spending only, including 未分类, with denominator stated. Show refunds and net spending separately; do not put negative tag totals into a pie chart.
+- Tag ratio: gross spending only, including Untagged, with denominator stated. Show refunds and net spending separately; do not put negative tag totals into a pie chart.
 - Keep settlement currencies separate; no FX conversion. Empty/no-import periods must not imply verified zero spending; mark the current partial month and avoid claims of complete coverage.
 - Mobile: scrollable transaction tables, drawer-based navigation, readable Chinese labels and controls at least 44px high.
 

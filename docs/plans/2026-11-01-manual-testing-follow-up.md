@@ -28,10 +28,10 @@
 | 1 | Account trends differ from dashboard charts. | Match dashboard curves, gradients, axes, legend, height, zero line, principal styling, and hover/touch presentation for both tabs; preserve account data/range/currency semantics. |
 | 2 | Latest-price cells have excessive labels. | Account detail, holdings overview, and account holdings lists show price and its trading date only. Detailed metadata remains available in holding detail. |
 | 3 | Instruments cannot be disabled independently of price automation. | Add `active`; hide inactive instruments from transaction choices and stop automatic price acquisition while preserving history. |
-| 4 | Monthly-review authorization coverage needs confirmation. | Verify all computed sections use authorized accounts. Use exactly `资产变化`, not `家庭资产变化` or `可见账户合计`, for the relevant page wording. |
-| 5 | Extra-password recovery instructions are permanently displayed. | Add `忘记密码？`; show guidance only in a dismissible dialog after clicking. |
+| 4 | Monthly-review authorization coverage needs confirmation. | Verify all computed sections use authorized accounts. Use [Asset change](../specs/ui-internationalization.md#monthly-review) and exclude `Family asset change` and `Visible account total` for the relevant page wording. |
+| 5 | Extra-password recovery instructions are permanently displayed. | Add `Forgot password?`; show guidance only in a dismissible dialog after clicking. |
 | 6 | User-access heading is separated from its list by the password form. | Group heading, explanation, actions, messages, and user table together. Keep the extra-password section separate. |
-| 7 | Change-login-password action is misplaced at the page top. | Place `修改登录密码` immediately left of `刷新用户` for administrators; preserve a self-service entry in user preferences for viewers. |
+| 7 | Change-login-password action is misplaced at the page top. | Place `Change login password` immediately left of `Refresh users` for administrators; preserve a self-service entry in user preferences for viewers. |
 
 ## Review focus
 
@@ -90,7 +90,7 @@
 - [ ] Add an isolated request-scope integration fixture covering A-only access, empty grants, all-account admin access, and hidden B with missing valuation data. Exercise repository filtering and the summary service together, not only pure arithmetic helpers.
 - [ ] Assert authorized-only bridge totals, principal rows, account contributions and denominator, trade counts, dividends, cash adjustments, and warnings. Keep shared monthly narrative/status under the explicit existing exception.
 - [ ] Fix a server-side scope gap only if the new evidence demonstrates one; do not add a second frontend authorization calculation.
-- [ ] Change the relevant heading/description to `资产变化`; remove the misleading whole-family description without introducing `可见账户合计`. Record this page-specific wording exception in the investment specification.
+- [ ] Change the relevant heading/description to `Asset change`; remove the misleading whole-family description without introducing `Visible account total`. Record this page-specific wording exception in the investment specification.
 - [ ] Run `corepack pnpm verify:monthly-summary`, `corepack pnpm verify:account-access`, and the new scope fixture. Verify the deployed page later using an explicitly configured restricted viewer and normal login.
 
 ## Task 5: Regroup settings and move password actions (findings 5–7)
@@ -98,8 +98,8 @@
 **Files:** `apps/web/src/pages/SettingsPage.tsx`, `apps/web/src/styles.css`, `docs/frontend-guidelines.md`, relevant user-management/recovery wording in `docs/auth.md`.
 
 - [ ] Group the user-access title, description, user-specific feedback, refresh action, account-scope editor, and table in one section. Keep the extra-password form in a separate section with its own feedback.
-- [ ] Move `修改登录密码` beside `刷新用户`, immediately to its left. Retain the existing `/change-password` route and a viewer self-service link in the preferences section; viewers must not gain user-management controls.
-- [ ] Replace the always-visible extra-password recovery paragraph with `忘记密码？` opening a dismissible accessible dialog. Support keyboard activation, Escape/close, focus containment, and focus return. Opening guidance performs no reset or backend write.
+- [ ] Move `Change login password` beside `Refresh users`, immediately to its left. Retain the existing `/change-password` route and a viewer self-service link in the preferences section; viewers must not gain user-management controls.
+- [ ] Replace the always-visible extra-password recovery paragraph with `Forgot password?` opening a dismissible accessible dialog. Support keyboard activation, Escape/close, focus containment, and focus return. Opening guidance performs no reset or backend write.
 - [ ] Keep recovery guidance consistent with the maintained operator procedure. Inspect the existing hard-coded parameter-name inference and runtime configuration before reusing it; avoid exposing a guessed TEST/production target in the new dialog. Parameter names are not credentials, but secret values must never be displayed.
 - [ ] Inspect administrator/viewer layouts, long emails, loading/saving/error feedback, and narrow screens. Keep controls at least 44px high and tables horizontally scrollable; wrap the action group without overlap.
 - [ ] Run existing relevant auth/client checks if changed behavior reaches them; verify the dialog and role-dependent navigation during final real-login acceptance.
@@ -121,7 +121,7 @@ The separate TEST rename to `test@example.com` is complete, including matching `
 - Dashboard/account plots now share InvestmentTrendChart; compact list prices retain trading dates, and holding detail retains all metadata.
 - Instruments have independent activity state, editable in management; inactive instruments are excluded from new transaction choices and automatic fetches. Historical edits retain their original inactive reference. Fresh existing cached quotes may still be used until expiry; historical valuation inputs remain intact.
 - Backup format 11 preserves activity, validates boolean values, and normalizes older supported formats after checksum validation. The new additive migration sorts after the existing account-visibility backup migration. It remains unapplied to shared TEST.
-- Monthly repository/service fixtures cover selected, empty, and all-account scopes, including a broken hidden account. No missing scope filter was found. The page uses 资产变化 as requested.
+- Monthly repository/service fixtures cover selected, empty, and all-account scopes, including a broken hidden account. No missing scope filter was found. The page uses Asset change as requested.
 - Settings findings 5–7 are implemented together, including viewer self-service access and a native recovery dialog. Independent review identified and corrected the missing activity input and historical-edit save restriction.
 - Passed focused checks: monthly-summary (including repository/service scope fixtures), account-access, holdings, holding-detail, account-detail, dashboard, portfolio-trend, market-data, dashboard-quote-timeout, stock-etf-price-ingestion, fundrock-ingestion, kernel-price-estimation, portfolio-snapshots, instrument-active, backup, and the auth-client fixture. Final full typecheck/build rerun passed after the review fixes; git diff --check passed.
 - User explicitly deferred authenticated browser acceptance. No real-login or five-viewport visual acceptance is claimed. Shared grants/test data were not modified for these findings.
@@ -136,7 +136,7 @@ The user resumed acceptance, logged into the local application normally as an ad
 | Scope | Result | Evidence and limits |
 | --- | --- | --- |
 | Settings findings 5–7, administrator | Passed | Inspected 320x740, 393x852, 430x932, 768x1024, and 1440x1000. User heading/actions/table share one section; extra-password form is separate; login-password link precedes refresh on desktop and wraps on phones. Target actions measured 44px high. Recovery guidance is absent until clicked; dialog dismiss button and Escape work; focus returns to the trigger. User table remains internally scrollable. |
-| Monthly wording and responsive shell | Passed within inspected scope | Inspected the same five sizes; the description and asset-change metric use `资产变化`. Existing missing-snapshot warnings remain visible. This is not acceptance of monthly numerical correctness or restricted-viewer authorization. |
+| Monthly wording and responsive shell | Passed within inspected scope | Inspected the same five sizes; the description and asset-change metric use `Asset change`. Existing missing-snapshot warnings remain visible. This is not acceptance of monthly numerical correctness or restricted-viewer authorization. |
 | Charts and compact price cells (findings 1–2) | Blocked | Account detail and holdings display server errors because shared TEST lacks `instruments.active`. No populated chart/price visual acceptance is claimed. Dashboard has the same confirmed API dependency. |
 | Instrument activity and transaction choices (finding 3) | Blocked | Instrument list shows an error from the absent field. The prepared migration remains unapplied; no test instrument/transaction was written. |
 | Restricted viewer and viewer password entry | Pending | Only the administrator session was exercised. The dedicated test viewer remains inactive; no activation/grant/password changes were authorized or performed. Prior isolated scope fixtures remain the automated evidence. |

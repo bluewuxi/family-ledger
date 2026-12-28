@@ -179,7 +179,7 @@ Execute in order after approval. Each task includes focused failing fixtures, th
 
 - [x] Add client fixtures for daily-only no-poll behavior, hidden-tab pause, one in-flight refresh, cached currency changes, stale-response rejection, and permission-change invalidation.
 - [x] Use server refresh hints; keep the existing cached-first presentation and current valuation distinct from historical fallback.
-- [x] Show requested/actual snapshot dates in cards, chart tooltips, and report boundary labels. Example: `11月4日暂无快照，显示11月3日数据`. Show source price dates separately on valid weekend snapshots.
+- [x] Show requested/actual snapshot dates in cards, chart tooltips, and report boundary labels. Example: `No snapshot for Nov 4. Showing Nov 3 data.` Show source price dates separately on valid weekend snapshots.
 - [x] Show unsupported historical retrieval, due retry, and attention-needed gaps in existing maintenance screens. Admin retry reuses existing authorized job actions; viewers do not acquire mutation controls or hidden diagnostics.
 - [x] Keep carried chart segments distinguishable, no synthetic actual-snapshot markers, no artificial zero returns, and no misleading full-month metrics.
 - [ ] Automated loading/client/financial fixtures passed. Deferred: perform real-login browser acceptance at 320x740, 393x852, 430x932, 768x1024, and recorded desktop dimensions using the maintained handoff procedure. Browser writes need their own authorization.
