@@ -4,7 +4,7 @@ import Decimal from "decimal.js";
 import { buildProfitChartData, buildTrendChartData } from "../apps/web/src/lib/trendChartData";
 import { buildColorSplitProfitChartData, buildColorSplitTrendChartData } from "../apps/web/src/lib/trendChartSeries";
 import { convertSnapshotAmount, PORTFOLIO_TREND_RANGES, resolveSnapshotAtOrBefore } from "@family-ledger/shared";
-import type { ExchangeRateRecord, InvestmentTransaction, PortfolioSnapshotSummary } from "@family-ledger/shared";
+import type { ExchangeRateRecord, InvestmentTransaction, PortfolioSnapshotSummary, PortfolioTrendPoint } from "@family-ledger/shared";
 import {
   getPortfolioSnapshotsResponse,
   paginateSnapshotHistory,
@@ -43,6 +43,7 @@ void main();
 
 async function main(): Promise<void> {
   await verifySnapshotScope();
+  await verifyDashboardTrendOrder();
   await verifyTrendLookups();
   const carriedTodayCurve = buildTrendChartData([
     { date: "2026-11-03", portfolioValue: 110, totalInvestment: 100, snapshotDate: "2026-11-03" },
@@ -222,10 +223,7 @@ async function main(): Promise<void> {
     principalTransactions: [transaction("2026-06-01", "deposit", "NZD", "1000"), transaction("2026-06-02", "deposit", "NZD", "500")],
     exactFxRates: []
   });
-  const profit = buildProfitChartData(buildTrendChartData(recoveredTrend.points.map((point) => ({
-    ...point, portfolioValue: point.portfolioValue === null ? null : Number(point.portfolioValue),
-    totalInvestment: point.totalInvestment === null ? null : Number(point.totalInvestment)
-  })), null, null));
+  const profit = buildProfitChartData(buildTrendChartData(recoveredTrend.points.map(toChartPoint), null, null));
   assert.deepEqual(profit.map((point) => point.profitValue), [0, 0, 0]);
   const withdrawalTrend = await buildPortfolioTrend({
     currency: "NZD", range: "1m", today: "2026-06-03",
@@ -284,6 +282,49 @@ function valuationRate(fromCurrency: ExchangeRateRecord["fromCurrency"], rateDat
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z"
   };
+}
+
+function toChartPoint(point: PortfolioTrendPoint) {
+  return {
+    ...point,
+    portfolioValue: point.portfolioValue === null ? null : Number(point.portfolioValue),
+    totalInvestment: point.totalInvestment === null ? null : Number(point.totalInvestment)
+  };
+}
+
+async function verifyDashboardTrendOrder() {
+  const first = transaction("2026-01-15", "deposit", "NZD", "100");
+  const second = transaction("2026-02-15", "deposit", "NZD", "50");
+  const third = transaction("2026-03-15", "deposit", "NZD", "10");
+  const today = "2026-03-16";
+  // One NZD buys four CNY at inception and three at both later deposits.
+  const exactFxRates = [first, second, third].flatMap(event => [
+    valuationRate("NZD", event.tradeDate, event === first ? "0.60" : "0.45"),
+    valuationRate("CNY", event.tradeDate, "0.15")
+  ]);
+  for (const [currency, initial, later, live, principal, profit] of [
+    ["NZD", "99", "150", "165", "160.000000", 6],
+    ["CNY", "396", "450", "495", "580.000000", -81]
+  ] as const) {
+    const history = [snapshot(first.tradeDate, initial), snapshot(third.tradeDate, later)].map(row => ({ ...row, currency }));
+    for (const principalTransactions of [[first, second, third], [third, second, first], [second, first, third]]) {
+      const { trend } = await getPortfolioSnapshotsResponse({
+        purpose: "investment", currency, includeTrend: "true", trendRange: "1y", to: today
+      }, {
+        listPortfolioSnapshots: async () => assert.fail("Expected the dashboard history path"),
+        loadPortfolioHistory: async () => ({ snapshots: history, principalTransactions }),
+        buildPortfolioTrend: input => buildPortfolioTrend({ ...input, exactFxRates })
+      });
+      assert.ok(trend);
+      assert.equal(trend.summary.inceptionDate, first.tradeDate);
+      assert.equal(trend.summary.rangeStart, first.tradeDate);
+      assert.equal(trend.summary.currentTotalInvestment, principal);
+      const chart = buildTrendChartData(trend.points.map(toChartPoint), live, today, today + "T04:00:00Z", {
+        currentTotalInvestment: trend.summary.currentTotalInvestment
+      });
+      assert.equal(buildProfitChartData(chart).at(-1)?.profitValue, profit);
+    }
+  }
 }
 
 async function verifyTrendLookups() {

@@ -183,7 +183,11 @@ export async function buildPortfolioTrend(input: {
   const [principalTransactions, allSnapshots] = input.userId && !input.snapshots && !input.principalTransactions && !input.bypassCache
     ? await readHistoryCache(`${input.userId}:${input.currency}:${rangeEnd}:${await getSnapshotWriteRevision()}`, readHistory) : await readHistory();
   const principalEvents = principalRows(principalTransactions).map(toPrincipalEvent);
-  const inceptionDate = principalEvents[0]?.date ?? null;
+  // Account detail reads newest first, while dashboard history reads oldest first.
+  const inceptionDate = principalEvents.reduce<string | null>(
+    (earliest, { date }) => earliest === null || date < earliest ? date : earliest,
+    null
+  );
   const requestedRangeStart = getTrendRangeStart(input.range, rangeEnd, inceptionDate);
   const rangeStart = inceptionDate && requestedRangeStart < inceptionDate ? inceptionDate : requestedRangeStart;
   const exactFxRates =

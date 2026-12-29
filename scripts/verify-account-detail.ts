@@ -86,6 +86,22 @@ async function main(): Promise<void> {
   ]);
   assert.equal(trend.warnings.length, 1);
 
+  // Account detail reads newest first. A later deposit must not reset the chart.
+  const deposits = [
+    transaction("later", "deposit", "manual", null, "a-cash", { tradeDate: "2026-06-01", grossAmount: "50", currency: "NZD" }),
+    transaction("first", "deposit", "manual", null, "a-cash", { tradeDate: "2026-04-01", grossAmount: "100", currency: "NZD" })
+  ];
+  for (const [range, start] of [["1y", "2026-04-01"], ["inception", "2026-04-01"], ["1m", "2026-05-18"]] as const) {
+    const accountTrend = await buildAccountTrend({
+      accountId: "account-a", currency: "NZD", range, today: "2026-06-18", transactions: deposits,
+      rows: [trendRow("2026-04-01", "99", []), trendRow("2026-05-18", "90", []), trendRow("2026-06-01", "140", [])]
+    });
+    assert.equal(accountTrend.rangeStart, start);
+    assert.equal(accountTrend.points[0]?.date, start);
+    assert.equal(accountTrend.points[0]?.totalInvestment, "100.000000");
+    assert.equal(accountTrend.points.at(-1)?.totalInvestment, "150.000000");
+  }
+
   const resolvedOldWarningTrend = await buildAccountTrend({
     accountId: "account-a",
     currency: "USD",
