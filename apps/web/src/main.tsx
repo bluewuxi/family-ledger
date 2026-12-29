@@ -19,8 +19,12 @@ function DevelopmentPreview() {
   return Preview ? <Suspense fallback={null}><Preview /></Suspense> : null;
 }
 
-initializeI18n().then(() => initializeRuntimeConfig())
-  .then(() => {
+// Let the localized failure screen wait for language initialization even on a fast config error.
+Promise.allSettled([initializeI18n(), initializeRuntimeConfig()])
+  .then(results => {
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+    }
     clearLegacyAuthStorage();
     root.render(
       <StrictMode>
@@ -31,8 +35,8 @@ initializeI18n().then(() => initializeRuntimeConfig())
       </StrictMode>
     );
   })
-  .catch((error: unknown) => {
-    console.error(error);
+  .catch(() => {
+    console.error("Application startup failed.");
     root.render(
       <StrictMode>
         <LanguageProvider>

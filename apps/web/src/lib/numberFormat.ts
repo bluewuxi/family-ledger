@@ -1,3 +1,4 @@
+import { decimalFormat } from "./decimalFormat";
 import type { DisplayLocale } from "../i18n/language";
 
 export function formatDisplayPrice(value: string | number | null | undefined, locale: DisplayLocale = "zh-CN"): string {
@@ -49,10 +50,7 @@ function formatDisplayDecimal(
     return normalized;
   }
 
-  return numericValue.toLocaleString(locale, {
-    minimumFractionDigits,
-    maximumFractionDigits
-  });
+  return decimalFormat(locale, minimumFractionDigits, maximumFractionDigits).format(numericValue);
 }
 
 function formatSignedDisplayDecimal(

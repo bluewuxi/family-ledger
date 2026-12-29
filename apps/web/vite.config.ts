@@ -1,10 +1,11 @@
-import { defineConfig } from "vite";
+import { gzipSync } from "node:zlib";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 
 export default defineConfig({
   envDir: fileURLToPath(new URL("../..", import.meta.url)),
-  plugins: [react()],
+  plugins: [react(), reportWebSizes()],
   build: {
     rollupOptions: {
       output: {
@@ -32,3 +33,61 @@ export default defineConfig({
     }
   }
 });
+
+// Count each emitted file once per route, including shared static imports.
+function reportWebSizes(): Plugin {
+  return {
+    name: "report-web-sizes",
+    apply: "build",
+    enforce: "post",
+    writeBundle(_, bundle) {
+      const chunks = Object.values(bundle).filter(file => file.type === "chunk");
+      const entry = chunks.find(chunk => chunk.isEntry);
+      const transactions = chunks.find(chunk => chunk.facadeModuleId?.endsWith("/TransactionsPage.tsx"));
+      const charts = chunks.find(chunk => chunk.facadeModuleId?.endsWith("/DashboardCharts.ts"));
+      if (!entry || !transactions || !charts) {
+        this.warn("Cannot measure all route sizes. Check the web entry and lazy imports.");
+        return;
+      }
+
+      const sizes = new Map(chunks.map(chunk => [chunk.fileName, gzipSync(chunk.code).length]));
+      const report = (label: string, bytes: number, target: number) => {
+        const message = `${label}: ${(bytes / 1000).toFixed(2)} kB (target < ${target} kB)`;
+        if (bytes >= target * 1000) this.warn(message);
+        else console.log(message);
+      };
+      report("Entry JS", Buffer.byteLength(entry.code), 400);
+      for (const [label, extra, target] of [
+        ["Login", null, 250], ["Transactions", transactions, 250], ["Dashboard", charts, 370]
+      ] as const) {
+        const files = new Set([entry.fileName]);
+        if (extra) files.add(extra.fileName);
+        for (const name of files) {
+          const file = bundle[name];
+          if (file?.type === "chunk") file.imports.forEach(dep => files.add(dep));
+        }
+        report(`${label} Vite JS gzip`, [...files].reduce((sum, name) => sum + (sizes.get(name) ?? 0), 0), target);
+        if (extra !== charts && chunks.some(chunk => files.has(chunk.fileName) && chunk.name === "charts")) {
+          this.warn(`${label} now loads the chart library.`);
+        }
+        if (!extra) {
+          const css = new Set([...files].flatMap(name => {
+            const file = bundle[name];
+            return file?.type === "chunk" ? [...file.viteMetadata?.importedCss ?? []] : [];
+          }));
+          let bytes = 0;
+          for (const name of css) {
+            const file = bundle[name];
+            if (file?.type === "asset") bytes += gzipSync(file.source).length;
+          }
+          report("Initial CSS gzip", bytes, 30);
+        }
+      }
+      for (const file of Object.values(bundle)) {
+        if (file.type === "asset" && file.fileName.includes("/login-tree-")) {
+          report(file.fileName, Buffer.byteLength(file.source), 150);
+        }
+      }
+    }
+  };
+}

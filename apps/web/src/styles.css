@@ -150,13 +150,13 @@ body {
   min-height: 100vh;
 }
 
-#root::before {
+#root:has(.login-page)::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: url("/background-tree-transparent.png") right clamp(-130px, -7vw, -58px) bottom clamp(-120px, -6vw, -52px) / min(58vw, 980px) auto no-repeat;
+  background: url("./assets/login-tree.webp") right clamp(-130px, -7vw, -58px) bottom clamp(-120px, -6vw, -52px) / min(58vw, 980px) auto no-repeat;
   opacity: 0.22;
 }
 
@@ -3758,7 +3758,8 @@ tr.editing-row td {
     font-size: 16px;
   }
 
-  #root::before {
+  #root:has(.login-page)::before {
+    background-image: url("./assets/login-tree-mobile.webp");
     background-position: right clamp(-260px, -38vw, -150px) bottom clamp(-190px, -24vw, -96px);
     background-size: min(150vw, 720px) auto;
   }

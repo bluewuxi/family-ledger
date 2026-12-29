@@ -4,9 +4,18 @@ import { build } from "esbuild";
 import { createRequire } from "node:module";
 for (const file of ['pages/AccountsPage.tsx','pages/InstrumentsPage.tsx','pages/TransactionsPage.tsx','pages/SettingsPage.tsx','components/ConfirmationDialog.tsx','components/investments/InvestmentGroupEditor.tsx']) assert(!/Language(?:Switch|Menu)/.test(readFileSync('apps/web/src/'+file,'utf8')), 'Ordinary overlays must have no language entry: '+file);
 const require = createRequire(new URL("./package.json", import.meta.url));
-const source = `import React from 'react'; import {renderToStaticMarkup} from 'react-dom/server'; import {MemoryRouter} from 'react-router-dom'; import {LanguageProvider} from './apps/web/src/i18n/LanguageProvider'; import {initializeI18n,setUiLanguage} from './apps/web/src/i18n/instance'; import {LoginPage} from './apps/web/src/pages/LoginPage'; import {ForgotPasswordPage} from './apps/web/src/pages/ForgotPasswordPage'; import {LoadingState} from './apps/web/src/components/LoadingState'; import {PaginationControls} from './apps/web/src/components/PaginationControls'; export {initializeI18n,setUiLanguage}; export function render(){return renderToStaticMarkup(<LanguageProvider><MemoryRouter><LoginPage/><ForgotPasswordPage/><LoadingState/><PaginationControls pagination={{total:45,limit:20,offset:20,hasMore:true}} loading={false} onPageChange={()=>{throw Error('Unexpected page change')}}/></MemoryRouter></LanguageProvider>);}`;
+const source = `
+import { lazySection } from "./apps/web/src/components/lazySection";
+import { renderToReadableStream } from "react-dom/server";
+const Unavailable = lazySection(async () => { throw new Error("private-chunk-marker"); });
+export async function renderMissingChunk() {
+  const stream = await renderToReadableStream(<LanguageProvider><main>Shell<Unavailable /></main></LanguageProvider>);
+  await stream.allReady;
+  return new Response(stream).text();
+}
+import React from 'react'; import {renderToStaticMarkup} from 'react-dom/server'; import {MemoryRouter} from 'react-router-dom'; import {LanguageProvider} from './apps/web/src/i18n/LanguageProvider'; import {initializeI18n,setUiLanguage} from './apps/web/src/i18n/instance'; import {LoginPage} from './apps/web/src/pages/LoginPage'; import {ForgotPasswordPage} from './apps/web/src/pages/ForgotPasswordPage'; import {LoadingState} from './apps/web/src/components/LoadingState'; import {PaginationControls} from './apps/web/src/components/PaginationControls'; export {initializeI18n,setUiLanguage}; export function render(){return renderToStaticMarkup(<LanguageProvider><MemoryRouter><LoginPage/><ForgotPasswordPage/><LoadingState/><PaginationControls pagination={{total:45,limit:20,offset:20,hasMore:true}} loading={false} onPageChange={()=>{throw Error('Unexpected page change')}}/></MemoryRouter></LanguageProvider>);}`;
 const bundle = await build({stdin:{contents:source,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',define:{'import.meta.env':JSON.stringify({DEV:true})},external:['react','react/jsx-runtime','react-dom/server','react-router-dom']});
-const module = {exports:{} as {initializeI18n:()=>Promise<void>;setUiLanguage:(value:'en'|'zh-CN')=>Promise<void>;render:()=>string}};
+const module = {exports:{} as {initializeI18n:()=>Promise<void>;setUiLanguage:(value:'en'|'zh-CN')=>Promise<void>;render:()=>string;renderMissingChunk:()=>Promise<string>}};
 let requests=0;
 new Function('module','exports','require','window','fetch',bundle.outputFiles[0].text)(module,module.exports,require,{location:{hostname:'localhost'},localStorage:{getItem:()=> 'en',setItem:()=>{}}},()=>{requests++;throw Error('Unexpected request');});
 await module.exports.initializeI18n();
@@ -135,6 +144,9 @@ new Function("module", "exports", "require", "window", "fetch", productionBundle
   () => { throw Error("Unexpected public-render transport"); }
 );
 await production.exports.initializeI18n();
+const failedSection = await production.exports.renderMissingChunk();
+assert(failedSection.includes("Shell") && failedSection.includes('role="alert"'));
+assert(failedSection.includes("Reload page") && !failedSection.includes("private-chunk-marker"));
 const publicHtml = production.exports.render();
 assert(publicHtml.includes("Log in"));
 assert(publicHtml.includes('class="language-menu'));
@@ -142,6 +154,7 @@ assert.equal(storageReads, 1);
 await production.exports.setUiLanguage("zh-CN");
 assert(production.exports.render().includes("登录"));
 assert.equal(stored, "zh-CN");
+assert((await production.exports.renderMissingChunk()).includes("重新加载页面"));
 await production.exports.setUiLanguage("en");
 assert.equal(stored, "en");
 assert.equal(production.exports.render(), publicHtml);

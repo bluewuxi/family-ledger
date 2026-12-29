@@ -3,17 +3,16 @@ import { useUiLanguage } from "../i18n/LanguageProvider";
 import { dashboardCopy as copy } from "../i18n/investmentCopy";
 import { getDisplayLocale, type UiLanguage } from "../i18n/language";
 import { formatCalendarDate } from "../lib/timeFormat";
-import { InvestmentDistributionPanel } from "../components/InvestmentDistributionPanel";
+import { lazySection } from "../components/lazySection";
 import { useAuth } from "../lib/authContext";
 import { useEventCallback } from "../lib/useEventCallback";
 import { observeAsync } from "../lib/observeAsync";
-import { InvestmentTrendChart, getChartToneStyle, formatChartMoney } from "../components/InvestmentTrendChart";
+import { getChartToneStyle, formatChartMoney, formatMetricWholeNumber } from "../lib/chartFormat";
 import { useValuation } from "../lib/useValuation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { InvestmentPerformanceCard } from "../components/InvestmentPerformanceCard";
 import { ValuationStatus } from "../components/ValuationStatus";
-import { DistributionPanel } from "../components/DistributionPanel";
 import { RefreshCw } from "lucide-react";
 import {
   getAppBusinessDate,
@@ -46,6 +45,9 @@ import {
   type TrendPoint
 } from "../lib/trendChartData";
 
+const InvestmentTrendChart = lazySection(async () => (await import("../components/DashboardCharts")).InvestmentTrendChart);
+const InvestmentDistributionPanel = lazySection(async () => (await import("../components/DashboardCharts")).InvestmentDistributionPanel);
+const DistributionPanel = lazySection(async () => (await import("../components/DashboardCharts")).DistributionPanel);
 
 interface DashboardResponse {
   dashboard: InvestmentDashboardSummary;
@@ -160,11 +162,10 @@ const loadSnapshots = useEventCallback(async function(currency: SnapshotDisplayC
     }
   }, [currencyInitialized, reportingCurrency, trendRange, loadSnapshots]);
 
+  // ProtectedApp already established a full session. Trade filters do not use reporting currency.
   useEffect(() => {
-    if (currencyInitialized) {
-      observeAsync(loadActivity());
-    }
-  }, [currencyInitialized]);
+    observeAsync(loadActivity());
+  }, []);
 
   useEffect(() => () => { snapshotSequence.current++; activitySequence.current++; }, []);
 
@@ -245,12 +246,12 @@ async function loadActivity(options: { showLoading?: boolean } = {}) {
     [dashboard?.quoteDate, dashboard?.valuationMetadata, dashboard?.investmentPerformance?.netInvestment, dashboard?.totalAssets, trendData, trendRange]
   );
   const trendSummary = useMemo(
-    () => buildTrendSummary(trendChartData, language),
-    [trendChartData, language]
+    () => trendView === "assets" ? buildTrendSummary(trendChartData, language) : null,
+    [trendView, trendChartData, language]
   );
   const profitChartData = useMemo(
-    () => buildProfitChartData(trendChartData),
-    [trendChartData]
+    () => trendView === "profit" ? buildProfitChartData(trendChartData) : [],
+    [trendView, trendChartData]
   );
   const profitSummary = useMemo(
     () => buildProfitSummary(profitChartData, language),
@@ -418,7 +419,7 @@ async function loadActivity(options: { showLoading?: boolean } = {}) {
                     {copy("periodProfit", language)}</span>
                 </div>
               </div>
-              <InvestmentTrendChart key={trendRange + trendView} currency={activeCurrency} points={trendChartData} view="profit" gainColorScheme={preferences.gainColorScheme} />
+              <InvestmentTrendChart key={trendRange + trendView} currency={activeCurrency} points={trendChartData} profitPoints={profitChartData} view="profit" gainColorScheme={preferences.gainColorScheme} />
               <p className="panel-description">{copy("profitHelp", language)}</p>
               {profitSummary ? (
                 <p className="trend-summary">
@@ -511,27 +512,6 @@ function formatPlainTodayChange(dashboard: DashboardSummary | null, loading: boo
   );
 }
 
-function formatMetricWholeNumber(value: string | number, options: { signed?: boolean } = {}, language: UiLanguage = "zh-CN"): string {
-  const numericValue = Number(String(value).trim());
-
-  if (!Number.isFinite(numericValue)) {
-    return String(value);
-  }
-
-  const roundedValue = Math.round(numericValue);
-  const formatted = Math.abs(roundedValue).toLocaleString(getDisplayLocale(language), { maximumFractionDigits: 0 });
-
-  if (options.signed && roundedValue > 0) {
-    return `+${formatted}`;
-  }
-
-  if (roundedValue < 0) {
-    return `-${formatted}`;
-  }
-
-  return formatted;
-}
-
 function buildBusinessDayCountdownParts(now: Date, language: UiLanguage = "zh-CN"): { businessDate: string; remainingTime: string } {
   const businessDate = getAppBusinessDate(now);
   const endInstant = new Date(getAppBusinessDayEndInstant(now));
@@ -570,7 +550,7 @@ function buildTrendSummary(chartPoints: TrendChartPoint[], language: UiLanguage 
 
   return {
     rangeLabel: copy("range", language, {from:formatCalendarDate(firstPoint.date, "-", language),to:formatCalendarDate(endDate, "-", language)}),
-    initialValue: formatChartMoney(firstPoint.value),
+    initialValue: formatChartMoney(firstPoint.value, language),
     changeAmount: formatMetricWholeNumber(changeAmount, { signed: true }, language),
     changeAmountRaw: String(changeAmount),
     changePct: changePct === null ? "--" : `${formatSignedDisplayPercent(changePct, getDisplayLocale(language))}%`,

@@ -16,6 +16,7 @@ const security={id:"security",shortName:"Source security",name:"Original securit
 const cash={...security,id:"cash",shortName:"Source cash",symbol:null,assetType:"cash"};
 interface Api {apiGet:(path:string)=>Promise<unknown>;apiPost?:(path:string,body:unknown,key?:string)=>Promise<unknown>;apiPatch?:(path:string,body:unknown)=>Promise<unknown>}
 async function harness(page:"MonthlySummaryPage"|"TransactionsPage"|"DashboardPage",api:Api){
+ let preferencesLoading = false;
  let language:UiLanguage="en",si=0,ri=0,ei=0,ci=0,query=new URLSearchParams();
  const states:unknown[]=[],refs:Array<{current:unknown}>=[],effects:Array<{deps?:readonly unknown[];cleanup?:()=>void}>=[],pending:Array<()=>void>=[],events:Array<{fn:(...args:unknown[])=>unknown;stable:(...args:unknown[])=>unknown}>=[];
  const actualReact=require("react");
@@ -35,18 +36,18 @@ async function harness(page:"MonthlySummaryPage"|"TransactionsPage"|"DashboardPa
   if(name==="lucide-react")return new Proxy({},{get:(_target,key)=>String(key)});
   if(name.endsWith("/i18n/LanguageProvider"))return {useUiLanguage:()=>({language,displayLocale:getDisplayLocale(language)})};
   if(name.endsWith("/lib/apiClient")||name==="./apiClient")return {ApiClientError,...api,apiDelete:()=>{throw Error("Unexpected DELETE");},apiPut:()=>{throw Error("Unexpected PUT");}};
-  if(name.endsWith("/lib/preferencesContext"))return {usePreferences:()=>({preferences:{preferredCurrency:"USD",gainColorScheme:"red_positive"},loading:false}),signedToneClass:()=>""};
+  if(name.endsWith("/lib/preferencesContext"))return {usePreferences:()=>({preferences:{preferredCurrency:"USD",gainColorScheme:"red_positive"},loading:preferencesLoading}),signedToneClass:()=>""};
   if(name.endsWith("/lib/authContext"))return {useAuth:()=>({session:{user}})};
   if(name.endsWith("/lib/useValuation"))return {useValuation:()=>({data:null,loading:false,refreshing:false,nextRefreshAt:null,error:null,reload:()=>Promise.resolve()})};
   if(name.endsWith("/lib/useEditDismissal"))return {useEditDismissal:()=>()=>{}};
   if(name.endsWith("/lib/useEventCallback"))return {useEventCallback:(fn:(...args:unknown[])=>unknown)=>{const index=ci++;if(!events[index]){events[index]={fn,stable:(...args:unknown[])=>events[index].fn(...args)};}events[index].fn=fn;return events[index].stable;}};
-  if(name==="../components/InvestmentTrendChart")return {InvestmentTrendChart:"InvestmentTrendChart",getChartToneStyle:()=>({}),formatChartMoney:(value:number)=>String(value)};
+  if(name==="../components/lazySection")return {lazySection:()=>"LazySection"};
   if(name.startsWith("../components/")){const component=name.split("/").at(-1)!;return {[component]:component};}
   return require(name);
  },{location:{hostname:"localhost"},setInterval:()=>0,clearInterval:()=>{},localStorage:{getItem:()=>null,setItem:()=>{}},confirm:()=>{throw Error("Unexpected native confirmation");},print:()=>{throw Error("Unexpected print");}},{addEventListener:()=>{},removeEventListener:()=>{}});
  const render=()=>{si=ri=ei=ci=0;return module.exports[page]();};
  async function settle(){let tree=render();for(let i=0;i<6;i++){for(const effect of pending.splice(0))effect();await tick();tree=render();}return tree;}
- return {render,settle,switch:(value:UiLanguage)=>{language=value;},states,refs,getQuery:()=>query.toString()};
+ return {render,settle,setPreferencesLoading:(loading:boolean)=>{preferencesLoading=loading;},switch:(value:UiLanguage)=>{language=value;},states,refs,getQuery:()=>query.toString()};
 }
 function click(tree:Element,label:string){const target=nodes(tree).find(n=>n.type==="button"&&text(n)===label);assert(target,`Missing button ${label}`);assert(!target.props.disabled,`${label} is disabled`);(target.props.onClick as ()=>void)();}
 function change(node:Element,value:string){(node.props.onChange as (event:unknown)=>void)({target:{value}});}
@@ -135,7 +136,14 @@ console.log("Real monthly-review and transaction handlers preserve dirty drafts,
 {
  const reads:string[]=[];
  const h=await harness("DashboardPage",{apiGet:async path=>{reads.push(path);if(path.startsWith("/portfolio-snapshots?"))throw new ApiClientError("PRIVATE-TREND-MARKER","NOT_FOUND",404);if(path.startsWith("/transactions?"))return {transactions:[]};throw Error("Unexpected dashboard request");}});
+ h.setPreferencesLoading(true);
+ await h.settle();
+ assert.equal(reads.length, 1);
+ assert(reads[0].startsWith("/transactions?") && reads[0].includes("limit=10"));
+ h.setPreferencesLoading(false);
  const tree=await h.settle();
+ assert.equal(reads.length, 2);
+ assert(reads[1].startsWith("/portfolio-snapshots?") && reads[1].includes("currency=USD"));
  const selected=nodes(tree).find(n=>n.props.role==="tab"&&n.props["aria-selected"]===true);
  assert.equal(text(selected),"Period investment profit");
  assert(nodes(tree).some(n=>n.props.className==="form-error"&&text(n).length>0),"History failures must remain visible in the default profit tab");

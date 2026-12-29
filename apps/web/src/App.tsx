@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { useUiLanguage } from "./i18n/LanguageProvider";
 import { translateUiError } from "./i18n/uiErrors";
 import { AccountCreatePage } from "./pages/AccountCreatePage";
-import { SpendingImportPage } from "./pages/SpendingImportPage";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -13,20 +12,24 @@ import { LoadingState } from "./components/LoadingState";
 import { AuthProvider, useAuth } from "./lib/authContext";
 import { PreferencesProvider } from "./lib/preferencesContext";
 import { AccountsPage } from "./pages/AccountsPage";
-import { AccountDetailPage } from "./pages/AccountDetailPage";
 import { AboutPage } from "./pages/AboutPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { HoldingDetailPage } from "./pages/HoldingDetailPage";
-import { HoldingsPage } from "./pages/HoldingsPage";
 import { InstrumentsPage } from "./pages/InstrumentsPage";
 import { LoginPage } from "./pages/LoginPage";
-import { DataMaintenancePage } from "./pages/DataMaintenancePage";
-import { MonthlySummaryPage } from "./pages/MonthlySummaryPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SettingsPage } from "./pages/SettingsPage";
-import { TransactionsPage } from "./pages/TransactionsPage";
-import { DailyExpensePage, LegacyCashflowRedirect } from "./pages/DailyExpensePage";
+import { lazySection } from "./components/lazySection";
+
+const SpendingImportPage = lazySection(async () => (await import("./pages/SpendingImportPage")).SpendingImportPage);
+const AccountDetailPage = lazySection(async () => (await import("./pages/AccountDetailPage")).AccountDetailPage);
+const HoldingsPage = lazySection(async () => (await import("./pages/HoldingsPage")).HoldingsPage);
+const DataMaintenancePage = lazySection(async () => (await import("./pages/DataMaintenancePage")).DataMaintenancePage);
+const MonthlySummaryPage = lazySection(async () => (await import("./pages/MonthlySummaryPage")).MonthlySummaryPage);
+const TransactionsPage = lazySection(async () => (await import("./pages/TransactionsPage")).TransactionsPage);
+const DailyExpensePage = lazySection(async () => (await import("./pages/DailyExpensePage")).DailyExpensePage);
+const LegacyCashflowRedirect = lazySection(async () => (await import("./pages/DailyExpensePage")).LegacyCashflowRedirect);
 
 function AppRoutes() {
   return (

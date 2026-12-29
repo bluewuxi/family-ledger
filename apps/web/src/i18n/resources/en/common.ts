@@ -3,6 +3,8 @@ export default {
   "chinese": "中文",
   "english": "English",
   "loading": "Loading",
+  "sectionLoadFailed": "This section could not load. Check your connection and reload the page.",
+  "reloadPage": "Reload page",
   "retry": "Retry",
   "empty": "No data yet",
   "close": "Close",

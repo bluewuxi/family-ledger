@@ -1,5 +1,9 @@
 # Roadmap
 
+## Frontend performance
+
+[Issue #165](plans/2026-12-29-frontend-performance.md) implements selective page and chart loading, smaller standalone backgrounds and less repeated formatting and chart work locally. Authenticated five-viewport acceptance and delivery remain pending.
+
 ## Bank cash and transfers
 
 [Issue #162](plans/2026-12-28-bank-cash-transfers.md) reached [TEST through b49f862](releases/2026-12-28-test-cash-movements.md). The [global cash currency index and selection optimization](plans/2026-12-28-bank-cash-transfers.md#cash-selection-performance-review) has passed [TEST database migration and verification](releases/2026-12-28-test-cash-movements.md#scheme-a-database-follow-up). Application delivery remains pending.

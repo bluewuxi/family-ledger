@@ -38,6 +38,8 @@ export function formatHoursMinutes(totalMinutes: number, language: UiLanguage = 
   return i18n.getFixedT(language, "format")("hoursMinutes", {hours: String(hours).padStart(2, "0"), minutes: String(minutes).padStart(2, "0")});
 }
 
+let englishCalendarDate: Intl.DateTimeFormat | undefined;
+
 export function formatCalendarDate(value: string | null, fallback = "-", language: UiLanguage = "zh-CN"): string {
   if (value === null) return fallback;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -47,7 +49,8 @@ export function formatCalendarDate(value: string | null, fallback = "-", languag
   date.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
   if (date.getUTCFullYear() !== Number(year) || date.getUTCMonth() !== Number(month) - 1 || date.getUTCDate() !== Number(day)) return value;
   if (language === "zh-CN") return value;
-  const parts = new Intl.DateTimeFormat("en-NZ", {day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).formatToParts(date);
+  englishCalendarDate ??= new Intl.DateTimeFormat("en-NZ", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+  const parts = englishCalendarDate.formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value;
   return `${part("day")} ${part("month")} ${year}`;
 }

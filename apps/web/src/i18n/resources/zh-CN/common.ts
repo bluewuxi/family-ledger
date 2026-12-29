@@ -3,6 +3,8 @@ export default {
   "chinese": "中文",
   "english": "English",
   "loading": "正在加载",
+  "sectionLoadFailed": "此部分加载失败，请检查网络连接后重新加载页面。",
+  "reloadPage": "重新加载页面",
   "retry": "重试",
   "empty": "暂无数据",
   "close": "关闭",

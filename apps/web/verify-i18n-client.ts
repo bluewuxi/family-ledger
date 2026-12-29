@@ -86,7 +86,10 @@ for (const failConfig of [false,true]) {
     if(name === "react-router-dom")return {RouterProvider:"router",createBrowserRouter:()=>{events.push("create-router");return {};}};
     return require(name);
   },{getElementById:()=>({})},{error:()=>{events.push("config-error");}});
-  assert.deepEqual(events,["initialize"]);ready();await new Promise(resolve=>setTimeout(resolve,0));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(events, ["initialize", "config"], "Start config immediately, but wait for language even on failure");
+  ready();
+  await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(events,failConfig ? ["initialize","config","config-error","render"] : ["initialize","config","legacy-cleanup","create-router","render"]);
   assert.equal(renders.length,1);
 }

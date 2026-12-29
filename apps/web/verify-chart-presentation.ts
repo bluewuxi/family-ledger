@@ -68,6 +68,8 @@ async function main() {
       const render = (points: unknown[]) => all(mobile.InvestmentTrendChart({ points, view, currency: "USD", gainColorScheme: "red_positive" }));
       const inspected = render([gap, close, live]);
       assert(!inspected.some(e => e.type === "Tooltip"));
+      assert(inspected.filter(e => e.type === "Area" || e.type === "Line").every(e => e.props.activeDot === false),
+        "Mobile hover dots must not intercept pointer capture above the inspection layer");
       const cursor = inspected.find(e => e.props.selected);
       assert.deepEqual((cursor!.props.points as typeof close[]).map(p => p.date), [close.date, live.date]);
       assert.equal((cursor!.props.selected as typeof close).date, live.date);
