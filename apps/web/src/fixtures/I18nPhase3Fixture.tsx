@@ -189,7 +189,7 @@ async function start() {
       if (path === "/dashboard") {
         const result = chartDashboard(currency);
         if (dashboardPollAt !== null && url.searchParams.get("quoteMode") === "cached") {
-          result.valuationMetadata = { ...metadata, nextRefreshAt: new Date(dashboardPollAt).toISOString() };
+          result.valuationMetadata = { ...metadata, valuedAt: new Date().toISOString(), nextRefreshAt: new Date(dashboardPollAt).toISOString() };
         }
         return success({ dashboard: result });
       }

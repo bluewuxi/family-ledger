@@ -54,10 +54,10 @@ async function main(): Promise<void> {
   assert.equal(dashboardCopy("businessDayChange", "zh-CN"), "本日变动");
   assert.equal(dashboardCopy("businessDayChange", "en"), "Current business-day change");
   assert.match(dashboardCopy("dailyEligibility", "zh-CN"), /本交易日/u);
-  assert.equal(getMarketDateForAppBusinessDate("2026-10-08", "US"), "2026-10-07");
-  assert.equal(getMarketDateForAppBusinessDate("2026-10-08", "UK"), "2026-10-07");
+  assert.equal(getMarketDateForAppBusinessDate("2026-10-08", "US"), "2026-10-08");
+  assert.equal(getMarketDateForAppBusinessDate("2026-10-08", "UK"), "2026-10-08");
   assert.equal(getMarketDateForAppBusinessDate("2026-10-08", "CN"), "2026-10-08");
-  assert.equal(getMarketDateForAppBusinessDate("2026-01-01", "US"), "2025-12-31");
+  assert.equal(getMarketDateForAppBusinessDate("2026-01-01", "US"), "2026-01-01");
   assert.doesNotMatch(dashboardCopy("businessDayChange", "zh-CN"), /今日变动/u);
   assert.equal(formatHoursMinutes(201), "03小时 21分");
 

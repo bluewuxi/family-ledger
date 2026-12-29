@@ -33,24 +33,27 @@ const prices = [
 const fxRates = [fxRate("nzd-usd", "NZD", "0.6666666667"), fxRate("cny-usd", "CNY", "0.14")];
 
 const dayInstrument = { ...instrument(usdSecurity.instrumentId, "yahoo_finance", "TEST", "USD"), marketRegion: "US" as const };
-const dayQuote = dashboardQuote("day-live", usdSecurity.instrumentId, "2026-05-22", "70", "USD", "2026-05-23T01:00:00Z");
-const dayChange = calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-23");
+const dayQuote = dashboardQuote("day-live", usdSecurity.instrumentId, "2026-05-22", "70", "USD", "2026-05-22T18:00:00Z");
+const dayChange = calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-22");
 assert.deepEqual(dayChange, { todayChange: "10.00", todayChangePct: "4.35" });
 // Ineligible fund valuations and cash still belong in the total-assets denominator.
-assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-23", "1000").todayChangePct, "1.00");
-assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-23", null).todayChangePct, null);
-assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-23", "0").todayChangePct, null);
-assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-23", "-1").todayChangePct, null);
+assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-22", "1000").todayChangePct, "1.00");
+assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-22", null).todayChangePct, null);
+assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-22", "0").todayChangePct, null);
+assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-22", "-1").todayChangePct, null);
 assert.deepEqual(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [], "2026-05-24"), { todayChange: "0.00", todayChangePct: "0.00" });
-assert.deepEqual(calculateTradingDayChange([nzdSecurity, usdCash], [], [], [], "USD", [], "2026-05-23"), { todayChange: "0.00", todayChangePct: null });
-assert.deepEqual(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [], "2026-05-23"), { todayChange: "0.00", todayChangePct: "0.00" });
-assert.equal(calculateTradingDayChange([usdSecurity], [dayInstrument], prices.filter(p=>p.id!=="usd-previous"), fxRates, "USD", [dayQuote], "2026-05-23").todayChange, null);
+assert.deepEqual(calculateTradingDayChange([nzdSecurity, usdCash], [], [], [], "USD", [], "2026-05-22"), { todayChange: "0.00", todayChangePct: null });
+assert.deepEqual(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [], "2026-05-22"), { todayChange: "0.00", todayChangePct: "0.00" });
+assert.equal(calculateTradingDayChange([usdSecurity], [dayInstrument], prices.filter(p=>p.id!=="usd-previous"), fxRates, "USD", [dayQuote], "2026-05-22").todayChange, null);
 const fundInstrument = { ...instrument(nzdSecurity.instrumentId, "kernel_estimate", "FUND", "NZD", "mutual_fund"), marketRegion: "NZ" as const };
 const estimatedFundPrices = prices.map(p=>p.id === "nzd-latest" ? {...p, isEstimated:true} : p);
 assert.deepEqual(calculateTradingDayChange([nzdSecurity], [fundInstrument], estimatedFundPrices, fxRates, "NZD", [], "2026-05-22"), {todayChange:"3.00",todayChangePct:"2.50"});
-assert.equal(calculateTradingDayChange([usdSecurity], [dayInstrument], prices, fxRates, "USD", [dashboardQuote("day-quote", usdSecurity.instrumentId, "2026-05-22", "60", "USD", "2026-05-23T01:00:00Z")], "2026-05-23").todayChange, "-10.00");
-assert.deepEqual(calculateTradingDayChange([usdSecurity], [dayInstrument], prices, fxRates, "USD", [{...dayQuote, quoteDate:"2026-05-21"}], "2026-05-23"), {todayChange:"0.00",todayChangePct:"0.00"});
+assert.equal(calculateTradingDayChange([usdSecurity], [dayInstrument], prices, fxRates, "USD", [dashboardQuote("day-quote", usdSecurity.instrumentId, "2026-05-22", "60", "USD", "2026-05-22T18:00:00Z")], "2026-05-22").todayChange, "-10.00");
+assert.deepEqual(calculateTradingDayChange([usdSecurity], [dayInstrument], prices, fxRates, "USD", [{...dayQuote, quoteDate:"2026-05-21"}], "2026-05-22"), {todayChange:"0.00",todayChangePct:"0.00"});
 assert.deepEqual(calculateTradingDayChange([nzdSecurity], [fundInstrument], prices, fxRates, "NZD", [], "2026-05-22"), {todayChange:"0.00",todayChangePct:"0.00"});
+
+assert.equal(calculateTradingDayChange(holdings, [{...dayInstrument, marketRegion:"UK"}], prices, fxRates, "USD", [dayQuote], "2026-05-22").todayChange, "10.00");
+assert.equal(calculateTradingDayChange(holdings, [dayInstrument], prices, fxRates, "USD", [dayQuote], "2026-05-23").todayChange, "0.00");
 
 // FX-ALLOC-001: include USD cash once and retain the full denominator.
 assert.equal(calculateHoldingsValuation(holdings,prices,fxRates).currencyDistribution,undefined);
@@ -482,7 +485,14 @@ void verifyDashboardQuoteCache()
 async function verifyDashboardQuoteCache(): Promise<void> {
   const cachedOnly = await refreshDashboardQuotes({ holdings: [usdSecurity], instruments: [quoteInstrument], now: new Date("2026-05-22T11:02:00.000Z"), quoteMode: "cached", providers: { yahoo_finance: provider }, dashboardQuoteRepository: quoteRepository });
   assert.equal(fetchCount, 0, "Cached mode must not call a provider even when stale");
-  assert.deepEqual(cachedOnly, [], "Expired quotes cannot enter daily change");
+  assert.equal(cachedOnly[0]?.quotePrice, "79", "Expiry triggers acquisition without losing same-day movement");
+  const readAt = (instant: string, target = quoteInstrument) => refreshDashboardQuotes({
+    holdings: [usdSecurity], instruments: [target], now: new Date(instant), quoteMode: "cached",
+    dashboardQuoteRepository: quoteRepository
+  });
+  assert.equal((await readAt("2026-05-22T21:59:59Z"))[0]?.fetchedAt, "2026-05-22T10:56:00.000Z");
+  assert.deepEqual(await readAt("2026-05-22T22:00:00Z"), []);
+  assert.deepEqual(await readAt("2026-05-22T18:00:00Z", {...quoteInstrument, active:false}), []);
   const freshQuotes = await refreshDashboardQuotes({
     holdings: [usdSecurity],
     instruments: [quoteInstrument],
@@ -535,6 +545,11 @@ async function verifyDashboardQuoteCache(): Promise<void> {
       };
     }
   };
+  const retained = await refreshDashboardQuotes({
+    holdings: [usdSecurity], instruments: [quoteInstrument], now: new Date("2026-05-22T18:00:00Z"),
+    providers: { yahoo_finance: missingRefreshProvider }, dashboardQuoteRepository: quoteRepository
+  });
+  assert.equal(retained[0]?.quotePrice, "80");
   const missingRefreshQuotes = await refreshDashboardQuotes({
     holdings: [usdSecurity],
     instruments: [quoteInstrument],
