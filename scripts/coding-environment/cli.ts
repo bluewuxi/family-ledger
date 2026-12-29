@@ -10,7 +10,7 @@ async function main(): Promise<void> {
     const dependencies: DoctorDependencies = {
       discoverTool: discoverNativeTool,
     };
-    const report = await inspectReadiness(root, { client: options.client[0] as CodingClient }, dependencies);
+    const report = await inspectReadiness(root, { client: (options.client?.[0] ?? 'generic') as CodingClient }, dependencies);
     process.exitCode = report.exitCode; result = report;
   } else {
     const id = options.id[0];

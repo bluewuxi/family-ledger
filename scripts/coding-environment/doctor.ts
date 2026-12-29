@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateProjectConfiguration } from './config';
-export type CodingClient = 'codex' | 'opencode';
+export type CodingClient = 'generic' | 'codex' | 'opencode';
 export type ReadinessStatus = 'ready' | 'blocked' | 'not-checked';
 export interface ReadinessItem { id: string; status: ReadinessStatus; message: string }
 export interface DoctorReport { version: 1; client: CodingClient; items: ReadinessItem[]; exitCode: 0 | 2 }
@@ -9,7 +9,7 @@ export interface DoctorDependencies {
   discoverTool(name: string): Promise<{ found: boolean; version?: string }>;
 }
 export async function inspectReadiness(root: string, input: { client: CodingClient }, dependencies: DoctorDependencies): Promise<DoctorReport> {
-  if (!['codex', 'opencode'].includes(input.client) || Object.keys(input).some(key => key !== 'client')) throw new Error('Invalid client selection');
+  if (!['generic', 'codex', 'opencode'].includes(input.client) || Object.keys(input).some(key => key !== 'client')) throw new Error('Invalid client selection');
   const items: ReadinessItem[] = [];
   const add = (id: string, ok: boolean, message: string) => items.push({ id, status: ok ? 'ready' : 'blocked', message });
   for (const path of ['AGENTS.md', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md', '.agents/skills/ledger-workflow/SKILL.md']) add(path, existsSync(join(root, path)), 'Required repository guidance');

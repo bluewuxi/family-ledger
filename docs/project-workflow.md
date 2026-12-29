@@ -66,13 +66,13 @@ Make small changes in dependency order. Check affected consumers across shared c
 
 ### Issue and branch checkpoints
 
-On each formal Design Spec confirmation, Implementation Plan confirmation or commit authorization, independently verify the task issue and [branch](#task-branches). Each checkpoint covers reuse or creation of either missing item within explicit limits and the base preview rule. Keep existing matches. Reuse current evidence and refresh uncertain, changed or interrupted state.
+On each approved finalized solution, formal Design Spec confirmation, Implementation Plan confirmation or commit authorization, independently verify the task issue and [branch](#task-branches). User approval of a finalized solution, design or implementation plan (whether agreed in conversation or in a formal document) directly authorizes checking existing issues and creating a missing tracking GitHub issue without asking a separate permission question, unless the user opts out. Branch creation still follows the base preview rule. Keep existing matches. Reuse current evidence and refresh uncertain, changed or interrupted state.
 
-- Design or plan approval alone ends with tracking and requested documentation. Implementation needs its own request. Commit requires a usable issue and safe branch and stops locally unless [delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow) extends it.
-- Discussion, drafting, preparing a proposed commit for review and ordinary implementation or finish alone grant no issue creation or commit. Early edits still need a task branch. Lightweight work needs no added formal stage.
-- Check plan, prior `Refs` and repository issues independently of branch name. Prefer a suitable open project issue across phases. Consider expanding it before creating another. Obtain authority for edits, reopening or closure. Preserve original scope, decisions and completed work.
-- Resolve ambiguous matches. A failed search cannot establish absence. If none fits, create an issue for the agreed goal, scope and acceptance criteria. Cite local designs by path and use the actual number in the plan and future commits.
-- Respect client denials and opt-outs. Explain blocked actions, continue unaffected work and reconcile unknown writes before retry. Never invent references or bypass approval.
+- Solution, design or plan approval alone ends with tracking and requested documentation. Implementation needs its own request. Commit requires a usable issue and safe branch and stops locally unless [delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow) extends it.
+- Open-ended discussion, early drafting, unapproved proposals, preparing a proposed commit for review and ordinary implementation or finish alone grant no issue creation or commit. Early edits still need a task branch. Lightweight work needs no added formal stage.
+- Check plan, prior `Refs` and repository issues independently of branch name. Prefer a suitable open project issue across phases. Consider expanding it before creating another. Obtain separate authority for edits, reopening or closure of existing issues. Preserve original scope, decisions and completed work.
+- Resolve ambiguous matches. A failed search cannot establish absence. If none fits, create an issue for the agreed goal, scope and acceptance criteria without re-asking for issue-creation permission. Cite local designs or plans by path and use the actual number in the plan and future commits.
+- Respect user opt-outs and client-layer tool or sandbox denials. Explain blocked actions, continue unaffected work and reconcile unknown writes before retry. Never invent references or bypass approval.
 
 ### Task branches
 

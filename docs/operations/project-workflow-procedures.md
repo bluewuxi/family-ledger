@@ -67,7 +67,7 @@ Use the full executable path or temporarily add its bin directory to PATH. Read 
 
 ## Delivery scope and workflow
 
-Implementation or “finish” requests alone stop after changes, applicable validation, review and a summary. Apply [issue and branch checkpoints](../project-workflow.md#issue-and-branch-checkpoints) when the user confirms a formal design or plan or authorizes a commit, including a necessary commit covered by the requested delivery. Preparing a proposed commit for review alone grants no issue write or commit. Preserve existing authorization and explicit limits without repeated questions.
+Implementation or “finish” requests alone stop after changes, applicable validation, review and a summary. Apply [issue and branch checkpoints](../project-workflow.md#issue-and-branch-checkpoints) when the user approves a finalized solution, formal design or plan, or authorizes a commit (including a necessary commit covered by the requested delivery); solution, design or plan approval directly authorizes creating a missing tracking issue without asking again unless the user opts out. Preparing a proposed commit for review alone grants no issue write or commit. Preserve existing authorization and explicit limits without repeated questions.
 
 Before requesting operation authorization, prepare the concrete reviewable scope under its owning runbook: exact change/deletion and retention targets, required IAM delta, temporary-policy revocation, locks, failure/recovery boundaries and acceptance checks. Reuse explicit authorization already covering those effects. Newly discovered permissions, data changes, force deletion or recovery outside that scope remain separate decisions; preparing a package does not grant blanket failure-repair authority. Continue authorized preparation and unaffected work before presenting the unresolved boundary.
 
@@ -105,7 +105,7 @@ Refs #123
 AI-Agent: Codex
 ```
 
-For shared work, add the other agent on its own line in the same block, for example `AI-Agent: OpenCode`. A subsequent OpenCode-only commit carries only that agent, even on a `codex/*` branch. Omit the trailer for wholly human work. Use observed participation in this commit, never a branch prefix, previous attribution, model or session ID. This declaration cannot authenticate the operator. Preserve earlier commits and unrelated trailers.
+Use each participating client's observed name (for example, `Codex`, `OpenCode`, or `Antigravity`). For shared work, add each distinct agent on its own line in the same block, for example `AI-Agent: OpenCode` or `AI-Agent: Antigravity`. A subsequent single-agent commit carries only that agent, even on a legacy `codex/*` branch. Omit the trailer for wholly human work. Use observed participation in this commit, never a branch prefix, previous attribution, model or session ID. This declaration cannot authenticate the operator. Preserve earlier commits and unrelated trailers.
 
 ### Documentation-only delivery endpoint
 

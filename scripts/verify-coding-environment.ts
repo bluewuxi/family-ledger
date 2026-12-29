@@ -64,13 +64,14 @@ async function main() { try {
   }
   put('AGENTS.md', '# Fixture rules'); put('docs/project-workflow.md', '# Fixture workflow');
   rmSync(join(root, procedures));
-  for (const client of ['codex', 'opencode'] as const) {
+  for (const client of ['generic', 'codex', 'opencode'] as const) {
     assert.equal((await inspectReadiness(root, { client }, { async discoverTool() { return { found: true, version: '2.2.3' }; } })).exitCode, 2, 'Missing workflow procedures block local readiness');
   }
   put(procedures, '# Fixture procedures');
   const versions: Record<string, string | undefined> = { opencode: '2.2.3' };
   const dependencies: DoctorDependencies = { async discoverTool(name) { return { found: !!versions[name], version: versions[name] }; } };
   rmSync(join(root, path));
+  assert.equal((await inspectReadiness(root, { client: 'generic' }, dependencies)).exitCode, 0, 'Generic readiness needs only shared guidance');
   assert.equal((await inspectReadiness(root, { client: 'codex' }, dependencies)).exitCode, 0, 'Codex needs no provider or other client');
   put(path, original);
   assert.equal((await inspectReadiness(root, { client: 'opencode' }, dependencies)).exitCode, 0, 'Generic project files alone prepare OpenCode locally');
@@ -78,10 +79,14 @@ async function main() { try {
     versions.opencode = version;
     const report = await inspectReadiness(root, { client: 'opencode' }, dependencies);
     assert.equal(report.exitCode, 2); assert(!JSON.stringify(report).includes('unexpected private output'));
+    assert.equal((await inspectReadiness(root, { client: 'generic' }, dependencies)).exitCode, 0);
     assert.equal((await inspectReadiness(root, { client: 'codex' }, dependencies)).exitCode, 0);
   }
   versions.opencode = '2.2.3';
   await assert.rejects(() => inspectReadiness(root, { client: 'other' as CodingClient }, dependencies));
+  assert.equal(parseArguments(['doctor', '--json']).command, 'doctor');
+  assert.equal(parseArguments(['doctor', '--json']).options.client, undefined);
+  assert.equal(parseArguments(['doctor', '--client', 'generic', '--json']).options.client[0], 'generic');
   assert.equal(parseArguments(['doctor', '--client', 'codex', '--json']).command, 'doctor');
   for (const args of [['doctor', '--client', 'opencode', '--provider', 'personal-provider'], ['doctor', '--client', 'codex', '--exec', 'bad'], ['doctor', '--client', 'codex', '--client', 'opencode'], ['task', 'save', '--id', 'x'], ['doctor', '--client'], ['task', 'start', '--id', 'x', '--path', '--json']]) assert.throws(() => parseArguments(args));
   assert.deepEqual(parseArguments(['task', 'start', '--id', 'x', '--path', 'path with spaces', '--path', 'scripts', '--contract', 'docs/spec.md']).options.path, ['path with spaces', 'scripts']);
