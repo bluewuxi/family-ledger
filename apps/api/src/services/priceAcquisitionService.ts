@@ -1,5 +1,5 @@
 import { loadListedEvidence } from "../repositories/priceRepository";
-import { suppressListedRequest, type ListedEvidence, getTimeZoneDateString, resolveMarketCalendar } from "@family-ledger/shared";
+import { getAppBusinessDate, getMarketDateForAppBusinessDate, suppressListedRequest, type ListedEvidence, getTimeZoneDateString, resolveMarketCalendar } from "@family-ledger/shared";
 import type { DashboardQuoteRecord, HoldingSummary, Instrument, PriceSource, CurrencyCode } from "@family-ledger/shared";
 import { listDashboardQuotes, upsertDashboardQuote, upsertDashboardQuotes, saveClaimedDashboardQuote, type UpsertDashboardQuoteInput } from "../repositories/dashboardQuoteRepository";
 import { EastMoneyInstrumentQuoteProvider } from "../providers/EastMoneyInstrumentQuoteProvider";
@@ -42,9 +42,23 @@ export async function getQuotes(input: {
     listDashboardQuotes,
     upsertDashboardQuote, upsertDashboardQuotes, saveClaimedDashboardQuote
   };
-  const existingQuotes = (await dashboardQuoteRepository.listDashboardQuotes(quoteInstruments.map((instrument) => instrument.id))).filter(quote => quoteInstruments.some(instrument => instrument.id === quote.instrumentId && quote.provider === providerNameForPriceSource(instrument.priceSource) && quote.currency === instrument.currency && (!quote.sourceSymbol || quote.sourceSymbol === instrument.priceSourceSymbol)));
+  const instrumentsById = new Map(quoteInstruments.map(item => [item.id, item]));
+  const existingQuotes = (await dashboardQuoteRepository.listDashboardQuotes(quoteInstruments.map((instrument) => instrument.id))).filter(quote => {
+    const instrument = instrumentsById.get(quote.instrumentId);
+    return instrument && quote.provider === providerNameForPriceSource(instrument.priceSource) &&
+      quote.currency === instrument.currency && (!quote.sourceSymbol || quote.sourceSymbol === instrument.priceSourceSymbol);
+  });
+  const businessDate = getAppBusinessDate(input.now);
+  // The TTL controls acquisition. Keep the last observation through the same business day.
+  const usableQuotes = existingQuotes.filter(quote => {
+    if (!isQuoteStale(quote, input.now)) return true;
+    const instrument = instrumentsById.get(quote.instrumentId);
+    return instrument && instrument.active !== false && Number.isFinite(Date.parse(quote.fetchedAt)) &&
+      quote.quoteDate === getMarketDateForAppBusinessDate(businessDate, instrument.marketRegion);
+  });
+  if (parseQuoteMode(input.quoteMode) === "cached") return usableQuotes;
+  const usableByInstrument = new Map(usableQuotes.map(quote => [quote.instrumentId, quote]));
   const existingQuotesByInstrument = new Map(existingQuotes.map((quote) => [dashboardQuoteKey(quote.instrumentId, quote.provider), quote]));
-  if (parseQuoteMode(input.quoteMode) === "cached") return existingQuotes.filter(quote => !isQuoteStale(quote, input.now));
   const policy = input.dashboardQuoteRepository ? undefined : await quoteSessions(quoteInstruments, input.now);
   const staleInstruments = quoteInstruments.filter((instrument) =>
     instrument.active !== false && !isMarketClosed(instrument, input.now, policy) && isQuoteDue(existingQuotesByInstrument.get(dashboardQuoteKey(instrument.id, providerNameForPriceSource(instrument.priceSource))), input.now, input.quoteMode === "refresh")
@@ -65,13 +79,7 @@ export async function getQuotes(input: {
     .map((instrument) => {
       const key = dashboardQuoteKey(instrument.id, providerNameForPriceSource(instrument.priceSource));
       const refreshedQuote = refreshedByInstrument.get(key);
-      const existingQuote = existingQuotesByInstrument.get(key);
-
-      if (refreshedQuote) {
-        return refreshedQuote;
-      }
-
-      return existingQuote && !isQuoteStale(existingQuote, input.now) ? existingQuote : null;
+      return refreshedQuote ?? usableByInstrument.get(instrument.id) ?? null;
     })
     .filter((quote): quote is DashboardQuoteRecord => quote !== null);
 }

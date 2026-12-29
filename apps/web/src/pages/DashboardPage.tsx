@@ -75,7 +75,7 @@ export function DashboardPage() {
   const [currencyManuallySelected, setCurrencyManuallySelected] = useState(false);
   const [trendView, setTrendView] = useState<"profit" | "assets">("profit");
   const [trendRange, setTrendRange] = useState<PortfolioTrendRange>("1y");
-  const { data: dashboardResponse, loading: dashboardLoading, refreshing, nextRefreshAt, error: dashboardError, reload: reloadDashboard } = useValuation<DashboardResponse>(currencyInitialized ? `/dashboard?currency=${reportingCurrency}` : null);
+  const { data: dashboardResponse, loading: dashboardLoading, refreshing, error: dashboardError, reload: reloadDashboard } = useValuation<DashboardResponse>(currencyInitialized ? `/dashboard?currency=${reportingCurrency}` : null, true);
   const dashboard = dashboardResponse?.dashboard ?? null;
   const snapshotSequence = useRef(0);
   const activitySequence = useRef(0);
@@ -90,7 +90,6 @@ export function DashboardPage() {
   const trendPanelRef = useRef<HTMLElement>(null);
   const [trendPanelHeight, setTrendPanelHeight] = useState(480);
 
-const loadDashboard = useEventCallback(async function(_currency: SnapshotDisplayCurrency, _options: { showLoading?: boolean } = {}) { await reloadDashboard(); });
 const loadSnapshots = useEventCallback(async function(currency: SnapshotDisplayCurrency, range: PortfolioTrendRange, bypassCache: boolean = false) {
     const id = ++snapshotSequence.current;
     setSnapshotsLoading(trend === null);
@@ -132,29 +131,6 @@ const loadSnapshots = useEventCallback(async function(currency: SnapshotDisplayC
       setCurrencyInitialized(true);
     }
   }, [currencyManuallySelected, preferences.preferredCurrency, preferencesLoading]);
-
-  useEffect(() => {
-    if (!currencyInitialized) {
-      return undefined;
-    }
-
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible" && !refreshing && nextRefreshAt !== null && Date.now() >= new Date(nextRefreshAt).getTime()) observeAsync(loadDashboard(reportingCurrency, { showLoading: false }));
-    }, 30_000);
-
-    function refreshWhenVisible() {
-      if (document.visibilityState === "visible" && !refreshing && nextRefreshAt !== null && Date.now() >= new Date(nextRefreshAt).getTime()) {
-        observeAsync(loadDashboard(reportingCurrency, { showLoading: false }));
-      }
-    }
-
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-    };
-  }, [currencyInitialized, reportingCurrency, refreshing, nextRefreshAt, loadDashboard]);
 
   useEffect(() => {
     if (currencyInitialized) {
