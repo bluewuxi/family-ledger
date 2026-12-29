@@ -6,12 +6,12 @@ import Decimal from "decimal.js";
 import {
   getAppBusinessDate,
   resolveSnapshotAtOrBefore,
+  resolveSnapshotDates,
   type SnapshotResolution,
   PORTFOLIO_TREND_RANGES,
   type AuthenticatedUser,
   type ExchangeRateRecord,
   type InvestmentTransaction,
-  type PortfolioPrincipalPoint,
   type PortfolioSnapshotSummary,
   type PortfolioTrend,
   type PortfolioTrendPoint,
@@ -199,17 +199,19 @@ export async function buildPortfolioTrend(input: {
     rangeEnd,
     inceptionDate
   });
-  const portfolioPoints = buildSampledPortfolioPoints({
-    snapshots: allSnapshots,
-    range: input.range,
-    rangeStart,
-    rangeEnd
-  });
-  const principalAtSnapshots = new Map(allSnapshots.map(snapshot => [snapshot.snapshotDate, calculatePrincipalPoints({
-    events: principalEvents.filter(event => event.date <= snapshot.snapshotDate), exactFxRates,
-    currency: input.currency, rangeStart: snapshot.snapshotDate, rangeEnd: snapshot.snapshotDate, inceptionDate
+  const principalByDate = new Map(principal.principalPoints.map(point => [point.date, point.totalInvestment]));
+  const portfolioPoints = resolveTrendPoints(allSnapshots, rangeStart, rangeEnd, [...principalByDate.keys()]);
+  const principalAtSnapshots = new Map(allSnapshots.map(({ snapshotDate }) => [snapshotDate, calculatePrincipalPoints({
+    events: principalEvents.filter(event => event.date <= snapshotDate), exactFxRates,
+    currency: input.currency, rangeStart: snapshotDate, rangeEnd: snapshotDate, inceptionDate
   }).currentTotalInvestment]));
-  const points = mergeTrendPoints(portfolioPoints, principal.principalPoints, allSnapshots, principalAtSnapshots);
+  // A carried valuation must carry principal from the same close, even on a cash-flow date.
+  const points = portfolioPoints.map(point => ({
+    ...point,
+    totalInvestment: point.snapshotDate !== null
+      ? principalAtSnapshots.get(point.snapshotDate) ?? null
+      : principalByDate.get(point.date) ?? null
+  }));
 
   return {
     points,
@@ -254,70 +256,22 @@ export function buildSampledPortfolioPoints(input: {
   rangeStart: string;
   rangeEnd: string;
 }): Array<Omit<PortfolioTrendPoint, "totalInvestment">> {
-  const snapshots = [...input.snapshots].sort((left, right) => left.snapshotDate.localeCompare(right.snapshotDate));
-  const targetDates = getPortfolioTargetDates({
-    snapshots,
-    range: input.range,
-    rangeStart: input.rangeStart,
-    rangeEnd: input.rangeEnd
-  });
-
-  return targetDates.map((date) => {
-    const snapshot = findSnapshotAsOf(snapshots, date);
-
-    return {
-      date,
-      portfolioValue: snapshot?.marketValue ?? null,
-      snapshotDate: snapshot?.snapshotDate ?? null,
-      liveValue: null
-    };
-  });
+  return resolveTrendPoints(input.snapshots, input.rangeStart, input.rangeEnd, []);
 }
 
-function getPortfolioTargetDates(input: {
-  snapshots: PortfolioSnapshotSummary[];
-  range: PortfolioTrendRange;
-  rangeStart: string;
-  rangeEnd: string;
-}): string[] {
-  const snapshotDates = input.snapshots
-    .map((snapshot) => snapshot.snapshotDate)
-    .filter((date) => date >= input.rangeStart && date <= input.rangeEnd);
-  return uniqueValues([input.rangeStart, ...snapshotDates, input.rangeEnd]).sort();
-}
-
-function findSnapshotAsOf(
-  snapshots: PortfolioSnapshotSummary[],
-  targetDate: string
-): PortfolioSnapshotSummary | null {
-  return resolveSnapshotAtOrBefore(snapshots, targetDate, row => row.marketValue !== null).value;
-}
-
-function mergeTrendPoints(
-  portfolioPoints: Array<Omit<PortfolioTrendPoint, "totalInvestment">>,
-  principalPoints: PortfolioPrincipalPoint[],
-  snapshots: PortfolioSnapshotSummary[],
-  principalAtSnapshots: Map<string, string | null>
-): PortfolioTrendPoint[] {
-  const portfolioByDate = new Map(portfolioPoints.map((point) => [point.date, point]));
-  const sortedSnapshots = [...snapshots].sort((left, right) => left.snapshotDate.localeCompare(right.snapshotDate));
-  const principalByDate = new Map(principalPoints.map((point) => [point.date, point.totalInvestment]));
-  const dates = uniqueValues([...portfolioByDate.keys(), ...principalByDate.keys()]).sort();
-
-  return dates.map((date) => {
-    // Resolve event dates from the full history, before chart sampling.
-    const snapshot = findSnapshotAsOf(sortedSnapshots, date);
-    const portfolioPoint = portfolioByDate.get(date);
-    const snapshotDate = snapshot?.snapshotDate ?? null;
-
-    return {
-      date,
-      portfolioValue: snapshot?.marketValue ?? null,
-      snapshotDate,
-      liveValue: portfolioPoint?.liveValue ?? null,
-      totalInvestment: snapshotDate !== null ? principalAtSnapshots.get(snapshotDate) ?? null : principalByDate.get(date) ?? null
-    };
-  });
+function resolveTrendPoints(
+  snapshots: PortfolioSnapshotSummary[], rangeStart: string, rangeEnd: string, principalDates: string[]
+): Array<Omit<PortfolioTrendPoint, "totalInvestment">> {
+  const dates = [rangeStart, ...principalDates, rangeEnd];
+  for (const { snapshotDate } of snapshots) {
+    if (snapshotDate >= rangeStart && snapshotDate <= rangeEnd) dates.push(snapshotDate);
+  }
+  return resolveSnapshotDates(snapshots, dates, row => row.marketValue !== null).map(resolution => ({
+    date: resolution.requestedDate,
+    portfolioValue: resolution.value?.marketValue ?? null,
+    snapshotDate: resolution.actualSnapshotDate,
+    liveValue: null
+  }));
 }
 
 async function resolveSnapshotQuery(input: {
@@ -424,10 +378,6 @@ function parseIsoDate(value: string): Date {
 
 function formatIsoDate(value: Date): string {
   return value.toISOString().slice(0, 10);
-}
-
-function uniqueValues<T>(values: T[]): T[] {
-  return [...new Set(values)];
 }
 
 async function loadPortfolioHistory(userId: string | undefined, currency: SnapshotDisplayCurrency, to: string, bypass: boolean) {

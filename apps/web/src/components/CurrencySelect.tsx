@@ -78,5 +78,6 @@ export function CurrencySelect<T extends CurrencyValue>({ label, options, value,
 }
 
 export function CurrencyFlagIcon({ currency }: { currency: CurrencyValue }) {
-  return <img className="currency-flag" src={`/flags/${currency.toLowerCase()}.svg`} alt="" aria-hidden="true" />;
+  // A 304 for unchanged bytes can preserve the old application/octet-stream response.
+  return <img className="currency-flag" src={`/flags/${currency.toLowerCase()}.svg?v=2`} alt="" aria-hidden="true" />;
 }

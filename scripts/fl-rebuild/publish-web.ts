@@ -1,7 +1,30 @@
 import { createHash } from "node:crypto";
+import { extname } from "node:path";
 import { resolveNewEndpoints } from "./bind-endpoints";
 import { assertRuntime, type RebuildRuntime } from "./runtime";
 import { verifiedContext, type VerifiedBoundTarget } from "./target";
+
+const webContentTypes = new Map([
+  [".html", "text/html"],
+  [".json", "application/json"],
+  [".js", "text/javascript"],
+  [".css", "text/css"],
+  [".svg", "image/svg+xml"],
+  [".png", "image/png"],
+  [".webp", "image/webp"],
+  [".ico", "image/x-icon"],
+  [".webmanifest", "application/manifest+json"]
+]);
+
+export function webContentType(key: string): string {
+  return webContentTypes.get(extname(key).toLowerCase()) ?? "application/octet-stream";
+}
+
+export function verifySvgContentType(key: string, contentType: string | null): void {
+  if (extname(key).toLowerCase() === ".svg" && contentType?.split(";", 1)[0].trim().toLowerCase() !== "image/svg+xml") {
+    throw new Error("Invalid SVG content type in web release.");
+  }
+}
 
 export interface WebReleaseArtifacts { commit: string; files: Readonly<Record<string, Uint8Array>> }
 export type WebPublicationMode = { kind: "prepare" } | { kind: "live"; target: VerifiedBoundTarget<"code-release"> };

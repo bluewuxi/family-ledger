@@ -10,7 +10,7 @@ import { assertTestDeliveryEvent, isEmptyCodeChangeSet } from "./fl-rebuild/deli
 import { rejectLegacyOperation } from "./fl-rebuild/legacy";
 import { createRebuildRuntime, assertNewPreview, type Preview } from "./fl-rebuild/runtime";
 import { resolveNewEndpoints } from "./fl-rebuild/bind-endpoints";
-import { publishNewWeb } from "./fl-rebuild/publish-web";
+import { publishNewWeb, verifySvgContentType, webContentType } from "./fl-rebuild/publish-web";
 import { collectNewDeploymentInventory } from "./fl-rebuild/inventory";
 import { build } from "esbuild";
 import { mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
@@ -246,6 +246,21 @@ async function verifyEndpointReferencePreview() {
 }
 
 async function main() {
+  for (const [key, expected] of Object.entries({
+    "flags/nzd.svg": "image/svg+xml", "flags/USD.SVG": "image/svg+xml",
+    "assets/login.webp": "image/webp", "icon.png": "image/png", "favicon.ico": "image/x-icon",
+    "site.webmanifest": "application/manifest+json", "config.json": "application/json",
+    "index.html": "text/html", "assets/main.js": "text/javascript", "assets/main.css": "text/css",
+    "unknown.svg.bin": "application/octet-stream"
+  })) {
+    assert.equal(webContentType(key), expected);
+    verifySvgContentType(key, expected);
+  }
+  verifySvgContentType("flags/nzd.svg", "image/svg+xml; charset=utf-8");
+  for (const type of [null, "application/octet-stream", "text/html"]) {
+    assert.throws(() => verifySvgContentType("flags/nzd.svg", type), /Invalid SVG content type/);
+  }
+
   await verifyReleaseCorrections();
   await verifyEndpointReferencePreview();
   await verifyApplicationAcceptanceRetention();

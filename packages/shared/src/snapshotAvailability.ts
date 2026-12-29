@@ -236,6 +236,29 @@ export function resolveSnapshotAtOrBefore<T extends { snapshotDate: string }>(
     assertDate(snapshot.snapshotDate);
     if (snapshot.snapshotDate <= requestedDate && valid(snapshot) && (!value || snapshot.snapshotDate > value.snapshotDate)) value = snapshot;
   }
+  return snapshotResolution(requestedDate, value);
+}
+
+/** Resolve distinct dates in chronological order over already scoped, possibly cached history. */
+export function resolveSnapshotDates<T extends { snapshotDate: string }>(
+  history: readonly T[], requestedDates: readonly string[], valid: (snapshot: T) => boolean
+): SnapshotResolution<T>[] {
+  for (const row of history) assertDate(row.snapshotDate);
+  const rows = [...history].sort((a, b) => a.snapshotDate.localeCompare(b.snapshotDate));
+  let cursor = 0;
+  let value: T | null = null;
+  return [...new Set(requestedDates)].sort().map(requestedDate => {
+    assertDate(requestedDate);
+    while (cursor < rows.length && rows[cursor].snapshotDate <= requestedDate) {
+      const row = rows[cursor++];
+      // Stable sorting and a strict advance preserve the first valid row on ties.
+      if (valid(row) && (!value || row.snapshotDate > value.snapshotDate)) value = row;
+    }
+    return snapshotResolution(requestedDate, value);
+  });
+}
+
+function snapshotResolution<T extends { snapshotDate: string }>(requestedDate: string, value: T | null): SnapshotResolution<T> {
   const isFallback = value !== null && value.snapshotDate !== requestedDate;
   return { requestedDate, actualSnapshotDate: value?.snapshotDate ?? null, isFallback, reason: !value ? "NO_SNAPSHOT" : isFallback ? "PREVIOUS_SNAPSHOT" : "EXACT", value };
 }

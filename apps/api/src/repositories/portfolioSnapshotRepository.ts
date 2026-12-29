@@ -360,27 +360,58 @@ function groupAccountsBySnapshotId(
   return grouped;
 }
 
-async function listAccountSnapshotRows(
+export async function listAccountSnapshotRows(
   supabase: Awaited<ReturnType<typeof getSupabaseAdmin>>,
   snapshotIds: string[],
   purpose?: AccountPurpose
 ) {
-  const rows: PortfolioAccountSnapshotRow[] = [];
-  // Bound URL size and paginate within each batch; history must never silently truncate.
-  for (let start = 0; start < snapshotIds.length; start += 50) {
-    for (let offset = 0; ; offset += 500) {
-      let query = supabase.from("portfolio_account_snapshots")
-        .select(`${accountSnapshotSelect}, investment_accounts!inner(purpose)`)
-        .in("portfolio_snapshot_id", snapshotIds.slice(start, start + 50))
-        .order("id", { ascending: true }).range(offset, offset + 499);
-      query = scopeAccountQuery(query, "ledger", "account_id");
-      if (purpose) query = query.eq("investment_accounts.purpose", purpose);
-      const { data, error } = await query.returns<PortfolioAccountSnapshotRow[]>();
-      if (error) { logDependencyError("portfolioSnapshotRepository.listAccountSnapshotRows", error, []); return { data: rows, error }; }
-      rows.push(...data);
-      if (data.length < 500) break;
+  const batchSize = 50;
+  const pageSize = 500;
+  const batches: PortfolioAccountSnapshotRow[][] = [];
+  let next = 0;
+  let stopped = false;
+
+  async function readBatches() {
+    try {
+      while (!stopped && next < snapshotIds.length) {
+        const ids = snapshotIds.slice(next, next + batchSize);
+        next += batchSize;
+        // Reserve the batch position before awaiting so equal sort keys retain input order.
+        const batch: PortfolioAccountSnapshotRow[] = [];
+        batches.push(batch);
+        for (let offset = 0; !stopped; offset += pageSize) {
+          let query = supabase.from("portfolio_account_snapshots")
+            .select(`${accountSnapshotSelect}, investment_accounts!inner(purpose)`)
+            .in("portfolio_snapshot_id", ids)
+            .order("id", { ascending: true }).range(offset, offset + pageSize - 1);
+          query = scopeAccountQuery(query, "ledger", "account_id");
+          if (purpose) query = query.eq("investment_accounts.purpose", purpose);
+          const { data, error } = await query.returns<PortfolioAccountSnapshotRow[]>();
+          if (error) {
+            stopped = true;
+            logDependencyError("portfolioSnapshotRepository.listAccountSnapshotRows", error);
+            return error;
+          }
+          batch.push(...data);
+          if (data.length < pageSize) break;
+        }
+      }
+      return null;
+    } catch (error) {
+      stopped = true;
+      throw error;
     }
   }
+
+  const workers = snapshotIds.length > batchSize ? [readBatches(), readBatches()] : [readBatches()];
+  const results = await Promise.allSettled(workers);
+  // A returned query error must not mask a concurrent dependency or access exception.
+  const rejected = results.find(result => result.status === "rejected");
+  if (rejected) throw rejected.reason;
+  for (const result of results) {
+    if (result.status === "fulfilled" && result.value) return { data: [], error: result.value };
+  }
+  const rows = batches.flat();
   rows.sort((left, right) => left.account_name.localeCompare(right.account_name) || left.account_id.localeCompare(right.account_id));
   return { data: rows, error: null };
 }

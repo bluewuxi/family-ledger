@@ -1,7 +1,7 @@
 import { useUiLanguage } from "../i18n/LanguageProvider";
 import { dashboardCopy as copy, dashboardCountCopy } from "../i18n/investmentCopy";
 import { getDisplayLocale } from "../i18n/language";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { Cell, Pie, PieChart, Tooltip } from "recharts";
 import type { GroupDistribution } from "@family-ledger/shared";
 import { LoadingBlock } from "./LoadingState";
 import { formatDisplayWholeAmount, formatDisplayPercent } from "../lib/numberFormat";
@@ -51,9 +51,9 @@ export function DistributionPanel({ currency, title, description, rows, total, l
       {!valid ? <p className="panel-description">{copy("suppressed", language, {reason:missing ? copy("incompleteValues", language) : negative || reason === "negative_value" ? copy("negativeValues", language) : copy("nonPositiveTotal", language)})}</p> :
         <div className="allocation-overview" tabIndex={-1}>
           <div className="allocation-ring">
-          <ResponsiveContainer width="100%" height="100%"><PieChart accessibilityLayer={false}><Pie isAnimationActive={false} rootTabIndex={-1} data={plotted} dataKey="value" nameKey="name" innerRadius="60%" outerRadius="92%" paddingAngle={2} onMouseEnter={entry => setHovered(sectorId(entry))} onMouseLeave={() => setHovered(null)} onClick={entry => { const id = sectorId(entry); if (id) toggle(id); }}>
+          <PieChart responsive width="100%" height="100%" accessibilityLayer={false}><Pie isAnimationActive={false} rootTabIndex={-1} data={plotted} dataKey="value" nameKey="name" innerRadius="60%" outerRadius="92%" paddingAngle={2} onMouseEnter={entry => setHovered(sectorId(entry))} onMouseLeave={() => setHovered(null)} onClick={entry => { const id = sectorId(entry); if (id) toggle(id); }}>
           {plotted.map(row => <Cell key={row.id} fill={colors.get(row.id)} stroke={active === row.id ? "var(--color-text)" : "var(--color-surface)"} strokeWidth={active === row.id ? 3 : 1} fillOpacity={1} />)}
-        </Pie><Tooltip separator={language === "zh-CN" ? "：" : ": "} formatter={value => formatDisplayWholeAmount(Number(value), getDisplayLocale(language))} itemStyle={{ color: "var(--color-text)" }} labelStyle={{ color: "var(--color-text)" }} contentStyle={{ maxWidth: "min(280px, calc(100vw - 160px))", overflowWrap: "anywhere", whiteSpace: "normal", background: "var(--color-surface)", borderColor: "var(--color-border)", color: "var(--color-text)" }} /></PieChart></ResponsiveContainer>
+        </Pie><Tooltip separator={language === "zh-CN" ? "：" : ": "} formatter={value => formatDisplayWholeAmount(Number(value), getDisplayLocale(language))} itemStyle={{ color: "var(--color-text)" }} labelStyle={{ color: "var(--color-text)" }} contentStyle={{ maxWidth: "min(280px, calc(100vw - 160px))", overflowWrap: "anywhere", whiteSpace: "normal", background: "var(--color-surface)", borderColor: "var(--color-border)", color: "var(--color-text)" }} /></PieChart>
           <strong>{shown ? share(shown) : currency}</strong>
           </div>
           <div className="allocation-pick">

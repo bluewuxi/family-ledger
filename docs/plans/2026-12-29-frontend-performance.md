@@ -1,10 +1,10 @@
 # Frontend startup and rendering performance
 
-**Status:** Implemented locally using option E under the user’s standing approval of recommended choices for [#165](https://github.com/bluewuxi/family-ledger/issues/165).
+**Status:** Implemented option E for [#165](https://github.com/bluewuxi/family-ledger/issues/165) and deployed it to TEST. The [follow-up corrections](#test-follow-up) are local.
 
 Local branch `task/frontend-performance` starts at `main` (`535ff4a9059eb530d03dccb86ee9de21b90b84e4`). The clean baseline production build emitted a 540.57 kB entry, 399.48 kB gzip initial JS including charts and 19.61 kB gzip CSS. The original login PNG occupies about 527 kB. Reuse the [#162 cash selection fix](2026-12-28-bank-cash-transfers.md#cash-selection-performance-review) unchanged.
 
-## Constraints
+## Original implementation constraints
 
 Keep the [UI glossary](../specs/ui-internationalization.md#ui-glossary), [formatting](../specs/ui-internationalization.md#formatting-and-callers), [time policy](../time-policy.md), [investment views](../specs/investment-overview.md), [cashflow routes](../specs/spending.md#statement-import-workspace), [session lifecycle](../auth.md#password-and-session-lifecycle) and [staged reads](../api.md#staged-investment-reads-2026-10-12). No dependency, server, financial, authorization, deployment or infrastructure change. No commit or publication. Selective splitting keeps the dashboard data path eager with fewer boundaries to maintain than splitting every page.
 
@@ -62,4 +62,6 @@ Independent L2 review covered the full change and a focused cursor follow-up. No
 
 Root lint, typecheck, production build and all 52 selected local checks passed across the original batch and focused reruns. The documentation check passed after correcting the plan status format. The tooling timeout fixture initially observed an exited child still present under the container init process. A temporary Linux subreaper collected orphaned children of the unchanged runner on retry. No runner or timeout assertion changed.
 
-Authenticated five-viewport acceptance, physical touch checks, deployed performance and deployment remain pending. Local API prerequisites are absent. No bypass or deployment was used.
+## TEST follow-up
+
+[TEST publication](https://github.com/bluewuxi/family-ledger/actions/runs/52450724765) succeeded at `ea52b8c`. The user confirmed the signed-in Dashboard layout at all five widths, both trend tabs and historical inspection. The [local flag and ring corrections](2026-12-29-dashboard-api-performance.md#completed-local-repairs) still require TEST delivery and fresh authenticated acceptance. The [API performance proposal](2026-12-29-dashboard-api-performance.md#performance-evidence) records the browser, Lambda and synthetic measurements separately from the original frontend scope. PROD remains on hold.

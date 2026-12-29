@@ -2,7 +2,9 @@
 
 ## Frontend performance
 
-[Issue #165](plans/2026-12-29-frontend-performance.md) implements selective page and chart loading, smaller standalone backgrounds and less repeated formatting and chart work locally. Authenticated five-viewport acceptance and delivery remain pending.
+[Issue #165](plans/2026-12-29-frontend-performance.md#test-follow-up) reached TEST at `ea52b8c`. The user confirmed the Dashboard layout at all five widths. Currency flags and ring initialization need another TEST check after the local corrections. PROD remains on hold.
+
+[Dashboard API performance](plans/2026-12-29-dashboard-api-performance.md#local-api-results) under [#166](https://github.com/bluewuxi/family-ledger/issues/166) has local trend and bounded-read results. Quote behavior is unchanged. Matched TEST measurements remain pending.
 
 ## Bank cash and transfers
 

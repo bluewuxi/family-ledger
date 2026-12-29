@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Decimal from "decimal.js";
 import { buildProfitChartData, buildTrendChartData } from "../apps/web/src/lib/trendChartData";
 import { buildColorSplitProfitChartData, buildColorSplitTrendChartData } from "../apps/web/src/lib/trendChartSeries";
-import { convertSnapshotAmount } from "@family-ledger/shared";
+import { convertSnapshotAmount, PORTFOLIO_TREND_RANGES, resolveSnapshotAtOrBefore } from "@family-ledger/shared";
 import type { ExchangeRateRecord, InvestmentTransaction, PortfolioSnapshotSummary } from "@family-ledger/shared";
 import {
   getPortfolioSnapshotsResponse,
@@ -43,6 +43,7 @@ void main();
 
 async function main(): Promise<void> {
   await verifySnapshotScope();
+  await verifyTrendLookups();
   const carriedTodayCurve = buildTrendChartData([
     { date: "2026-11-03", portfolioValue: 110, totalInvestment: 100, snapshotDate: "2026-11-03" },
     { date: "2026-11-04", portfolioValue: 110, totalInvestment: 100, snapshotDate: "2026-11-03" }
@@ -285,7 +286,67 @@ function valuationRate(fromCurrency: ExchangeRateRecord["fromCurrency"], rateDat
   };
 }
 
-function snapshot(snapshotDate: string, marketValue: string): PortfolioSnapshotSummary {
+async function verifyTrendLookups() {
+  const today = "2024-03-31";
+  const history = [
+    snapshot("2024-03-30", null), snapshot("2024-02-29", null), snapshot("2024-03-02", "-2"),
+    snapshot("2024-02-29", "0"), snapshot("2024-02-29", "99"), snapshot("2023-12-01", "100")
+  ];
+  const original = structuredClone(history);
+  const deposits = ["2023-11-01", "2024-02-01", "2024-03-01", "2024-03-03"].map(date => transaction(date, "deposit", "NZD", "10"));
+  for (const range of PORTFOLIO_TREND_RANGES) {
+    const rangeStart = [getTrendRangeStart(range, today, deposits[0].tradeDate), deposits[0].tradeDate].sort()[1];
+    const inRange = (date: string) => date >= rangeStart && date <= today;
+    const dates = [rangeStart, ...history.map(row => row.snapshotDate).filter(inRange), today];
+    const eventDates = [rangeStart, ...deposits.map(row => row.tradeDate).filter(inRange), today];
+    const principalAt = (date: string) => (10 * deposits.filter(row => row.tradeDate <= date).length).toFixed(6);
+    const reference = (date: string) => {
+      const row = resolveSnapshotAtOrBefore(history, date, item => item.marketValue !== null).value;
+      return { date, portfolioValue: row?.marketValue ?? null, snapshotDate: row?.snapshotDate ?? null, liveValue: null };
+    };
+    assert.deepEqual(buildSampledPortfolioPoints({ snapshots: history, range, rangeStart, rangeEnd: today }),
+      [...new Set(dates)].sort().map(reference));
+    const result = await buildPortfolioTrend({ currency: "NZD", range, today, snapshots: history, principalTransactions: deposits, exactFxRates: [] });
+    assert.deepEqual(result, {
+      points: [...new Set([...dates, ...eventDates])].sort().map(reference).map(point => ({
+        ...point, totalInvestment: principalAt(point.snapshotDate ?? point.date)
+      })),
+      principalPoints: [...new Set(eventDates)].sort().map(date => ({ date, totalInvestment: principalAt(date) })),
+      summary: { range, rangeStart, rangeEnd: today, currency: "NZD", inceptionDate: deposits[0].tradeDate,
+        currentTotalInvestment: "40.000000", cumulativeMovement: null, warnings: [] }
+    });
+  }
+  assert.deepEqual(history, original);
+  const bounds = { range: "1m" as const, rangeStart: "2024-02-29", rangeEnd: today };
+  assert.deepEqual(buildSampledPortfolioPoints({ ...bounds, snapshots: [] }).map(p => p.snapshotDate), [null, null]);
+  assert.throws(() => buildSampledPortfolioPoints({ ...bounds, snapshots: [snapshot("2023-02-29", null)] }), /real YYYY-MM-DD/);
+  assert.throws(() => buildSampledPortfolioPoints({ ...bounds, snapshots: [], rangeEnd: "2024-04-31" }), /real YYYY-MM-DD/);
+
+  const credit = { ...deposits[1], movementId: "transfer", movementRole: "credit" as const };
+  const debit = { ...credit, movementRole: "debit" as const, transactionType: "withdrawal" as const };
+  const trend = (principalTransactions: InvestmentTransaction[]) => buildPortfolioTrend({
+    currency: "NZD", range: "1y", today, snapshots: history, principalTransactions, exactFxRates: []
+  });
+  assert.equal((await trend([deposits[0], debit, credit])).summary.currentTotalInvestment, "10.000000");
+  assert.equal((await trend([deposits[0], credit])).summary.currentTotalInvestment, "20.000000");
+  const missing = await trend([deposits[0], { ...credit, currency: "CNY" }]);
+  assert.equal(missing.points.at(-1)?.totalInvestment, null);
+  assert.equal(missing.summary.warnings[0]?.code, "MISSING_PRINCIPAL_FX_RATE");
+
+  for (const size of [90, 180, 365, 730]) {
+    let reads = 0;
+    const rows = Array.from({ length: size }, (_, i) => {
+      const date = new Date(Date.UTC(2021, 0, i + 1)).toISOString().slice(0, 10);
+      return { ...snapshot(date, String(i)), get snapshotDate() { reads++; return date; } };
+    });
+    const result = await buildPortfolioTrend({ currency: "NZD", range: "inception", today: rows[size - 1].snapshotDate,
+      snapshots: rows, principalTransactions: [transaction(rows[0].snapshotDate, "deposit", "NZD", "10")], exactFxRates: [] });
+    assert.equal(result.points.length, size);
+    assert.ok(reads <= size * 30, `Sorted history of ${size} days required ${reads} date reads`);
+  }
+}
+
+function snapshot(snapshotDate: string, marketValue: string | null): PortfolioSnapshotSummary {
   return {
     id: `snapshot-${snapshotDate}`,
     snapshotDate,

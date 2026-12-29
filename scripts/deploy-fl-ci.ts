@@ -12,7 +12,7 @@ import { acquireNewLock, deploymentPaths, putReleaseState } from "./fl-rebuild/s
 import { createStateTransport } from "./fl-rebuild/parameters";
 import { createRebuildRuntime, type RebuildDependencies } from "./fl-rebuild/runtime";
 import { createProvisioningDependencies } from "./fl-rebuild/aws";
-import { publishNewWeb } from "./fl-rebuild/publish-web";
+import { publishNewWeb, verifySvgContentType, webContentType } from "./fl-rebuild/publish-web";
 import { buildLambdaArtifacts } from "./deployment-build";
 import { canonical, decodeState, parseTemplate, sha256, type JsonObject } from "./deployment-policy";
 
@@ -122,9 +122,23 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
       await collect("apps/web/dist");
       const evidence = await publishNewWeb(runtime, { commit, files }, { kind: "live", target: proof }, {
         authorize,
-        async upload(bucket, key, bytes) { const file = resolve(directory, "public-upload"); await writeFile(file, bytes); await aws("s3api", "put-object", ["--bucket", bucket, "--key", key, "--body", file, "--cache-control", key.startsWith("assets/") ? "public,max-age=31536000,immutable" : "no-cache", "--content-type", key.endsWith(".html") ? "text/html" : key.endsWith(".json") ? "application/json" : key.endsWith(".js") ? "text/javascript" : key.endsWith(".css") ? "text/css" : "application/octet-stream"]); },
-        async invalidateAndWait(distribution) { const id = (await aws<{ Invalidation: { Id: string } }>("cloudfront", "create-invalidation", ["--distribution-id", distribution, "--paths", "/index.html", "/config.json"])).Invalidation.Id; await aws("cloudfront", "wait", ["invalidation-completed", "--distribution-id", distribution, "--id", id]); },
-        async verifyStatic(input) { for (const [key, bytes] of Object.entries(input.files)) { const response = await fetch(`${input.web}/${key}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) }); if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== sha256(Buffer.from(bytes))) throw new Error("New web static artifact verification failed."); } },
+        async upload(bucket, key, bytes) {
+          const file = resolve(directory, "public-upload");
+          await writeFile(file, bytes);
+          const cache = key.startsWith("assets/") ? "public,max-age=31536000,immutable" : "no-cache";
+          await aws("s3api", "put-object", ["--bucket", bucket, "--key", key, "--body", file, "--cache-control", cache, "--content-type", webContentType(key)]);
+        },
+        async invalidateAndWait(distribution) {
+          const id = (await aws<{ Invalidation: { Id: string } }>("cloudfront", "create-invalidation", ["--distribution-id", distribution, "--paths", "/index.html", "/config.json", "/flags/*"])).Invalidation.Id;
+          await aws("cloudfront", "wait", ["invalidation-completed", "--distribution-id", distribution, "--id", id]);
+        },
+        async verifyStatic(input) {
+          for (const [key, bytes] of Object.entries(input.files)) {
+            const response = await fetch(`${input.web}/${key}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+            if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== sha256(Buffer.from(bytes))) throw new Error("New web static artifact verification failed.");
+            verifySvgContentType(key, response.headers.get("content-type"));
+          }
+        },
         async verifyRuntime(api) { await waitForTestApi(); const response = await fetch(`${api}/health`, { signal: AbortSignal.timeout(30_000) }), body = await response.json() as { success?: boolean; data?: { status?: string } }; if (!response.ok || body.success !== true || body.data?.status !== "ok" || (await fetch(`${api}/dashboard`, { signal: AbortSignal.timeout(30_000) })).status !== 401) throw new Error("New runtime checks failed."); }
       });
       if (evidence.status !== "accepted") throw new Error("Live release acceptance is incomplete.");
