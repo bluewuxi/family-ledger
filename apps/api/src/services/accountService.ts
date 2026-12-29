@@ -20,7 +20,7 @@ import {
 import {
   AccountInUseError,
   AccountNotFoundError,
-  countAccountTransactions,
+  hasAccountTransactions,
   createAccount,
   deleteAccount,
   findAccountById,
@@ -71,7 +71,11 @@ export async function updateInvestmentAccount(
   rejectEducationAccount(current.purpose);
   const merged = {...current, ...input};
   validatePurpose(merged);
-  if (merged.accountType !== current.accountType || merged.baseCurrency !== current.baseCurrency) {
+  if (merged.baseCurrency !== current.baseCurrency && await hasAccountTransactions(id)) {
+    throw new ApiRequestError("VALIDATION_ERROR", "Base currency cannot change while the account has transactions.", 400,
+      { reason: "ACCOUNT_BASE_CURRENCY_LOCKED" });
+  }
+  if (merged.accountType !== current.accountType) {
     const history = await listTransactions({accountId:id});
     if (history.some(t => merged.accountType === "bank" ? t.instrumentAssetType !== "cash"
       : (t.instrumentAssetType === "cash" && t.currency !== merged.baseCurrency) ||
@@ -105,7 +109,7 @@ export async function deleteInvestmentAccount(id: string): Promise<void> {
       throw new AccountNotFoundError();
     }
 
-    if ((await countAccountTransactions(id)) > 0) {
+    if (await hasAccountTransactions(id)) {
       throw new AccountInUseError();
     }
 

@@ -685,6 +685,10 @@ These endpoints require a valid Supabase Bearer token and an active `admin` role
 - `DELETE /accounts/:id`
 - `PUT /accounts/:id/trading-password`
 
+`PUT /accounts/:id` checks for any transaction belonging to the account when `baseCurrency` changes. If any exist, the API rejects the entire update with HTTP 400 `VALIDATION_ERROR` and `details.reason` set to `ACCOUNT_BASE_CURRENCY_LOCKED`, including requests that also change `accountType`. Omitting the currency or submitting its current value preserves ordinary edit rules. The editor uses `GET /accounts` → `hasTransactions` for the hint. The API checks current history independently.
+
+The history check and update are separate requests to the database. A concurrent first transaction can arrive between them. Existing [database constraints](data-model.md#account-authorization-records) enforce compatibility with history and do not guarantee this stricter currency lock.
+
 Create request:
 
 ```json

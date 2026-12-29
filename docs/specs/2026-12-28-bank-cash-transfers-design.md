@@ -15,6 +15,8 @@ Record an actual cash movement once. A family member should be able to follow mo
 
 Enforce both fixed purposes in the UI, API and database. A bank cannot be assigned investment purpose and a brokerage cannot be assigned daily-expense purpose. Preserve the separate legacy education restrictions and the existing purpose choices for other account types.
 
+Under [#164](https://github.com/bluewuxi/family-ledger/issues/164), administrators can change **Base currency** only while an editable account has no transactions. Once any entry exists, disable the selector in **Edit account** and explain why. An opening position alone locks a brokerage. A bank remains locked even if a withdrawal brings its balance back to zero. The bank can still hold other currencies and use exchange. Changing reporting currency remains independent. See the [account write rules](../api.md#account-write-apis).
+
 Cash denomination, security denomination and reporting currency are separate. A USD brokerage buying a HKD share still pays USD. Reporting in NZD can change the displayed value of its USD cash without creating a second cash balance. Bank FX movements stay outside investment performance. Bank balances remain available in ordinary account views and all-account snapshots.
 
 | User action | Source and destination | What is recorded |

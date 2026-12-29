@@ -75,6 +75,7 @@ export default {
     "positiveAmount": "{{field}} must be greater than zero.",
     "accountInUse": "This account has records and cannot be deleted.",
     "instrumentInUse": "This instrument has records and cannot be deleted.",
+    "accountBaseCurrencyLocked": "You can’t change the base currency while this account has transactions.",
     "cashCurrencyDuplicate": "A cash instrument already exists for this currency. Reactivate it if it is inactive.",
     "instrumentDuplicate": "An instrument with this short name already exists.",
     "classifiedCash": "Remove this instrument from its group before changing it to cash.",

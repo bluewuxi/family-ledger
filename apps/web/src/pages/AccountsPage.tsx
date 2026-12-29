@@ -163,9 +163,8 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
     [accounts, editingAccountId]
   );
   const isDrawerReadOnly = drawerMode === "view";
-  const editingAccountHasHistory = editingAccountId
-    ? accounts.find(account => account.id === editingAccountId)?.hasTransactions ?? false
-    : false;
+  const editingAccountHasHistory = editingAccount?.hasTransactions ?? false;
+  const showCurrencyLock = drawerMode === "modify" && editingAccountHasHistory;
   const holdingsByAccount = useMemo(() => groupHoldingsByAccount(accountHoldings), [accountHoldings]);
 
   const totalsSequence = useRef(0);
@@ -681,7 +680,8 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
             <select
               value={form.baseCurrency}
               onChange={(event) => changeAccountType(form.accountType,event.target.value as CurrencyCode)}
-              disabled={isDrawerReadOnly}
+              disabled={isDrawerReadOnly || editingAccountHasHistory}
+              aria-describedby={showCurrencyLock ? "base-currency-lock" : undefined}
             >
               {CURRENCY_CODES.map((currency) => (
                 <option key={currency} value={currency}>
@@ -689,6 +689,9 @@ export function AccountsPage({ createOnly = false }: { createOnly?: boolean }) {
                 </option>
               ))}
             </select>
+            {showCurrencyLock && (
+              <small id="base-currency-lock">{i18n.getFixedT(language, "investment")("errors.accountBaseCurrencyLocked")}</small>
+            )}
           </label>
 
           <label>

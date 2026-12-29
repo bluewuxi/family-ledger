@@ -154,19 +154,18 @@ export async function deleteAccount(id: string): Promise<void> {
   }
 }
 
-export async function countAccountTransactions(id: string): Promise<number> {
+export async function hasAccountTransactions(id: string): Promise<boolean> {
   const supabase = await getSupabaseAdmin();
-  const { count, error } = await supabase
-    .from("transactions")
-    .select("id", { count: "exact", head: true })
-    .eq("account_id", id);
+  const { data, error } = await scopeAccountQuery(
+    supabase.from("transactions").select("id"), "ledger", "account_id"
+  ).eq("account_id", id).limit(1);
 
   if (error) {
-    logDependencyError("accountRepository.countAccountTransactions", error, []);
-    throw new Error("Failed to count account transactions.");
+    logDependencyError("accountRepository.hasAccountTransactions", error, []);
+    throw new Error("Failed to check account transactions.");
   }
 
-  return count ?? 0;
+  return data.length > 0;
 }
 
 const accountSelect = [

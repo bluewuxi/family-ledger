@@ -43,7 +43,12 @@ globalThis.fetch = async (input) => {
 
 try {
   const result = await build({
-    stdin: { contents: 'export {createInstrument, updateInstrument} from "./apps/api/src/repositories/instrumentRepository"; export {cashMovement} from "./apps/api/src/services/cashMovementService"; export { getTransactions, getTransactionBalances, assertSingleOpeningBalance } from "./apps/api/src/services/transactionService";', resolveDir: process.cwd() },
+    stdin: { contents: `
+      export {createInstrument, updateInstrument} from "./apps/api/src/repositories/instrumentRepository";
+      export {updateInvestmentAccount} from "./apps/api/src/services/accountService";
+      export {cashMovement} from "./apps/api/src/services/cashMovementService";
+      export {getTransactions, getTransactionBalances, assertSingleOpeningBalance} from "./apps/api/src/services/transactionService";
+    `, resolveDir: process.cwd() },
     bundle: true, platform: "node", format: "cjs", write: false,
     plugins: [{ name: "test-database", setup(builder) {
       builder.onLoad({ filter: /[/\\]db[/\\]supabaseServer\.ts$/ }, () => ({
@@ -54,7 +59,7 @@ try {
   });
   const file = join(directory, "verification.cjs");
   await writeFile(file, result.outputFiles[0]!.text);
-  const { createInstrument, updateInstrument, cashMovement, getTransactions, getTransactionBalances, assertSingleOpeningBalance } = createRequire(join(process.cwd(), "package.json"))(file);
+  const { createInstrument, updateInstrument, updateInvestmentAccount, cashMovement, getTransactions, getTransactionBalances, assertSingleOpeningBalance } = createRequire(join(process.cwd(), "package.json"))(file);
   for (const sortBy of ["tradeDate", "settlementDate", "instrument", "transactionType"]) {
     for (const sortDirection of ["asc", "desc"]) {
       requests.length = 0;
@@ -186,6 +191,41 @@ try {
   assert.equal(both.pagination.total,1);
   assert.equal(both.items[0].movement.fee,"3");
   assert.equal(both.items[0].movement.amount,"300");
+
+  const admin = { id: "actor", role: "admin", email: "admin@example.org" };
+  const writes: unknown[] = [];
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("transactions")) {
+      assert.equal(url.searchParams.get("account_id"), `eq.${bank}`);
+      const entries = history.slice(0, Number(url.searchParams.get("limit") ?? history.length));
+      const asset_type = accounts[0]?.account_type === "bank" ? "cash" : "stock";
+      return Response.json(entries.map(entry => ({ ...entry as object, instruments: { asset_type } })));
+    }
+    assert(url.pathname.endsWith("investment_accounts"));
+    assert.equal(url.searchParams.get("id"), `eq.${bank}`);
+    const patch = init?.method === "PATCH" ? JSON.parse(String(init.body)) : undefined;
+    if (patch) writes.push(patch);
+    const result = { ...accounts[0], ...patch };
+    return Response.json(init?.method === "PATCH" ? result : [result]);
+  };
+  const locked = { code: "VALIDATION_ERROR", statusCode: 400, details: { reason: "ACCOUNT_BASE_CURRENCY_LOCKED" } };
+  for (const entries of [[openingRow], [openingRow, { ...openingRow, transaction_type: "withdrawal" }], [{ ...pair, transaction_type: "deposit", movement_role: "credit" }]]) {
+    history = entries;
+    await assert.rejects(() => updateInvestmentAccount(bank, { baseCurrency: "USD" }, admin), locked);
+  }
+  await assert.rejects(() => updateInvestmentAccount(bank, { accountType: "other", baseCurrency: "USD" }, admin), locked);
+  const originalBank = accounts[0]!;
+  accounts[0] = { ...originalBank, account_type: "brokerage", purpose: "investment" };
+  history = [{ ...row, account_id: bank, transaction_type: "opening_position", settlement_currency: null, settlement_amount: null }];
+  await assert.rejects(() => updateInvestmentAccount(bank, { baseCurrency: "USD" }, admin), locked);
+  assert.equal(writes.length, 0);
+  accounts[0] = originalBank;
+  history = [openingRow];
+  assert.equal((await updateInvestmentAccount(bank, { name: "Renamed", baseCurrency: "NZD" }, admin)).name, "Renamed");
+  history = [];
+  assert.equal((await updateInvestmentAccount(bank, { baseCurrency: "USD" }, admin)).baseCurrency, "USD");
+  assert.equal(writes.length, 2);
   console.log("Transaction table and cross-purpose balance verification: success");
 } finally {
   globalThis.fetch = originalFetch;

@@ -97,6 +97,28 @@ const submit = (tree: Node) => { const form = nodes(tree).find(node => node.type
   failOpening(new Error("secret-like-marker")); await tick(); tree = h.render({ createOnly: true }); assert(JSON.stringify(tree).includes("已确认期初记录 1 条")); assert(!JSON.stringify(tree).includes("secret-like-marker"));
   h.switch("en"); tree = await h.flush({ createOnly: true }); assert(JSON.stringify(tree).includes("Confirmed opening records: 1")); submit(tree); await tick(); assert.equal(calls.length, count); assert.deepEqual(h.routes, []);
 }
+for (const hasTransactions of [true, false]) {
+  const bank = { ...account, accountType: "bank", purpose: "daily_expense", hasTransactions };
+  const h = await harness("pages/AccountsPage.tsx", "AccountsPage", {
+    apiGet: async (path: string) => path.startsWith("/accounts/totals")
+      ? { totals: [] } : { user: { role: "admin" }, accounts: [bank] }
+  });
+  const edit = nodes(await h.flush()).find(node => node.props["aria-label"] === "Edit account 家人 Source");
+  assert(edit);
+  (edit.props.onClick as () => void)();
+  for (const language of ["en", "zh-CN"] as const) {
+    h.switch(language);
+    const tree = await h.flush();
+    const currency = nodes(tree).find(node => node.type === "select" && node.props.value === "NZD");
+    assert(currency);
+    assert.equal(currency.props.disabled, hasTransactions);
+    const hint = nodes(tree).find(node => node.type === "small" && node.props.id === currency.props["aria-describedby"]);
+    if (hasTransactions) {
+      assert(hint);
+      assert.match(String(hint.props.children), language === "en" ? /transactions/ : /交易记录/);
+    } else assert.equal(currency.props["aria-describedby"], undefined);
+  }
+}
 {
   const calls: Call[] = []; let reveal!: (value: unknown) => void;
   const h = await harness("pages/AccountsPage.tsx", "AccountsPage", { apiGet: async (path: string) => { calls.push({ method: "GET", path }); return path.startsWith("/accounts/totals") ? { totals: [] } : { user: { role: "admin" }, accounts: [account] }; }, apiPost: (path: string, body: unknown) => { calls.push({ method: "POST", path, body }); return new Promise(yes => { reveal = yes; }); } });

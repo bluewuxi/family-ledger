@@ -10,6 +10,7 @@ export const investmentErrorKeys = {
   "DECIMAL_PRECISION": "errors.decimalPrecision",
   "POSITIVE_AMOUNT_REQUIRED": "errors.positiveAmount",
   "ACCOUNT_IN_USE": "errors.accountInUse",
+  "ACCOUNT_BASE_CURRENCY_LOCKED": "errors.accountBaseCurrencyLocked",
   "INSTRUMENT_IN_USE": "errors.instrumentInUse",
   "CASH_CURRENCY_DUPLICATE": "errors.cashCurrencyDuplicate",
   "INSTRUMENT_DUPLICATE": "errors.instrumentDuplicate",
