@@ -2,11 +2,11 @@
 
 ## Frontend performance
 
-[Issue #165](plans/2026-12-29-frontend-performance.md#test-follow-up) reached TEST at `ea52b8c`. The user confirmed the Dashboard layout at all five widths. Currency flags and ring initialization need another TEST check after the local corrections. PROD remains on hold.
+[Issue #165](plans/2026-12-29-frontend-performance.md#test-follow-up) shipped to TEST and PROD with the flag and ring corrections. The user reported cloud visual acceptance and waived repeat checks during API sampling.
 
 [Dashboard quote refresh](plans/2026-12-30-dashboard-quote-refresh.md) under [#168](https://github.com/bluewuxi/family-ledger/issues/168) addresses clock skew, refresh scheduling and US/UK daily movement locally. Local authenticated acceptance passed at the requested single viewport. Deployment remains pending.
 
-[Dashboard API performance](plans/2026-12-29-dashboard-api-performance.md#local-api-results) under [#166](https://github.com/bluewuxi/family-ledger/issues/166) has local trend and bounded-read results. Quote behavior is unchanged. Matched TEST measurements remain pending.
+[Dashboard API performance](plans/2026-12-29-dashboard-api-performance.md#authenticated-api-measurements) under [#166](https://github.com/bluewuxi/family-ledger/issues/166) completed both authenticated reviews. Snapshot medians were 937 ms on TEST and 542 ms on PROD with different versions and cache mixes. [Follow-up priorities](plans/2026-12-29-dashboard-api-performance.md#follow-up-priorities) cover Dashboard aggregation, history reads on cache misses and startup configuration.
 
 ## Bank cash and transfers
 
