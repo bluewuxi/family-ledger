@@ -1,6 +1,6 @@
 # Dashboard API performance and TEST follow-up
 
-**Status:** Implemented locally under [#166](https://github.com/bluewuxi/family-ledger/issues/166). The [#165 frontend work](2026-12-29-frontend-performance.md) reached TEST. The two corrections below and the API changes await TEST delivery and acceptance. No delivery is authorized.
+**Status:** Implemented and reviewed under [#166](https://github.com/bluewuxi/family-ledger/issues/166). See [authenticated measurements](#authenticated-api-measurements) and the [#165 frontend plan](2026-12-29-frontend-performance.md).
 
 **Goal.** Reduce time to the first usable trend without delaying the first valuation, changing a financial result or increasing provider traffic. Start with the repeated date lookups. Evaluate database concurrency and quote changes separately so each improvement can be measured and reversed independently.
 
@@ -15,7 +15,7 @@ Baseline `task/frontend-performance` at `ea52b8c8b33b98f6a2e3f415f1c457137047ecf
 
 Root lint, typecheck, build, 32 distinct local checks across the original and focused batches, diff review and independent L2 review passed for the repairs. Four audited inputs were reconciled in [the registry](../../scripts/verification/registry-data.json). The path planner left the two components and the CI publisher unmapped. Focused checks covered them explicitly. Live inventory was outside scope. These results do not cover future API changes.
 
-**Outstanding.** No corrective commit or deployment. Both publishers include the changed files in their [delivery manifests](../prod-auto-deployment.md#existing-test-gates-retained-for-prod). Before any authorized release, separately review and register the affected environment's approval under the [operator procedure](../operations/fl-test-rebuild.md). Follow [TEST publication](../test-auto-deployment.md#publication-and-recovery) first. Verify fresh and warm flag responses and decoding, then repeat [real-login acceptance](../local-testing.md#authenticated-browser-acceptance) after user agreement, login and Dashboard confirmation at all five sizes, both languages, themes and roles. Check console, selection, trends and recent trades. Keep PROD on hold.
+Both publishers cover these corrections in their [delivery manifests](../prod-auto-deployment.md#existing-test-gates-retained-for-prod). Each environment received independent registration before publication. See [verification results](#authenticated-api-measurements).
 
 ## Performance evidence
 
@@ -78,7 +78,7 @@ A separate synthetic service run used 10 ms dependency delays. A cache miss took
 
 An isolated run exercised the real quote and refresh-hint functions with one synthetic holding, 8 ms repository delays, a 25 ms successful provider delay and a 60 ms test-only timeout. Cached, fresh, closed and daily-only inputs made no provider calls. The daily-only case also skipped quote storage and refresh-hint reads. A due refresh spent 21.8 ms in cache lookup, 15.6 ms in market evidence, 13.4 ms claiming work, 30.0 ms in the provider and 9.3 ms saving. Its separate hint took 31.8 ms including a second market evidence read and the due-state read. A timed-out request released the lease, saved nothing and returned a warning. The provider deadline fixture separately exercises the actual six-second policy.
 
-Automatic quote evaluation and the subsequent refresh hint can each request market evidence. The synthetic delays cannot establish a dominant live stage or prove that the evidence sets are interchangeable. Keep the existing staged path. Matched authenticated TEST waterfall and backend comparisons remain pending separately authorized delivery. No production timing instrumentation was added.
+The synthetic run identified repeated market evidence reads but could not establish interchangeable inputs. The implementation preserved the staged path and added no production instrumentation.
 
 ## Implementation and acceptance
 
@@ -130,4 +130,41 @@ Root lint, typecheck, build, all 37 selected local checks and diff checks passed
 
 Whole-scope author and independent L2 review identified one concurrent failure case. A returned query error could mask a [dependency outage](../api.md#response-contract) from another worker. The regression reproduced the lost 503. After draining both workers the repository now propagates exceptions before handling returned errors. The focused test preserves the 503, checks that no further batches started and verifies a complete retry after cache eviction. Independent follow-up confirmed the fix with no outstanding findings.
 
-Retain the trend lookup and two-worker limit for TEST comparison. Keep quote behavior unchanged pending live timing evidence. [Plan confirmation](../project-workflow.md#issue-and-branch-checkpoints), implementation and [delivery](../operations/project-workflow-procedures.md#delivery-scope-and-workflow) remain separate decisions.
+The measured results support retaining the batch lookup and two-worker limit. The quote experiment did not justify a policy change in #166.
+
+## Authenticated API measurements
+
+The [TEST release](https://github.com/bluewuxi/family-ledger/actions/runs/52495871807) and [PROD promotion](https://github.com/bluewuxi/family-ledger/actions/runs/52500327911) both accepted `f92111a`. All seven public flags returned HTTP 200, matching bytes and `image/svg+xml` in both environments, including TEST cache misses and hits. The user reported separate cloud visual acceptance and waived repeat visual checks during both API reviews. These measurements do not establish new viewport, role, language or theme coverage.
+
+Five normal Chrome reloads per environment used a signed-in Dashboard, CNY, one year and no network throttling. TEST ran on December 29 at 10:17–10:18 UTC on `f92111a`. PROD ran on December 30 at 04:12 UTC on `2e40d73`, after subsequent valuation and refresh changes. Each reload showed one configuration fetch and five API fetches. All 60 returned HTTP 200 with no observed duplicates. Values below are browser durations in milliseconds in reload order.
+
+| Request | TEST runs | TEST median | PROD runs | PROD median |
+| --- | --- | ---: | --- | ---: |
+| Configuration | 594, 296, 301, 587, 592 | 587 | 588, 591, 592, 588, 590 | 590 |
+| Session | 1170, 329, 264, 284, 275 | 284 | 289, 310, 228, 310, 226 | 289 |
+| Recent trades | 737, 347, 350, 347, 354 | 350 | 375, 428, 330, 367, 354 | 367 |
+| Preferences | 294, 400, 429, 328, 344 | 344 | 473, 428, 330, 365, 307 | 365 |
+| Dashboard | 1230, 1090, 1130, 967, 909 | 1090 | 1080, 900, 971, 993, 1180 | 993 |
+| Portfolio snapshots | 2530, 757, 1700, 937, 577 | 937 | 626, 533, 503, 542, 2070 | 542 |
+
+Lambda reports in the sampling windows showed no initialization duration. Classify history reuse by the absence of snapshot and principal reads on the trend path. The zero-duration history timer alone cannot identify reuse. Times below are rounded milliseconds.
+
+| Lambda measurement | TEST | PROD |
+| --- | ---: | ---: |
+| Dashboard median, five calls | 1029 | 947 |
+| Quote stage range | 60–94 | 54–102 |
+| History reuse, mean full invocation | 717 (3) | 511 (4) |
+| Fresh history read, mean full invocation | 2108 (2) | 2064 (1) |
+| Snapshot read and aggregation, mean on fresh reads | 1165 (2) | 1302 (1) |
+
+Compared with the two earlier TEST reads, mean snapshot read and aggregation fell from 2075 to 1165 ms. Mean full execution fell from 4244 to 2108 ms. One earlier invocation also had separate initialization. The original 3830 ms browser observation was a single reload.
+
+PROD browser medians were 8.9% lower for Dashboard and 42.2% lower for snapshots than TEST. PROD reused history more often. Its fifth snapshot request took 2070 ms, with 2064 ms in Lambda including 1302 ms for snapshot retrieval and aggregation. The 99 ms principal read overlapped retrieval. Fresh-read execution was similar across environments. Versions, data, timing and cache mix differ, so these small samples cannot isolate an environment effect, establish cold-start behavior or predict tail latency.
+
+### Follow-up priorities
+
+1. Profile Dashboard aggregation around the one-second median. Separate session and scope checks, database round trips, calculations and refresh hints. Measure cached and due quotes separately before changing provider behavior.
+2. Investigate the roughly two-second history misses. Separate revision checks, header and account pages, aggregation, exact FX and trend CPU. Compare more matched hits and misses on the same revision before changing concurrency or cache lifetime.
+3. Trace the roughly 590 ms PROD `config.json` request against first usable valuation and trend. Check revalidation and startup dependencies while preserving environment isolation and configuration freshness.
+
+Keep these as separate investigations. No new cache, authentication or provider policy follows from these samples.

@@ -1,6 +1,6 @@
 # Frontend startup and rendering performance
 
-**Status:** Implemented option E for [#165](https://github.com/bluewuxi/family-ledger/issues/165) and deployed it to TEST. The [follow-up corrections](#test-follow-up) are local.
+**Status:** Implemented option E and the [follow-up corrections](#test-follow-up) under [#165](https://github.com/bluewuxi/family-ledger/issues/165).
 
 Local branch `task/frontend-performance` starts at `main` (`535ff4a9059eb530d03dccb86ee9de21b90b84e4`). The clean baseline production build emitted a 540.57 kB entry, 399.48 kB gzip initial JS including charts and 19.61 kB gzip CSS. The original login PNG occupies about 527 kB. Reuse the [#162 cash selection fix](2026-12-28-bank-cash-transfers.md#cash-selection-performance-review) unchanged.
 
@@ -64,4 +64,4 @@ Root lint, typecheck, production build and all 52 selected local checks passed a
 
 ## TEST follow-up
 
-[TEST publication](https://github.com/bluewuxi/family-ledger/actions/runs/52450724765) succeeded at `ea52b8c`. The user confirmed the signed-in Dashboard layout at all five widths, both trend tabs and historical inspection. The [local flag and ring corrections](2026-12-29-dashboard-api-performance.md#completed-local-repairs) still require TEST delivery and fresh authenticated acceptance. The [API performance proposal](2026-12-29-dashboard-api-performance.md#performance-evidence) records the browser, Lambda and synthetic measurements separately from the original frontend scope. PROD remains on hold.
+[Initial TEST publication](https://github.com/bluewuxi/family-ledger/actions/runs/52450724765) succeeded at `ea52b8c`. The user confirmed the signed-in Dashboard layout at all five widths, both trend tabs and historical inspection. The [flag and ring corrections](2026-12-29-dashboard-api-performance.md#completed-local-repairs) shipped in `f92111a`. See [API measurements and acceptance limits](2026-12-29-dashboard-api-performance.md#authenticated-api-measurements) for both environments. The next startup investigation should measure how configuration loading affects the first usable valuation.
