@@ -130,7 +130,7 @@ Conditions:
       - resolved
 Globals:
   Function:
-    Runtime: nodejs22.x
+    Runtime: nodejs26.x
     Architectures:
       - arm64
     MemorySize: 512
@@ -246,7 +246,7 @@ Resources:
     Properties:
       FunctionName:
         Fn::Sub: fl-${EnvironmentName}-log-retention
-      Runtime: nodejs22.x
+      Runtime: nodejs26.x
       Handler: index.handler
       Role:
         Fn::GetAtt:
