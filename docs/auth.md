@@ -60,7 +60,7 @@ Trading account passwords retain the independent shared extra-password gate. Its
 
 For the separately authorized [new TEST dependency copy](operations/fl-test-rebuild.md#one-time-external-dependency-copy), the operator may transfer account trading-password parameters and the gate verifier directly between verified SSM namespaces in memory, without exposing values or storing plaintext backups. This preserves the gate requirement. That SSM/S3 copy leaves DDB unchanged; the separately authorized current-verifier transfer changes only enabled users' target credentials and never imports old sessions/rate counters.
 
-## Investment group authorization (local implementation)
+## Investment group authorization
 
 GET/POST /investment-groups and PUT/DELETE /investment-groups/:id are administrator-only, including global configuration reads. Restricted sessions remain denied. Viewer/admin dashboard reads expose classification only for contributing authorized holdings, with no hidden member names or configured counts. SQL mutation additionally requires an active administrator. This introduces no new role, grant domain or permission model.
 

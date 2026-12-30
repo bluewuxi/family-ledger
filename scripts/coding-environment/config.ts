@@ -2,8 +2,8 @@ import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { safeFile } from './paths';
 
-export const sensitivePatterns = ['.env*', '*/.env*', '.local/*', '**/auth.json', '**/credentials*', '**/secrets/*', '**/*.pem', '**/*.key'];
-export const policyPatterns = ['AGENTS.md', '*/AGENTS.md', '.agents/*', '.opencode/*', '.codex/*', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md'];
+export const sensitivePatterns = ['.env*', '**/.env*', '.local/**', '**/auth.json', '**/credentials*', '**/secrets/**', '**/*.pem', '**/*.key'];
+export const policyPatterns = ['AGENTS.md', '**/AGENTS.md', '.agents/**', '.opencode/**', '.codex/**', 'docs/project-workflow.md', 'docs/operations/project-workflow-procedures.md', 'docs/operations/market-data-jobs.md'];
 const procedures = 'docs/operations/project-workflow-procedures.md';
 export const requiredConfigurationFiles = ['.opencode/opencode.jsonc', '.agents/skills/ledger-workflow/SKILL.md', procedures];
 const unsafeContent = /!`|\$\(|\{env:|(?:api[_-]?key|password|token)\s*[:=]\s*["']?[^\s"'}]+/i;

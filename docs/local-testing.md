@@ -2,38 +2,7 @@
 
 The maintained `test` branch targets isolated TEST; `main` targets PROD. Use the current [deployment contract](deployment.md#current-isolated-deployments) and operator-provided TEST settings for connected local work. Historical disconnected rebuild instructions apply only to that preparation phase; never reuse old database, authentication or secret settings by assumption.
 
-## UI internationalization local preview
-
-Use the [contract and glossary](specs/ui-internationalization.md) for bilingual behavior and the [roadmap](roadmap.md#ui-internationalization-ordinary-build-bilingual-support) for current progress and dated acceptance limits. Run `verify:i18n`, `verify:i18n-resources`, and `verify:i18n-client` through the reviewed runner below. They use synthetic storage, resources and bundled browser/client fixtures; no credentials or ledger requests. Also run affected time-policy, dashboard, portfolio-trend, auth, session-reads, tooling and docs checks plus required code checks.
-
-For local preview, run `corepack pnpm --filter @family-ledger/web exec vite --host 127.0.0.1 --port 5181 --strictPort`. Use the shared language menu ([Chinese and English](specs/ui-internationalization.md#ui-glossary)); the synthetic preview theme selector affects only its panel/dialog. The separate DEV loopback Page theme (temporary; no saved preference) selector can temporarily theme the real page without a server/storage write; restore original theme and close the preview after acceptance. Exercise draft, selected ID, page, filter, dialog/focus and parameterized error retention. Inspect both languages/themes at all five required viewports. Authenticated read-only regression still requires agreement and real user login/readiness under the procedure below; never submit ledger forms. Ordinary production and development builds honor validated stored Chinese/English choices; only diagnostics/fixture entries require exact loopback DEV. Phase 3 also covers investment workflow bodies in loopback development. Phase 4 covers remaining workflows. Run `verify:i18n-phase4`, `verify:i18n-phase4-client` and `verify:i18n-phase4-cashflow` through the reviewed runner. The development fixtures are available at `/fixtures/i18n-phase4.html` and `/fixtures/import-workspace.html`. Their transport uses synthetic data and never falls through to the connected ledger.
-
-The existing `dev:web:local` script forwards an extra `--` with this pnpm/Vite combination and was observed opening 5173 instead of 5181; the explicit exec command above pins the acceptance target without changing deployment configuration. The package-local `web typecheck` command also hits TS6310 with its referenced project; use the required root `corepack pnpm typecheck` for complete verification.
-
-## Ledger processing reliability
-
-Run `verify:transaction-timeline` and `verify:transaction-idempotency` for synthetic chronological-deficit and request-fingerprint checks. Run `verify:snapshot-catchup` for bounded maintenance, completed dates, interruption, and token-conflict fixtures. Run `verify:snapshot-revision-db` and `verify:signed-snapshots-db` against their automatically created disposable loopback PostgreSQL clusters for guarded writes, atomic transaction rollback, and revision behavior. `verify:backup-restore-db` exercises all migrations and current-format restore, including durable repair and transaction replay state. None of these commands uses shared ledger credentials.
-
-The portfolio-snapshot fixture also checks ordinary FundRock generation for June 1/July 10 with May 29/July 9 NAV dates, dates around the removed November 27 cutoff, idempotent account/aggregate provenance, and no expansion of the maintenance-selected dates. Synthetic Adminis, manual, adjusted, missing-input and other-source cases retain their existing restrictions. These fixtures do not invoke live snapshot maintenance or rewrite the thirteen user-confirmed holiday dates.
-
-Also run the existing holdings, portfolio snapshots/trend, time policy, transaction table/price backfill, monthly summary, market data, Kernel, and backup checks, then typecheck/build. Source schedule and migration changes remain unapplied until separately authorized. Transaction retry UI changes require real-login acceptance at all five maintained viewports; local fixtures do not substitute for that acceptance.
-
-## Account visibility verification
-
-Run reviewed local fixtures `verify:account-access`, `verify:account-access-client` and `verify:auth`, plus disposable `verify:account-access-db`. The database command creates a disposable local PostgreSQL cluster and never uses project credentials. Investment route fixtures assert authorized SQL filters and visible-only dashboard/snapshot values, hidden-account not-found responses, original-file denial, missing-policy denial, dependency 503, and next-request revision changes. Existing spending/education DB checks include empty authorization before totals/options. Backup full-table restoration covers all real migrations and version-10 policies/grants. Also run the affected financial suites, typecheck, and build.
-
-The [TEST delivery and scoped real-login acceptance record](releases/2026-11-01-account-visibility-validation.md) documents completed schema, publication, responsive/revocation and backup checks. The later PROD rollout is recorded in [current deployment](deployment.md#current-isolated-deployments); this dated TEST record does not establish new PROD browser acceptance. That historical authorization grants no new schema/user edits; future UI changes follow [authenticated acceptance](#authenticated-browser-acceptance).
-
-Transaction balance hotfix checks: run `verify:transaction-table` for investment/daily-expense balances, explicit zero accounts, malformed responses, cash-configuration failures, and opening-balance create/edit rules. Run `corepack pnpm exec tsx scripts/verify-opening-balance-db.ts` for the partial unique index in a disposable local PostgreSQL cluster. Schema application is an operator operation requiring separate authorization; it is not part of routine verification.
-Only with explicit test-write authorization, `corepack pnpm exec tsx scripts/smoke-transaction-hotfix-test.ts` checks live authentication, viewer/admin balances, account-detail parity and duplicate-opening rejection after deployment. It sends a real duplicate-create request; rejection is expected, but the command is not read-only and cannot guarantee no mutation if protections regress. Prefer isolated verification. Temporary authentication sessions send no email and are signed out afterward.
-
-## Education reserve acceptance
-
-Run `verify:education-reserve`, `corepack pnpm verify:education-reserve-db`, `verify:backup`, and existing spending/account-purpose/time checks before typecheck/build. The PostgreSQL verification creates an isolated temporary local database without using project credentials; it covers concurrent refunds, stale updates, legacy guards, exact values, RLS, combined reports, and rollback-only backup restoration.
-
-Follow [authenticated browser acceptance](#authenticated-browser-acceptance) with `/daily-expense` as the target. Inspect filters, currency totals, manual entry drawer, pagination and Cashflow report range buttons. Recording payments against connected TEST requires explicit write authorization; responsive inspection itself is read-only.
-
-Use this runbook when starting the app locally for browser testing against the configured test Supabase project.
+**Contents:** [Prerequisites](#prerequisites) · [Configuration Checks](#configuration-checks) · [Start Frontend](#start-the-frontend) / [API](#start-the-api-locally) · [Test Auth And Roles](#test-auth-and-roles) · [Mobile investment fixtures](#mobile-investment-fixtures) · [Authenticated browser acceptance](#authenticated-browser-acceptance) · [Local auth-bypass](#existing-local-auth-bypass-mechanism) · [Common Failures](#common-failures) · [Validation](#validation) · [Spending imports](#spending-imports-local) · [Loading & account detail](#loading-and-account-detail-verification-2026-10-12) · [Command effects & verification entry point](#command-effects) · [ESLint](#eslint) · [Isolated import & drawer acceptance](#isolated-import-and-drawer-acceptance) · [Feature verification history](releases/feature-verification-history.md)
 
 ## Prerequisites
 
@@ -258,17 +227,9 @@ The market-close repair apply path writes a local JSON backup under `tmp/market-
 
 The test snapshot audit covers every calendar day from the first transaction through the last completed app business date, including weekends and month ends. It refuses future-dated prices or incomplete-day snapshots; investigate those source records before using `fix:snapshot-audit`. Always create a ledger backup before a historical repair.
 
-## Account purposes and snapshot cutover
+<a id="spending-imports-local"></a>
 
-Run `verify:account-purposes`, `verify:backup`, and `pnpm exec tsx scripts/verify-purpose-read-paths.ts` (the last is read-only against test). The snapshot comparison SQL uses a single repeatable-read snapshot and exact numeric equality; it must pass before cutover. Test contains real data: never create business fixtures or rebuild history there just to verify a release.
-
-The completed cutover was rehearsed by restoring a pre-cutover public-schema archive into an isolated local Postgres cluster and applying the actual cutover SQL. Future restore rehearsals use post-cutover version-2 backups as described in `operations/backup-restore.md`; do not rerun the cutover migration against a database already using the view. Run `scripts/verify-snapshot-atomicity.sql` and `scripts/verify-snapshot-permissions.sql` against the isolated post-cutover database. The permission test uses local Auth fixtures. `pnpm exec tsx scripts/verify-snapshot-concurrency.ts` targets only the rehearsal cluster on loopback port 55439.
-
-`verify:dashboard-quote-timeout` checks both live providers without network calls: the real six-second deadline for a stalled first request, preservation of completed quotes when fetch or body reading times out, no new requests after expiry, and continued rejection of non-timeout HTTP/invalid-response errors. This complements `verify:dashboard`, which checks quote caching and stored-close fallback.
-
-Authenticated browser checks cover dashboard, account purpose selection/filtering, and both purpose pages at the [five required viewports](#authenticated-browser-acceptance). Let the user log in; inspect forms without saving changes to real accounts. Inspect current purpose assignments without changing them; reclassification requires an explicit user decision.
-
-## Spending imports (local)
+## Spending imports
 
 Run `verify:spending`, `verify:spending-db`, `verify:time-policy`, `verify:backup`, then typecheck/build. Parser tests use anonymous fixtures for every bank/encoding pair, malformed input, explicit CN/NZ dates, signs and classification. Storage tests mock AWS boundaries and exercise version pinning/failures. The database test uses an isolated loopback PostgreSQL cluster with the actual old/new migrations, no deployment credentials or personal files. It checks empty-table guards, atomicity, retries, concurrent duplicates, exact totals, undo, RLS, and backup restoration. Windows PostgreSQL is discovered under Program Files; SPENDING_TEST_PG_BIN can override it.
 
@@ -280,58 +241,6 @@ Actual storage checks require STATEMENT_BUCKET_NAME, its deployed lifecycle/CORS
 Historical acceptance scope is recorded in [local verification observations](releases/test-release-history.md#historical-local-verification-observations).
 
 Spending suffix/cancellation changes: run verify:spending, verify:spending-db, verify:backup, verify:time-policy, typecheck and build. Database verification uses an isolated local PostgreSQL instance with synthetic records, including legacy migration and cancel/commit concurrency. Authenticated UI acceptance must cover the [five required viewports](#authenticated-browser-acceptance) after the user logs in: own/counterparty filters, literal description search, preview/history counts, cancellation, zero/last-page pagination, and horizontal table scrolling.
-
-
-### Transaction table regression checks
-
-Run `verify:transaction-table` to check numeric DTO normalization,
-legacy numeric buy/sell balance inputs, all sort query directions, combined filters,
-pagination beyond 200 records, empty results, and separately fetched linked cash rows.
-This uses the real Supabase query builder with mocked HTTP responses and requires no
-credentials or database writes. Verify header toggles, account creation selection,
-page navigation, and drawer rendering manually after login at the required mobile
-and desktop sizes.
-
-Authenticated transaction-page verification on 2026-10-03 covered 320×740,
-393×852, 430×932, 768×1024, and 1440×1000. Buy and sell drawers opened without
-numeric errors; header sorting (including keyboard activation), account filters,
-page sizes/navigation, and linked cash expansion worked against the local API.
-An instrument-field column span caused mobile drawer overflow and was corrected
-at the existing 820px form breakpoint. No transactions were saved or deleted.
-
-Family cashflow navigation acceptance: verify all three tabs, per-tab filter restoration within the mounted page session, refresh and browser back/forward, spending filter reset/import navigation, and replacement redirects from `/education` and `/cashflows`. Check that only supported filters reach API requests, range changes clear category/pagination, and viewer/admin controls retain existing permissions.
-
-UI refinement: filters use draft values and explicit Search/Reset actions. Applied filters remain in URLs; tab changes discard drafts and restore applied conditions. Legacy `tab=accounts` retains valid date bounds only before redirecting to spending, because its account IDs belong to a different domain. Transaction filters, pagination, and sorting also use URLs. Date presets use the shared application business date. No financial schema or calculations changed. Released to test under #103 on 2026-10-06 after authenticated visual acceptance.
-
-Historical cashflow checks are recorded in [release evidence](releases/test-release-history.md#historical-local-verification-observations).
-
-## Currency and closure verification
-
-Use the [implementation plan](plans/2026-12-14-market-closures-and-currency-allocation.md#verification-and-review) for focused and disposable checks. Exercise mixed closures and open sessions, prior-close gaps and activation bounds, then compare signed native balances, saved-rate reconciliation, changed revisions and interrupted FX series. The five-year synthetic fixture times in-memory replay only. Real-login checks include currency tab selection, linked Holdings filters, accessible chart inspection, incomplete history and maintenance diagnostics at every required width.
-
-## Investment Overview Acceptance
-
-Run typecheck/build and verify:holdings, verify:dashboard, verify:dashboard-quote-timeout, verify:portfolio-trend, verify:portfolio-snapshots, verify:account-purposes, and verify:time-policy. Dashboard verification covers a sold loss followed by a new profitable position, fully closed positions, cash income/fees/tax, internal/external flows, opening entries, exact FX, and unavailable ratios. Trend verification covers snapshot comparison across pagination and filter boundaries. Time-policy verification covers independent live markers without fabricated midpoints and clamped calendar-month date defaults.
-
-Follow [authenticated browser acceptance](#authenticated-browser-acceptance) for dashboard, holdings and the data-maintenance asset-snapshot tab. Verify four main cards, fixed cumulative profit while changing ranges/filters, default period-profit view, no fetch on view-only toggles, complete price/FX status, horizontal tables, twenty-row snapshot pagination and 44px controls.
-
-Dashboard trend defaults to one year with profit/assets tabs. Preserve every stored curve point and allow tooltips on every valid dated point. Synthetic color crossings have no tooltip; retain real gaps and the connected live endpoint. Follow the [investment contract](specs/investment-overview.md#dashboard-composition-and-trends).
-
-Historical acceptance scope is recorded in [local verification observations](releases/test-release-history.md#historical-local-verification-observations).
-
-## API Error Tracking Verification
-
-With authorization covering temporary Auth sessions and operational observation writes, `corepack pnpm exec tsx scripts/smoke-api-errors-test.ts` checks live API health, admin/viewer authorization, CloudWatch observation, summaries and event-detail reads after TEST deployment. It creates temporary test authentication sessions without sending email and signs out only those sessions. It saves newly observed event metadata but does not edit handling states or financial records. It is not a read-only check or browser acceptance.
-
-Run `verify:api-error-logging` for diagnostic fields/causes, redaction, levels, request isolation, legacy ERROR parsing, query cursors, real route authorization, account-scope failures (403/503), and sanitized role-query dependency failures (503). SDK/auth responses are synthetic; no external account is used. Run `corepack pnpm verify:api-error-db` for the actual migration, concurrent deduplication, recurrence after resolution, old-event behavior, state editing, constraints and restricted database access in a disposable local PostgreSQL cluster. It never uses project database credentials. Set `POSTGRES_BIN` if PostgreSQL server tools are outside the default Windows installation or PATH.
-
-Also run typecheck/build, `verify:log-retention`, `verify:api-health`, `verify:dashboard-quote-timeout`, `verify:spending`, `verify:account-secrets`, and `sam validate --lint --template infra/aws/template.yaml --region <configured-region>`. The retention verification executes the actual inline handler with synthetic AWS/CloudFormation responses and performs no cloud mutation. After deployment, an admin can query new errors, continue every CloudWatch page, inspect original diagnostics, resolve a group and confirm genuine later recurrence reopens it. A viewer must not see the tab or access its endpoints. Inspect the table, filters, pagination and detail drawer at the [five required viewports](#authenticated-browser-acceptance) after user login confirmation. Historical deferral is recorded in [release evidence](releases/test-release-history.md#historical-local-verification-observations).
-
-## Frontend startup and bundle sizes
-
-Compare the production build with the [frontend baseline](plans/2026-12-29-frontend-performance.md#local-evidence). The Vite report follows static imports from the entry and the selected lazy roots, counting shared files once per route. Warnings are advisory. Check the HTML and network panel for chart requests on login and Transactions. Expect one hashed background on standalone screens and none during startup or in the authenticated shell.
-
-In the [isolated investment fixture](#phase-3-investment-language-fixtures) use `?mobile=dense` at 393×852. Start a drag over a filled area and over a line near the latest value. Check both views, cancellation, release, one-day steps and return to latest. Compare the request log before and after inspection. Block the dashboard chart module and reload the fixture. The header and recent trades should remain available. Unblock it and use Reload page to recover. Follow [authenticated acceptance](#authenticated-browser-acceptance) separately.
 
 ## Loading and Account Detail Verification (2026-10-12)
 
@@ -408,22 +317,6 @@ Classify by behavior, not command name. Local ports do not isolate the shared TE
 
 Schema application is never an implicit prerequisite to running routine checks against shared TEST. Read repair command examples as operator references requiring explicit authorization; reviewing a dry-run alone does not grant it. Push scope covers configured automatic deployment checks, not arbitrary live smoke mutations. For operations follow [Project Workflow](operations/project-workflow-procedures.md#delivery-scope-and-workflow) and the [TEST contract](test-auto-deployment.md).
 
-## Backup precision verification
-
-Run `verify:backup` and `corepack pnpm verify:backup-precision-db` for format-8 changes. The DB check uses only a disposable loopback cluster and synthetic records, not project credentials. It validates the new migration/RPC path and exact numeric round-trip; it is not a full ledger restore rehearsal.
-
-Snapshot scope regression is included in `verify:portfolio-trend`. It injects synthetic service reads, covers omitted/investment/daily-expense/legacy-education scopes with trend/pagination/comparison flags, ordering/latest limits and cache bypass, and performs no live reads or writes. `verify:loading` separately verifies history-cache identity, deduplication and invalidation.
-
-For the current-format full-schema/full-table synthetic recovery rehearsal, run `corepack pnpm verify:backup-restore-db`. It uses two databases in a temporary loopback PostgreSQL cluster, real migrations and exporter, gzip/CLI decoding, exact re-export equality, Auth dependency rejection and late-failure rollback. It performs no cloud or shared TEST access; external recovery dependencies remain separately unverified.
-
-## Password navigation regression
-
-During authenticated acceptance, follow Settings -> Change login password without reloading the page. The change-password form must render immediately; returning to the dashboard must render the ledger again. Forced temporary-password sessions remain restricted before private providers mount. Inspect forms without entering/submitting credentials; actual password changes require the user's handoff.
-
-### Instrument activity
-
-Run `verify:instrument-active` for local fixtures covering activity defaults, invalid input, retained inactive transaction references, and automatic quote exclusion/re-enable behavior. `verify:backup` covers explicit false preservation and version-10 activity default compatibility. These checks do not contact shared databases. Migration `20261101100000_instrument_active.sql` was applied to TEST under separate authorization; see the [dated application evidence](releases/2026-11-01-manual-testing-follow-up.md). Consult current release evidence for application deployment and migration-registration status.
-
 ## ESLint
 
 Run `corepack pnpm lint` before typecheck/build for code changes. CI uses the same root flat configuration. Change-based recommendations include lint; the fixed core runner profile does not execute it.
@@ -432,70 +325,12 @@ All maintained JavaScript/TypeScript receives syntax checks. Type-aware Promise 
 
 `corepack pnpm lint:fix` is a local opt-in; review explicit file scopes with `--fix-dry-run` before applying fixes. CI never fixes files. Formatting is outside this configuration. Exceptions require the smallest named rule directive and an English technical reason; temporary exceptions need a removal condition. Do not weaken rules or hide source to obtain a passing result.
 
-## Market acquisition and recovery verification
-
-Run reviewed `verify:source-archive` alongside FundRock provider/ingestion and snapshot availability/calculation/catchup checks for the November 27 change. Its HTTP and S3 transports are synthetic; no AWS credentials or live writes are used. Bilingual actual-NAV-date formatting is covered by `verify:i18n-phase3`. The separate read-only backlog tool and apply boundaries are described in [source evidence operations](operations/market-data-source-archive.md); it has no apply mode. Missing weekday security prices are not automatically classified as holidays.
-
-Run `verify:price-acquisition`, `verify:snapshot-availability`, `verify:price-recovery`, and `verify:valuation-client` through the reviewed fixture runner. `verify:price-acquisition-db` uses a disposable loopback PostgreSQL cluster and all migrations; it does not use shared credentials. Also run affected provider/ingestion, dashboard/holdings/account, trend/monthly, snapshot catch-up/revision/signed-snapshot, time-policy, backup and full restore checks, then lint/typecheck/build. Scenarios include partial HTTP failure, deadlines, lease expiry, unchanged versus corrected inputs, invalidated headers, weekday missing prices, actual weekend cash changes, strict-mode request replay, carried principal, and incomplete month boundaries. Real-login acceptance remains separately required at the five maintained viewports; these fixtures do not certify deployed behavior.
-
-## Same-date Kernel NTA verification
-
-Run the reviewed Kernel fixture through `verify:checks`, then disposable `verify:kernel-price-estimation-db` and `verify:backup-restore-db`, plus backup, availability, snapshot, monthly and time-policy fixtures. The same-date migration is additive and is not applied to TEST by these checks. The default operator preview performs live TEST/provider reads and writes ignored local evidence only; `--migrate` and `--apply` are separate operator mutations requiring explicit manifest review and authorization. See [repair procedure](operations/kernel-nta-repair.md#same-date-repair). This task's visual acceptance is user-waived (2026-11-06), never passed.
-
-## Independent Kernel anchors (local verification)
-
-Run the reviewed `verify:kernel-price-estimation` fixture through `verify:checks`, plus `verify:kernel-price-estimation-db`, `verify:backup`, and `verify:backup-restore-db` under their effect-specific procedures. Kernel fixtures cover independent API save, pending intervals, delayed/amended reference publication, stale root/target announcements, idempotent/concurrent saves, manual/precision protection and local adoption preparation. The disposable full-schema restore covers pending roots, exact nullable references, source precision, snapshot invalidation/revision and all allowlisted tables. Add affected holdings/dashboard/account/trend/monthly/snapshot revision checks and lint/typecheck/build. These do not connect to TEST or apply its migration. The user explicitly waived visual acceptance on 2026-11-04 for this independent-anchor change, including maintenance text/status changes; record user-waived, not passed. No browser checks are claimed, and future UI work retains the normal real-login/five-viewport procedure.
-
-## Account creation button regression
-
-With the local web server running, open [the isolated account creation fixture](http://127.0.0.1:5181/fixtures/account-create.html). It mounts the actual AccountCreateWorkspace with a local submission counter and no API/auth clients. It is a Vite development fixture, not a production build entry or authenticated acceptance substitute.
-
-Click Next twice: review must appear with Simulated submissions still 0. Click Confirm creation once: the counter becomes 1. Reload, use Enter from the name input, enable the empty opening field, return to basic information and use Enter again: the opening step must remain reachable with counter 0. Never exercise this regression against shared account creation.
-
-The regression protects against React reusing an advancing button as a submit button during the native click default action. Advance and confirm controls have distinct keys, and advancing cancels the click default action. Run corepack pnpm exec tsx apps/web/verify-interface-workflows.ts for statement response-loss and definitive-rejection fixtures; these use synthetic local inputs only.
-
 ### Isolated import and drawer acceptance
 
 Development-only `/fixtures/import-workspace.html` and `/fixtures/drawer.html` mount real components with synthetic in-memory clients and deterministic discard controls. Unexpected fetches throw; inspect displayed counters. Import scenarios cover duplicate choices, response loss/recovery, rejection, expiry, malformed input, viewer and revoked access; verify selected-file retention after cancelling a history switch. For [duplicate choices](specs/spending.md#spend-choice-001), open `?scenario=normal`, verify the candidate starts skipped, explicitly keep it and confirm two rows. In `loss`, check one attempt and locked choices, then explicitly retry and expect two attempts with Exact retry true. In `lost-after-save`, expect a committed result after one attempt. Require zero network calls throughout.
 
 Drawer scenarios cover dirty dismissal, pending close, failed/successful saves, focus restoration and revocation. Never substitute shared clients. These fixtures are not production entries or authenticated acceptance.
 
-## Custom investment groups verification
+## Historical feature verification notes
 
-Run reviewed local fixtures verify:investment-groups, verify:investment-group-api and verify:investment-groups-client through verify:checks, plus affected dashboard, holdings, auth/account access, backup, instrument activity, valuation/session and loading fixtures. New group DB verification (verify:investment-groups-db) uses only a disposable loopback PostgreSQL cluster and synthetic data; it must never fall back to shared TEST. The full backup restore check covers format 16 and exact purpose revisions. Run lint/typecheck/build, core fixtures, verify:docs and diff review. Browser acceptance remains separate: real user login/readiness, both themes and all five viewports, with no synthetic shared-data mutations. Missing shared schema blocks acceptance and does not authorize migration.
-
-## Phase 2 isolated internationalization checks
-
-Run verify:i18n-phase2 and verify:i18n-phase2-client through the reviewed runner alongside all three foundation checks, group/API/client checks, auth/session reads and interface-workflow fixtures. The first checks resource mutations, safe descriptors, shared parser compatibility and stable navigation; the second combines real React server rendering with stateful event-handler fixtures. Mock hooks establish handler/state contracts, not browser focus or authenticated acceptance.
-
-The DEV-only [Phase 2 fixture](http://127.0.0.1:5181/fixtures/i18n-phase2.html) mounts real login/recovery/change-password, shell, instruments entry, manager/editor and shared controls. It intercepts every fetch, supplies synthetic config/auth/API responses, replaces sessionStorage with a per-document in-memory map and never delegates to live transport. No actual session is installed in the real app. It records only method/path and synthetic group bodies; auth bodies are excluded. Never enter real credentials. Use its response-mode selector for read failure, delay, status errors and response loss; theme changes affect only the local DOM. Optional URL parameters page, role=viewer, forced, empty and instrumentFailure select isolated scenarios. Auth visual checks additionally support compact=1, language=en or zh-CN, theme=light or dark, page=/session with sessionFailure=403 or 503, and sessionLoading=1. mode=delay with delay=<milliseconds> delays the exercised request without delaying synthetic bootstrap/session restoration. Fixture route rendering follows the memory-router location, including post-password login feedback. Use localhost for an origin separate from the real 127.0.0.1 app; no existing shared session is read or changed. The normal production build has no fixture entry.
-
-Inspect retained drafts/members/errors/pending writes, exact original revisions, zero switch-only requests, dirty/busy departure, focus containment/return and topmost Escape. Native discard confirmation blocks browser interaction and uses browser tooling subject to its native-dialog support; beforeunload copy is browser-controlled. Use the normal real-login procedure for authenticated read-only shell/group acceptance, without saving/deleting or changing passwords. Fixture screenshots and synthetic sessions do not fulfill that gate.
-
-## Phase 3 investment language fixtures
-
-Open the separate DEV entry at `http://127.0.0.1:5181/fixtures/i18n-phase3.html`. It mounts the real investment pages with document-local storage and intercepts every API request. Response modes include pending writes, response loss, partial openings, invalid balances and password gate rejection. Use the request counters to verify language switches and use synthetic values. See [Phase 3 evidence](releases/2026-11-10-ui-internationalization-phase-3.md) for executed checks and browser limits.
-
-## Language-menu refinement acceptance
-
-Use the [execution evidence](releases/2026-11-27-language-menu-and-bilingual-ux.md) to distinguish isolated checks from new real-login acceptance. Historical Phase 5 waivers do not apply. Keep production data read-only; use existing isolated Phase 2/3/4/import fixtures for drafts, writes, restrictions and failures. Fixture toolbars/overlay controls are synthetic test aids, not production entries.
-
-At all five required viewports, inspect Chinese/English and light/dark, desktop expanded/collapsed navigation, mobile header/navigation, standalone auth/failure headers and representative count/error/title surfaces. Also inspect 820/821px ownership. Confirm one visible production entry and no ordinary-overlay control/blank space. Open the menu with Enter/Space or ArrowDown, move with arrows/Home/End, select, Escape-return and Tab/Shift+Tab-exit; check outside dismissal and popup bounds. Opening mobile navigation must close the popup, keep its header inert and focus the navigation close control. Closing navigation returns to its opener; the language trigger becomes usable again.
-
-Native-select fallback is covered by isolated rendering/handler checks; supported browsers exercise native popovers. Verify stored-English first render, Chinese default, invalid/denied storage, unchanged runtime config precedence and absence of diagnostic fixture entries in the ordinary build. Compare ordered synthetic request logs before/after each switch, separating due polls, and preserve exact drafts/revisions/tokens/uncertain outcomes. Forced-password title fixtures use synthetic restricted sessions; they do not certify real-login acceptance or authorize credential changes.
-
-For fixed presentation samples, Phase 3 accepts counts=1 or counts=2 for warning/member grammar without changing valuation numbers. Phase 4 accepts validation=spendingSign or validation=amountFormat for fixed reason-only synthetic spending-save failures. Its labeled F8 fixture shortcut invokes the global language setter without moving focus, including inside an ordinary drawer; it adds no production entry and does not weaken the focus boundary. Actual validators and serialization remain verified by the API-to-client checks.
-
-## Chart colors and linked identification
-
-Run the reviewed local checks together: `corepack pnpm verify:checks -- run --check verify:distribution-client --check verify:chart-presentation`. The first covers deterministic identity/collision/overflow allocation and real-component preview, focus, pin, Escape, removed IDs, loading and invalid totals. The second resolves both theme declarations for critical mark/text contrast and renders real chart/tooltip callbacks to check principal geometry, per-instance gradients, exact spending decimals and unchanged drill-down payloads. Bundled chart primitives and hooks are controlled test boundaries; these checks do not establish native browser or authenticated acceptance.
-
-The isolated DEV loopback Phase 3 fixture accepts `distributionScenario=collisions|primary|dense|single|empty|zero|invalid|negative|suppressed|remove`. Dense supplies 24 non-cash rows plus cash; repeated normal dashboard refreshes change rank/value with stable IDs, and remove drops the first ID after refresh. Both distribution tabs and account panel use the same scenario. Existing trend cases cover carried/current points and account detail; `gain=green_positive` selects the alternate preference. Phase 4 accepts `chartScenario=populated|empty|no-tags|no-months` for multi-currency, exact-decimal, zero/refund-heavy and long-tag cases. All transport remains intercepted without live fallback.
-
-Inspect both themes/languages, primary and overflow adjacency, complete long lists, tiny-sector alternatives, pointer/focus/pin conflicts, native Space/Enter/Escape, independent panels and tab reset. Check principal/legend resolved color matching, tooltip placement/readability and spending chrome/tag contrast; compare request counters before and after presentation-only interaction. Color-vision simulation and actual touch require separate evidence. Complete real-login read-only Dashboard/account/spending acceptance at all five maintained viewports under the existing procedure; synthetic rendering does not replace it.
-
-## Isolated rebuild fixtures
-
-`verify:fl-targets`, `verify:fl-resources` and `verify:fl-delivery` run through the reviewed runner with synthetic targets/transports only. They cover namespaces, inherited-target rejection, late handoff/stage proofs, real adapter request/ownership logic, held templates/dependency graphs, creation/lock/publication failure boundaries and metadata inventory. `verify:log-retention` executes the actual inline helper in a VM with fake AWS/HTTPS modules, including existing-group ownership checks. No cloud credentials, real database or application runtime calls are needed.
-
-`verify:fl-inventory` is live-read operator work and cannot run through the local runner or deterministic CI. It reads resource metadata only after independently verifying the new AWS target; use the [runbook](operations/fl-test-rebuild.md#r3-disconnected-resource-preparation) and separate authorization. Offline fixtures do not establish IAM qualification, provisioning, restore, login, jobs or browser acceptance.
+Dated feature-specific verification write-ups (i18n previews, account visibility, education reserve, investment overview, API error tracking, Kernel NTA, investment groups, chart colors, and isolated rebuild fixtures) are archived in [feature verification history](releases/feature-verification-history.md). Use `corepack pnpm verify:checks -- plan --changed` and [Verification entry point](#verification-entry-point) for current check discovery.

@@ -42,22 +42,22 @@
     },
     {
       "action": "read",
-      "resource": "*/.env*",
+      "resource": "**/.env*",
       "effect": "ask"
     },
     {
       "action": "edit",
-      "resource": "*/.env*",
+      "resource": "**/.env*",
       "effect": "ask"
     },
     {
       "action": "read",
-      "resource": ".local/*",
+      "resource": ".local/**",
       "effect": "ask"
     },
     {
       "action": "edit",
-      "resource": ".local/*",
+      "resource": ".local/**",
       "effect": "ask"
     },
     {
@@ -82,12 +82,12 @@
     },
     {
       "action": "read",
-      "resource": "**/secrets/*",
+      "resource": "**/secrets/**",
       "effect": "ask"
     },
     {
       "action": "edit",
-      "resource": "**/secrets/*",
+      "resource": "**/secrets/**",
       "effect": "ask"
     },
     {
@@ -117,22 +117,22 @@
     },
     {
       "action": "edit",
-      "resource": "*/AGENTS.md",
+      "resource": "**/AGENTS.md",
       "effect": "ask"
     },
     {
       "action": "edit",
-      "resource": ".agents/*",
+      "resource": ".agents/**",
       "effect": "ask"
     },
     {
       "action": "edit",
-      "resource": ".opencode/*",
+      "resource": ".opencode/**",
       "effect": "ask"
     },
     {
       "action": "edit",
-      "resource": ".codex/*",
+      "resource": ".codex/**",
       "effect": "ask"
     },
     {
@@ -143,6 +143,11 @@
     {
       "action": "edit",
       "resource": "docs/operations/project-workflow-procedures.md",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "docs/operations/market-data-jobs.md",
       "effect": "ask"
     }
   ]

@@ -36,6 +36,7 @@
     ".agents/skills/writing-plans/SKILL.md",
     ".agents/skills/systematic-debugging/SKILL.md",
     "docs/operations/fl-test-rebuild.md",
+    "docs/operations/market-data-jobs.md",
     "docs/operations/project-workflow-procedures.md",
     "docs/prod-auto-deployment.md",
     "docs/specs/market-data-and-snapshot-recovery.md",

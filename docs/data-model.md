@@ -1,5 +1,7 @@
 # Data Model
 
+**Contents:** [Account authorization](#account-authorization-records) · [Education reserve](#education-reserve) · [Shared Business Tables](#shared-business-tables) · [Instruments](#instruments) · [Transactions](#transactions) · [Market Data Foundation](#market-data-foundation) · [Derived Holdings](#derived-holdings) · [Dashboard Summary Valuation](#dashboard-summary-valuation) · [Portfolio Valuation Snapshots](#portfolio-valuation-snapshots) · [Monthly Family Review](#monthly-family-review) · [Seeded Instruments](#seeded-instruments) · [Financial Values](#financial-values) · [Integrity](#integrity) · [RLS](#rls) · [Spending imports](#spending-imports) · [Investment Overview Performance](#investment-overview-performance) · [API Error Tracking](#api-error-tracking) · [Application identities](#application-identities) · [Instrument activity](#instrument-activity) · [Acquisition & snapshot availability](#acquisition-and-snapshot-availability-additions) · [Investment classification](#investment-classification)
+
 The [currency index](../supabase/migrations/20261228020000_unique_cash_currency.sql) enforces at most one row per currency in `public.instruments` where `asset_type = 'cash'`, including inactive rows. It covers inserts, currency edits and type changes. A currency may be unconfigured. Reuse the same instrument across accounts and track quantities by account and instrument. Non-cash rows are outside this index. The movement writer still checks the referenced ID, type, activity and currency for each new leg.
 
 ## Account authorization records
@@ -380,13 +382,13 @@ Migration `20261101100000_instrument_active.sql` was applied and verified on TES
 
 An explicitly requested historical `catchupFrom` is persisted in the repair watermark before readiness checks or work selection. Subsequent ordinary invocations resume it across batch limits, process failures, and upstream deferral without requiring the operator to repeat the date. The maintenance deadline starts before job/readiness work, and publication checks the remaining budget.
 
-## Acquisition and snapshot availability additions (local)
+## Acquisition and snapshot availability additions
 
 See [the recovery contract](specs/market-data-and-snapshot-recovery.md). `price_acquisition_state` stores recoverable source/instrument/date requests, ownership leases, cooldowns and intervention state; `price_acquisition_attempts` records attempts; `instrument_price_revisions` retains source correction provenance. `dashboard_instrument_quotes.quote_at` retains the source occurrence instant separately from acquisition. `portfolio_snapshot_headers.is_available` excludes invalidated values from usable history while retaining audit rows. `snapshot_pending_dates` records missing dated inputs and fair retry selection. Private snapshot replacement handles pending/ready publication in the transaction/revision guard; quote publication verifies lease ownership in the same transaction. Backup format 13 includes durable recovery state and resets ephemeral leases on restore. The two new migrations were subsequently applied and verified on TEST under explicit rollout authorization; see [rollout evidence](releases/2026-11-04-market-data-recovery-test.md).
 
 Independent actual-anchor schema `20261104110000_kernel_pending_actual_anchors.sql`, the two actual roots and a real-export format-14 file/restore preflight and compatible application delivery are verified on TEST. See [rollout evidence](releases/2026-11-04-kernel-independent-anchors-test.md). See [implementation plan](plans/2026-11-04-kernel-pending-anchors.md).
 
-## Investment classification (local implementation)
+## Investment classification
 
 Migration 20261106120000_investment_groups.sql adds investment_groups (UUID/name/canonical name_key and actor/time audit), investment_group_members (instrument_id primary key, group_id index/FKs) and resource_revisions (scope_key primary key, nonnegative bigint revision). Only investment_groups is initialized as a purpose at revision zero, without resetting it on conflict. Groups and membership are classification only, with RLS and server-only access. A single SQL read snapshot supplies configuration. The active-admin write RPC locks, compares, mutates and increments once in one transaction. Missing revision fails closed; deleting a group cascades only membership. Cash membership and conversion of classified instruments to cash are rejected. Deleting an otherwise deletable classified instrument invalidates classification revision.
 

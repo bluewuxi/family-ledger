@@ -14,7 +14,7 @@ R9 TEST-domain transfer is [accepted](releases/2026-12-08-test-domain-cutover.md
 
 Latest operational acceptance is [3ba0c59, CI #88](releases/2026-12-09-prod-automatic-deployment.md#test-first-source-delivery): complete infrastructure/delivery approval version 6, actual automatic publication, real accepted state and lock absence passed. Migration approval was preserved. The [earlier December 9 receipt](releases/2026-12-09-isolation-runtime-acceptance.md#test-automatic-deployment) retains d36f593 / CI #85 attempt 2 and its failure history. [Issue #148](https://github.com/bluewuxi/family-ledger/issues/148) owns the related isolation acceptance and PROD automatic release.
 
-A `test` push runs lightweight CI and deployment classification in the required `build` job. Proven narrative documentation changes skip validation, builds and TEST publication. Instructions and coding-client configuration retain full CI but skip deployment. Application, runtime and infrastructure inputs proceed through CI and the reusable isolated TEST workflow when `FL_TEST_AUTO_DEPLOY_ENABLED=true`. The `fl-test` Environment restricts deployment to `test`; the role trusts its exact repository/Environment OIDC subject. `main` uses the separate [PROD publisher](prod-auto-deployment.md) only after its own qualification/activation; until then it remains validation-only. Protected variables supply the new role/region, target and expectations; no server secret is a GitHub variable.
+A `test` push runs lightweight CI and deployment classification in the required `build` job. Proven narrative documentation changes skip validation, builds and TEST publication. Instructions and coding-client configuration retain full CI but skip deployment. Application, runtime and infrastructure inputs proceed through CI and the reusable isolated TEST workflow when `FL_TEST_AUTO_DEPLOY_ENABLED=true`. The `fl-test` Environment restricts deployment to `test`; the role trusts its exact repository/Environment OIDC subject. `main` uses the enabled and accepted [PROD publisher](prod-auto-deployment.md) under separate `main` promotion authority and its own release gates. Protected variables supply the new role/region, target and expectations; no server secret is a GitHub variable.
 
 Create new [task branches](project-workflow.md#task-branches) under `task/` and keep existing names. Integrate only the authorized scope into `test` under [delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow). Pushing a task branch grants no integration or TEST publication. Check configured CI triggers for the exact ref regardless of prefix.
 
@@ -34,29 +34,15 @@ The shared validation action still defaults to full selection; its opt-in docume
 
 Deployment uses a broader, independent allowlist: Markdown anywhere (including root/nested `AGENTS.md`, skill files, client commands and component/infrastructure README files), plus `.opencode/opencode.jsonc`, root `opencode.json` and `opencode.jsonc`. The historical `.codex/config.toml` path remains a compatibility allowlist entry so deletion of that former client-only configuration does not trigger application publication. The classifier evaluates changed paths, including deleted files; allowlist membership neither requires a file to exist nor assumes a global plugin installation. These inputs do not change application runtime or infrastructure and must not trigger publication. Unsafe/private paths, incomplete/empty diffs and all other paths require normal release handling. Code, executable skill helpers, dependency/build/runtime configuration, migrations, workflow files and CloudFormation templates are never skipped merely because they are outside application source directories; mixed changes also retain release handling. Manual dispatch overrides automatic skips. A deployment-only skip still requires successful full CI when its inputs do not qualify for the narrower CI skip.
 
-Historically, CI ran on `main`, `test`, and pull requests, and `TEST_AUTO_DEPLOY_ENABLED` selected the old **Deploy TEST** workflow. That switch and route are now retired; use the isolated TEST contract above. Deterministic build/check jobs have no AWS credentials. A manual dispatch repeats those checks and accepts only `test`. GitHub requires a dispatchable workflow to exist on the default branch; until this workflow is promoted to `main`, use **Re-run all jobs** on the `test` CI run for controlled manual releases. Keep `main` as the default branch.
+Historically, CI ran on `main`, `test`, and pull requests, and `TEST_AUTO_DEPLOY_ENABLED` selected the old **Deploy TEST** workflow. That switch and route are now retired; use the isolated TEST contract above. Deterministic build/check jobs have no AWS credentials. Manual dispatch of `.github/workflows/deploy-fl-test.yml` (promoted to `main`) repeats validation and accepts only `refs/heads/test`; keep `main` as the default branch.
 
-The deployment job uses the branch-restricted `test` Environment and OIDC temporary credentials. GitHub concurrency prevents overlapping running releases; an SSM lock also excludes operator registration. New pushes never interrupt an active release. Queued releases check the branch head before mutation and exit if superseded. Runner loss or cancellation can leave a stale lock requiring operator recovery.
+The deployment job uses the branch-restricted `fl-test` Environment and OIDC temporary credentials. GitHub concurrency prevents overlapping running releases; an SSM lock also excludes operator registration. New pushes never interrupt an active release. Queued releases check the branch head before mutation and exit if superseded. Runner loss or cancellation can leave a stale lock requiring operator recovery.
 
 The isolated publisher skips documentation-only push events through its workflow gates; other changes publish backend and frontend after full validation. Identical-commit reruns are supported. No SQL, data repair, production deployment, issue closure, or authenticated visual acceptance is performed automatically.
 
 ## Bootstrap
 
-Run `corepack pnpm deploy:bootstrap:test` with operator AWS/GitHub credentials. It creates the separate `family-ledger-test-delivery` stack: a private encrypted versioned artifact bucket, a restricted CloudFormation execution role and a GitHub OIDC deployment role. Existing OIDC providers are reused only with the STS audience. The repository's actual OIDC subject prefix is discovered, including immutable identifiers when enabled.
-
-The bootstrap sets Environment variables `AWS_REGION`, `DEPLOY_ROLE_ARN`, `DEPLOY_EXECUTION_ROLE_ARN` and `DEPLOY_ARTIFACT_BUCKET`. No AWS identifiers are committed. Public web configuration contains only `apiBaseUrl`, derived from the configured API domain; use identical values during infrastructure registration. No private environment files or financial data are uploaded as workflow artifacts. Actions and SAM CLI are pinned; AWS CLI v2 comes from the fixed Ubuntu runner image.
-
-The execution role can also read the exact S3 objects used by currently deployed Lambda packages, discovered during bootstrap. This preserves CloudFormation's ability to restore the previous code during a failed first update, without granting access to unrelated buckets or ledger backups. This is stack-update recovery, not automatic rollback after a failed application smoke check.
-
-Read-only permissions include the existing hosted-zone parameter validation, existing IAM role metadata/policy reads for ARN resolution, and CloudFormation's Lambda stabilization reads, restricted to the configured zone/roles/functions. DNS records, runtime settings, API configuration and IAM policies remain unwritable. A fully completed update rollback is a stable retry state; in-progress or failed rollback states remain blocked.
-
-Independently confirm current migration effects, live infrastructure and the existing release. At a clean `test` checkout initialize the baseline:
-
-```text
-corepack pnpm deploy:register:test bootstrap <full-HEAD-SHA> <verification-evidence-reference>
-```
-
-Historical migrations are never replayed by registration. Set repository variable `TEST_AUTO_DEPLOY_ENABLED=true`, manually rerun CI for the first controlled release, then leave it enabled for later pushes. Setting it to `false` pauses push deployment, but does not interrupt an active release or disable explicit dispatch.
+Current isolated TEST bootstrap, baseline registration, and operator procedures live in the [isolated TEST runbook](operations/fl-test-rebuild.md). The retired legacy `family-ledger-test-delivery` bootstrap (`deploy:bootstrap:test`, `deploy:register:test`, `TEST_AUTO_DEPLOY_ENABLED`) is preserved as history in [historical TEST releases](releases/test-release-history.md#retired-legacy-test-bootstrap-and-registration-historical) and must not be run against rebuilt TEST.
 
 ## Authentication migration
 
@@ -83,15 +69,7 @@ Classification uses CloudFormation's standard executable change listing. The opt
 
 The invocation policies and explicit API integration URIs use ARNs derived from the existing Lambda function names rather than `GetAtt` dependencies. This preserves exactly the same allowed resources, routes and integration settings while preventing code-only changes from inducing IAM or API Gateway updates. Introducing or changing a function name still requires independent infrastructure review; do not restore dynamic references or grant IAM/API configuration writes to the automated execution role to bypass this gate.
 
-The following infrastructure registration example belongs to the retired publisher. For isolated TEST, follow the [rebuilt environment procedure](operations/fl-test-rebuild.md). Never use the retired CLI to register the SHA.
-
-For independent infrastructure changes, pause push deployment and ensure no run is active. The existing local TEST deployment commands acquire the shared SSM lock automatically; other operator scripts must use `acquireLock` from the deployment runtime. The restricted execution role remains attached to the application stack after automatic deployment: independent infrastructure commands must set `DEPLOY_OPERATOR_ROLE_ARN` to an independently reviewed operator CloudFormation role. The next automatic update restores the restricted role. After successful independent verification register:
-
-```text
-corepack pnpm deploy:register:test infrastructure <full-HEAD-SHA> <verification-evidence-reference>
-```
-
-Registration acquires the shared lock automatically and never bypasses the other approval gate. Independent releases/registrations must not overlap automatic runs.
+For independent infrastructure changes in isolated TEST, follow the [rebuilt environment procedure](operations/fl-test-rebuild.md) under the shared `/fl/test/delivery/lock` lock; never use the retired `deploy:register:test` CLI. Historical legacy infrastructure-registration instructions are archived in [historical TEST releases](releases/test-release-history.md#retired-legacy-test-bootstrap-and-registration-historical). Independent releases/registrations must not overlap automatic runs.
 
 ## Publication and recovery
 
@@ -101,7 +79,7 @@ Lambda artifacts and templates are retained in the private artifact bucket. Lamb
 
 Live checks verify API health, unauthenticated rejection, public runtime configuration, exact HTML and referenced JS/CSS entry assets. The summary records commit, artifact digest and run link. `last-success` advances only after verification; `status` records current/failed phase. Failure after backend mutation can leave a partial release. There is no automatic rollback: inspect AWS state, fix and rerun, or push a corrective commit. Reverting code never undoes migrations. Login-dependent browser/mobile acceptance remains separate.
 
-For a stale lock, pause automatic pushes, confirm the owning run ended and CloudFormation is stable, inspect/cancel pending runs, then delete only `/family-ledger/test-deployment/lock` using operator credentials. Never remove a lock whose owner might still mutate TEST. Independent application recovery must be registered only after verification.
+For a stale or retained lock (`/fl/test/delivery/lock` for TEST or `/fl/prod/delivery/lock` for PROD), never delete the lock solely because a workflow ended. Under separate recovery authorization and the [isolated recovery contract](operations/fl-test-rebuild.md#failure-recovery-and-later-transitions), pause automatic pushes, preserve the attempt request/journal, reconcile the exact operation/change set and durable checkpoints, confirm CloudFormation/stack stability and cancel/drain pending runs, and verify exact lock ownership before releasing the lock. Never remove a lock whose owner might still mutate the target environment or substitute a manual release. Independent application recovery must be registered only after verification.
 
 `verify:deployment` typechecks tooling and tests complete manifests, conservative risk classification, SAM normalization, pinned workflows, smoke-check failures/timeouts and identical-release retries. Live destructive migration/infrastructure rejection is verified with fixtures rather than modifying real financial data for tests.
 

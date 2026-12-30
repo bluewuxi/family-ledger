@@ -158,7 +158,7 @@ Test the [publication and acquisition timeline](../specs/2026-12-22-investment-m
 
 - Check both Eastmoney venues against their own calendars. The provider already handles SSE symbols. Add SSE calendar matching, review 2027 SSE and SZSE notices first, and extend NZ coverage back through the required predecessor. Keep official references, coverage intervals and review dates. Leave unpublished periods uncovered.
 - Run all four fund cases across US-only, NZ-only, overlapping and neither-market closures. Test an unconfigured fund from each manager, a newly configured fund without code changes, Total World with non-US constituents, duplicate venues, cross-year sequences, daylight-saving boundaries, early closes and missing predecessors. Check default and explicit T+0, T+1 and T+2, including Friday followed by a Monday closure. With zero lag, verify that unconfirmed closes stay ineligible, missing prices remain visible and manual targets stay manual.
-- Add coverage checks for the October review, November update, 61/60, 31/30, 8/7, zero and expired days. Document the annual and exceptional-notice procedure in [jobs and market data](../operations/project-workflow-procedures.md#jobs-and-market-data). Use the earliest expiring dependency for combined rules.
+- Add coverage checks for the October review, November update, 61/60, 31/30, 8/7, zero and expired days. Document the annual and exceptional-notice procedure in [jobs and market data](../operations/market-data-jobs.md#annual-market-calendar-maintenance). Use the earliest expiring dependency for combined rules.
 
 **Exit:** one resolver explains each decision. An incomplete mapping never grants carry. New historical rules remain inactive outside isolated comparisons.
 
@@ -210,7 +210,7 @@ corepack pnpm typecheck
 corepack pnpm build
 ```
 
-Run the following separately under the [disposable database procedures](../local-testing.md#market-acquisition-and-recovery-verification) using synthetic loopback clusters only.
+Run the following separately under the [disposable database procedures](../releases/feature-verification-history.md#market-acquisition-and-recovery-verification) using synthetic loopback clusters only.
 
 ```powershell
 corepack pnpm verify:price-acquisition-db

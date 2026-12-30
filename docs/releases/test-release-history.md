@@ -214,3 +214,22 @@ Authenticated read-only checks covered daily spending, education, cashflow repor
 Fixed narrow-screen tab clipping, scope button wrapping, background leaf contrast, 24px mobile cash-row expansion buttons, empty-result pagination wording, and the transaction form hint grid span. Screenshots and layout measurements are retained locally in ignored `tmp/ui-visual-acceptance/`.
 
 For API Error Tracking on 2026-10-12, the user deferred authenticated visual verification; it is not claimed as passed.
+
+## Retired legacy TEST bootstrap and registration (historical)
+
+Relocated from `docs/deployment.md` and `docs/test-auto-deployment.md` on 2026-12-30. The legacy `family-ledger-test-delivery` stack, `deploy-aws.ts` commands, `deploy:bootstrap:test`, `deploy:register:test`, `/family-ledger/test-deployment/lock`, and `TEST_AUTO_DEPLOY_ENABLED` are retired in the rebuilt isolated lineage (`fl-test` / `fl-prod`). Do not run these commands against rebuilt TEST or PROD; use [isolated TEST deployment](../test-auto-deployment.md) and [rebuilt TEST runbook](../operations/fl-test-rebuild.md).
+
+Legacy operator-only TEST bootstrap/recovery sequence:
+
+```bash
+corepack pnpm deploy:certs:test
+corepack pnpm deploy:change-set:test
+corepack pnpm deploy:infra:test
+corepack pnpm deploy:web:test
+```
+
+Legacy TEST delivery bootstrap and baseline registration:
+
+- `corepack pnpm deploy:bootstrap:test` created the `family-ledger-test-delivery` stack (artifact bucket, restricted CloudFormation execution role with rollback package read permissions and hosted-zone/IAM/Lambda stabilization reads, and GitHub OIDC deployment role) and populated `AWS_REGION`, `DEPLOY_ROLE_ARN`, `DEPLOY_EXECUTION_ROLE_ARN`, and `DEPLOY_ARTIFACT_BUCKET`.
+- Baseline initialization used `corepack pnpm deploy:register:test bootstrap <full-HEAD-SHA> <verification-evidence-reference>` followed by enabling `TEST_AUTO_DEPLOY_ENABLED=true`.
+- Independent infrastructure registration paused push deployment, ran operator updates with `DEPLOY_OPERATOR_ROLE_ARN` under the legacy `/family-ledger/test-deployment/lock` lock, and registered `corepack pnpm deploy:register:test infrastructure <full-HEAD-SHA> <verification-evidence-reference>`.
