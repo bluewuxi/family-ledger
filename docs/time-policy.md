@@ -20,7 +20,7 @@ Use shared time helpers for app business dates and UI date defaults. Avoid ad ho
 
 Scheduled snapshot defaults must derive from scheduled time, not Lambda execution/retry time. The completed snapshot-date convention is defined in [Portfolio Valuation Snapshots](data-model.md#portfolio-valuation-snapshots); the required timezone-aware Scheduler settings and `<aws.scheduler.scheduled-time>` payload are defined in [Scheduled Jobs](deployment.md#scheduled-jobs).
 
-The existing reliability release configured daily snapshot maintenance at 06:30 Shanghai; the main security-price/FX schedules remain Tuesday-Saturday. The local FundRock change prepares a separate daily 20:00 `Pacific/Auckland` NAV-document check, excluding FundRock from the main price batch after independent configuration application. This is a publication check, not intraday/exchange-session polling or a claim of live activation. Catch-up and repair never exceed the completed date derived from the original scheduled time. Manual snapshot dates must be real calendar dates and completed by that same bound. Activation and initial historical catch-up are separately authorized operator work.
+Daily snapshot maintenance runs at 06:30 Asia/Shanghai; the main security-price/FX schedules run Tuesday-Saturday, and the daily 20:00 `Pacific/Auckland` FundRock NAV-document check runs independently (`fundrock` scope; see [scheduled jobs](deployment.md#scheduled-jobs)). This is a publication check, not intraday/exchange-session polling. Catch-up and repair never exceed the completed date derived from the original scheduled time. Manual snapshot dates must be real calendar dates and completed by that same bound. Schedule changes and initial historical catch-up remain separately authorized operator work.
 
 ## Provider dates
 
@@ -36,7 +36,7 @@ See [Market Data Foundation](data-model.md#market-data-foundation) for confirmed
 
 ## Verification
 
-When adding date/time behavior, document new semantics and update focused verification such as `corepack pnpm verify:time-policy`. Run the other affected checks listed in [local testing](local-testing.md#validation), including snapshot/trend checks when applicable. Changing an existing business-date contract requires explicit user authorization under [Project Workflow](operations/project-workflow-procedures.md#client-and-skill-compatibility).
+When adding date/time behavior, document new semantics and update focused verification such as `corepack pnpm verify:time-policy`. Run the other affected checks listed in [local testing](local-testing.md#validation), including snapshot/trend checks when applicable. Changing an existing business-date contract requires explicit user authorization under [Project Workflow](project-workflow.md#workflow-selection).
 
 Kernel USF NTA announcement title dates are valuation dates and map to the same Kernel date, including Monday. Publication instants only determine whether the evidence was available at fetch time. Missing dates are never shifted or filled. Historical NZX opening-session mapping remains separate; see [market data](data-model.md#market-data-foundation).
 
@@ -44,7 +44,9 @@ Kernel USF NTA announcement title dates are valuation dates and map to the same 
 
 Session, temporary-password and rate-window expiry use server UTC instants/epoch seconds, independent of portfolio business dates. A full session lasts twelve hours; temporary credentials last twenty-four hours and restricted sessions at most ten minutes. DynamoDB TTL is asynchronous cleanup, never an authorization check.
 
-## Simplified market availability (local implementation)
+<a id="simplified-market-availability-local-implementation"></a>
+
+## Simplified market availability
 
 [Snapshot recovery](specs/market-data-and-snapshot-recovery.md) adds a reviewed listed-market calendar from 2026-12-20. Match the historical session date directly, as for live US/UK quotes. Check [venue coverage](../packages/shared/src/marketCalendar.ts) by November and review corrections before updating the version. Weekend snapshot classification uses the already-resolved app snapshot date, while live acquisition suppression uses each source market local date. Weekday holidays can leave pending dates; no absence is proof of a holiday. Weekends use as-of closes and current-date ledger activity. Weekday formal dates require correctly dated inputs, including late fund/estimate publications. Historical fallback never chooses a future snapshot; source price dates, requested dates, actual snapshot dates, and acquisition instants remain distinct.
 

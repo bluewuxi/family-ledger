@@ -24,23 +24,23 @@ The maintained release branches are `main` for PROD and `test` for isolated TEST
 
 New development uses a local `task/<topic>` task branch from confirmed `main` by default or an explicitly selected base under [task-branch guidance](project-workflow.md#task-branches). Keep existing task branch names. Resolve [inherited changes and batch scope](operations/project-workflow-procedures.md#delivery-examples-and-dependent-tasks) before TEST integration. Task commits/pushes are not TEST integration or release qualification. Explicit TEST delivery authorizes integration of the selected task scope; main promotion remains separate. A generic task-branch push grants no TEST publication or PR creation, and direct maintenance-branch edits need an explicit bounded exception.
 
-Repository delivery is TEST-first for every change, including documentation, instructions and project tooling configuration: enter `test`, satisfy applicable validation/TEST gates, then promote the accepted scope to `main` only under explicit authorization. Keeping local edits or performing desktop acceptance on `main` does not exempt them from this order. The absence of an automatic PROD publisher also does not permit main-first integration. See [delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow); no exception is inferred from a change's file type.
+Repository delivery is TEST-first for every change, including documentation, instructions and project tooling configuration: enter `test`, satisfy applicable validation/TEST gates, then promote the accepted scope to `main` only under explicit authorization. Keeping local edits or performing desktop acceptance on `main` does not exempt them from this order. See [delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow); no exception is inferred from a change's file type.
 
 | Branch | Validation and release path | Evidence boundary |
 | --- | --- | --- |
-| `main` | CI, followed by the isolated PROD publisher after its separate activation | Enabled and first publication accepted through CI #89; successful CI, the PROD switch/Environment and all release gates remain mandatory |
+| `main` | CI, followed by the isolated `fl-prod` publisher when its enable switch, protected configuration and release gates permit it | Enabled and first publication accepted through CI #89; successful CI, the PROD switch/Environment and all release gates remain mandatory |
 | `test` | CI followed by the isolated `fl-test` publisher when its enable switch, protected configuration and release gates permit it | Inspect the actual test-branch workflows and run evidence; no legacy publisher fallback |
 
-Read-only GitHub source inspection on 2026-12-08 confirmed that [main CI](https://github.com/bluewuxi/family-ledger/blob/main/.github/workflows/ci.yml) still carries the earlier feature-ref TEST condition, while [test CI](https://github.com/bluewuxi/family-ledger/blob/test/.github/workflows/ci.yml) and its [isolated publisher](https://github.com/bluewuxi/family-ledger/blob/test/.github/workflows/deploy-fl-test.yml) use `refs/heads/test` and the `fl-test` Environment. The legacy publisher is retired in this main source. These branch-specific definitions can differ during integration; do not copy one branch's workflow into another or infer successful execution, switch state, live permissions or completed operational qualification from YAML. Existing dated cutover evidence retains its original limits.
+Both `main` and `test` CI workflows (`.github/workflows/ci.yml`) route `refs/heads/test` to `.github/workflows/deploy-fl-test.yml` (`fl-test` Environment) and `refs/heads/main` to `.github/workflows/deploy-fl-prod.yml` (`fl-prod` Environment). The legacy publisher is retired. Branch-specific workflow definitions can still differ during integration; do not copy one branch's workflow into another or infer successful execution, switch state, live permissions or completed operational qualification from YAML. Existing dated cutover evidence retains its original limits.
 
 ## Automatic TEST delivery
 
-Routine `test` pushes use the branch-specific isolated TEST pipeline above, subject to its configured gates. See [TEST automatic deployment](test-auto-deployment.md) and the [isolated deployment runbook](operations/fl-test-rebuild.md#failure-recovery-and-later-transitions) for release qualification and independent changes. Do not duplicate a running workflow with a local deployment or use retired legacy bootstrap/register commands for the new target. Historical release evidence and one-time procedures are maintained in [historical TEST releases](releases/test-release-history.md); they do not bypass current release gates. PROD follows the [separately activated automatic route](prod-auto-deployment.md); before activation, main remains validation-only.
+Routine `test` pushes use the branch-specific isolated TEST pipeline above, subject to its configured gates. See [TEST automatic deployment](test-auto-deployment.md) and the [isolated deployment runbook](operations/fl-test-rebuild.md#failure-recovery-and-later-transitions) for release qualification and independent changes. Do not duplicate a running workflow with a local deployment or use retired legacy bootstrap/register commands for the new target. Historical release evidence and one-time procedures are maintained in [historical TEST releases](releases/test-release-history.md); they do not bypass current release gates. PROD uses the enabled and accepted [main-only automatic route](prod-auto-deployment.md) under separate `main` promotion authority.
 
 ## Frontend
 
 - Build `apps/web` as a static Vite app.
-- Write public runtime configuration containing only `apiBaseUrl` to `apps/web/dist/config.json` during `deploy:web:<env>`. Browser authentication uses the API; Supabase configuration stays server-side.
+- Write public runtime configuration containing only `{ apiBaseUrl }` to `/config.json` during isolated publication (`publishNewWeb` in `scripts/fl-rebuild/publish-web.ts`) from the validated `ApiUrl` stack output (matching the configured `ApiDomainName` parameter). Browser authentication uses the API; Supabase configuration stays server-side.
 - Host static files from a private S3 bucket behind CloudFront.
 - Configure SPA routing fallback to `index.html`.
 - Use CloudFront for TLS, caching, custom domains, and HTTPS redirects.
@@ -87,20 +87,11 @@ corepack pnpm sam:validate
 corepack pnpm sam:build
 ```
 
-Operator-only TEST bootstrap/recovery sequence (requires separate authorization; routine pushes use automatic delivery and must not substitute these commands for blocked/failed automation):
-
-```bash
-corepack pnpm deploy:certs:test
-corepack pnpm deploy:change-set:test
-corepack pnpm deploy:infra:test
-corepack pnpm deploy:web:test
-```
-
-These legacy deploy-aws.ts commands are retired in the rebuilt lineage and must not be used for current PROD. Initial PROD preparation remains deploy:fl-prod-prepare only; normal publication uses the [main-only automatic route](prod-auto-deployment.md) after its separate qualification/activation.
+Legacy `deploy-aws.ts` operator commands (`deploy:certs:test`, `deploy:change-set:test`, `deploy:infra:test`, `deploy:web:test`) are retired in the rebuilt lineage and preserved only in [historical TEST releases](releases/test-release-history.md#retired-legacy-test-bootstrap-and-registration-historical). Initial PROD preparation remains `deploy:fl-prod-prepare`; normal publication uses the isolated [TEST](test-auto-deployment.md) and [PROD](prod-auto-deployment.md) automatic routes.
 
 ## Scheduled Jobs
 
-For [observed sessions](plans/2026-12-27-market-sessions.md), install compatible format 19 schema, restore tools, API and jobs under each environment's own delivery approval before considering a policy change. The migration leaves scheduled observations disabled. The existing 06:10 Asia/Shanghai Tuesday–Saturday standard price invocation checks the previous completed date. The existing daily 06:30 snapshot invocation checks due and missed dates before calculating. Use the original scheduled instant for the target and actual check time for retry eligibility. The daily 20:00 Pacific/Auckland FundRock invocation remains independent. No new schedule, permission or automatic switch is required. Follow the [comparison and activation procedure](operations/project-workflow-procedures.md#jobs-and-market-data).
+For [observed sessions](plans/2026-12-27-market-sessions.md), install compatible format 19 schema, restore tools, API and jobs under each environment's own delivery approval before considering a policy change. The migration leaves scheduled observations disabled. The existing 06:10 Asia/Shanghai Tuesday–Saturday standard price invocation checks the previous completed date. The existing daily 06:30 snapshot invocation checks due and missed dates before calculating. Use the original scheduled instant for the target and actual check time for retry eligibility. The daily 20:00 Pacific/Auckland FundRock invocation remains independent. No new schedule, permission or automatic switch is required. Follow the [comparison and activation procedure](operations/market-data-jobs.md#observed-market-sessions).
 
 [Fund calendars](plans/2026-12-22-investment-market-calendars.md) require schema-first rollout under separate authorization. Keep the Tuesday–Saturday 06:10 Shanghai standard job, 06:30 snapshot and daily 20:00 Auckland FundRock check. After [dated activation](specs/2026-12-22-investment-market-calendars-design.md#stage-f-repair), remove USF from standard acquisition and derive Kernel in the FundRock invocation. Require [format 18](operations/backup-restore.md#kernel-foundation-reference-format-18) schema and aligned writers first. The expected 19:00 actual NAV time creates no invocation.
 
@@ -140,9 +131,9 @@ ScheduleExpression: cron(0 7 * * ? *)
 FlexibleTimeWindow: OFF
 ```
 
-These defaults run shortly after the app's `06:00 Asia/Shanghai` business-day cutoff and before China/Hong Kong markets open. Price/FX ingestion retains its Tuesday-Saturday Beijing post-US-close cadence. The local reliability change prepares daily snapshot maintenance, including weekends and month ends, using the latest available stored close or unit price. Applying this schedule change is separately authorized operator work. Duplicate provider dates on holidays are handled by idempotent inserts/skips. Prospective [calendar eligibility](specs/2026-12-14-market-closures-design.md) leaves schedules unchanged. Scheduled maintenance attempts with both event ID and time and no catch-up override correlate through a `snapshot:` prefix and the canonical UTC scheduled instant (`YYYY-MM-DDTHH:mm:ss.sssZ`) in the existing trigger request field. The fixed-width keys sort in scheduled order across retries. Coverage skips malformed keys, counts distinct job runs across pages for the latest valid event, and takes status and processed days from its most recently started attempt. Per-date runs remain distinct. An empty successful retry cannot certify history.
+These defaults run shortly after the app's `06:00 Asia/Shanghai` business-day cutoff and before China/Hong Kong markets open. Price/FX ingestion retains its Tuesday-Saturday Beijing post-US-close cadence, and daily 06:30 snapshot maintenance (including weekends and month ends, using the latest available stored close or unit price) is active in both TEST and PROD. Further schedule changes remain separately authorized operator work. Duplicate provider dates on holidays are handled by idempotent inserts/skips. Prospective [calendar eligibility](specs/2026-12-14-market-closures-design.md) leaves schedules unchanged. Scheduled maintenance attempts with both event ID and time and no catch-up override correlate through a `snapshot:` prefix and the canonical UTC scheduled instant (`YYYY-MM-DDTHH:mm:ss.sssZ`) in the existing trigger request field. The fixed-width keys sort in scheduled order across retries. Coverage skips malformed keys, counts distinct job runs across pages for the latest valid event, and takes status and processed days from its most recently started attempt. Per-date runs remain distinct. An empty successful retry cannot certify history.
 
-The main cadence prioritizes US/global market data. Non-listed FundRock funds share one daily-at-most NAV file; publication may be absent or report a prior valuation date. Observations include approximately 18:00-19:00 Pacific/Auckland without a guaranteed deadline; [earlier clarification](releases/2026-11-06-kernel-nta-same-date-test.md#subsequent-publication-clarification) records 18:00. The local template now prepares a daily 20:00 Auckland `fundrock`-scope check using the existing price Lambda and gives the main batch `standard` scope. Missing scope preserves manual/legacy `all` behavior. Other FX/price/snapshot/backup times remain unchanged. New bucket/IAM/environment/schedule settings require independent application and registration before code-only delivery; [current evidence](releases/2026-11-27-fundrock-nav-and-source-archive.md) makes no live-activation claim.
+The main cadence prioritizes US/global market data. Non-listed FundRock funds share one daily-at-most NAV file; publication may be absent or report a prior valuation date. Observations include approximately 18:00-19:00 Pacific/Auckland without a guaranteed deadline; [earlier clarification](releases/2026-11-06-kernel-nta-same-date-test.md#subsequent-publication-clarification) records 18:00. A daily 20:00 Auckland `fundrock`-scope schedule uses the existing price Lambda while the main batch uses `standard` scope; missing scope preserves manual/legacy `all` behavior. Other FX/price/snapshot/backup times remain unchanged. Both TEST and PROD have all five schedules enabled (see [current isolated deployments](#current-isolated-deployments) and [FundRock TEST delivery](releases/2026-11-28-fundrock-test-delivery.md)); future bucket/IAM/environment/schedule changes still require independent application and registration before code-only delivery.
 
 Each Scheduler target must pass the Scheduler context payload into Lambda, including `<aws.scheduler.scheduled-time>` as `time` and `<aws.scheduler.execution-id>` as `id`. The snapshot job derives the completed snapshot date from the scheduled time so retries and delayed starts do not drift across the cutoff. For the default `06:30 Asia/Shanghai` daily run, this writes the just-finished business date, for example the `2026-06-16 06:30 Asia/Shanghai` run writes snapshot date `2026-06-15`.
 
@@ -154,13 +145,11 @@ Recommended Scheduler target settings:
 
 The Lambda handler must throw on failed ingestion so Scheduler can retry. Duplicate retries are handled by database uniqueness constraints and repository insert-if-not-exists behavior. Each attempt creates a `job_runs` row and provider-level `data_provider_runs` row; successful duplicate attempts should record skipped rows instead of duplicate market-data records.
 
-The price job uses the source registry for Yahoo Finance, Eastmoney, FundRock, and Kernel; Frankfurter remains the FX source. Yahoo/Eastmoney use public endpoints and FundRock its public Foundation Series page, without a provider key. Yahoo uses raw closes, exchange-local dates, and confirmation cutoffs; Kernel uses published USF NTA without market-session cutoffs. FundRock snapshots use eligible as-of published NAVs and preserve actual dates. Raw FundRock responses use a private unversioned SSE-S3 archive, mandatory before persistence, with rolling 90-day body/observation expiration. Only the jobs role receives source-scoped read/write permissions, with `MARKET_DATA_SOURCE_ARCHIVE_BUCKET_NAME`/`ENVIRONMENT_NAME` supplied to the price Lambda. See [source evidence operations](operations/market-data-source-archive.md); these resource/configuration changes are prepared locally, not independently applied yet.
+The price job uses the source registry for Yahoo Finance, Eastmoney, FundRock, and Kernel; Frankfurter remains the FX source. Yahoo/Eastmoney use public endpoints and FundRock its public Foundation Series page, without a provider key. Yahoo uses raw closes, exchange-local dates, and confirmation cutoffs; Kernel uses published USF NTA without market-session cutoffs. FundRock snapshots use eligible as-of published NAVs and preserve actual dates. Raw FundRock responses use a private unversioned SSE-S3 archive, mandatory before persistence, with rolling 90-day body/observation expiration. Only the jobs role receives source-scoped read/write permissions, with `MARKET_DATA_SOURCE_ARCHIVE_BUCKET_NAME`/`ENVIRONMENT_NAME` supplied to the price Lambda. See [source evidence operations](operations/market-data-source-archive.md) and [FundRock TEST delivery](releases/2026-11-28-fundrock-test-delivery.md); further bucket/IAM/schedule modifications remain separately authorized independent changes.
 
 The Kernel estimator requires no provider secret. USF NTA title dates map to the same valuation date under the [time policy](time-policy.md#provider-dates). The first actual anchor enables updates; later refreshes preserve disabled state. Keep the global schedules unchanged; delayed announcements are read on the next refresh. Apply the Kernel NTA schema, deploy API/jobs/web, and repair all test history using [the NTA cutover procedure](operations/kernel-nta-repair.md). Production is excluded. No Kernel credentials, cookies or authenticated responses are stored. The NZX website JSON endpoint is publicly accessible but has no confirmed external stability commitment or data-use licence.
 
-The web Data Maintenance page can manually trigger the FX and price jobs. CloudFormation wires the job function names into the API Lambda through `UPDATE_FX_RATES_FUNCTION_NAME` and `UPDATE_PRICES_FUNCTION_NAME`, and grants `lambda:InvokeFunction` only for those two job functions. Manual invocations pass trigger metadata into the job payload and return before ingestion completes; completion status is read from `job_runs` and `data_provider_runs`.
-
-Because only the test environment exists and production has not started, the data maintenance API surface was renamed directly without a production compatibility window. Deploy API and web together in the same test rollout so the test frontend does not temporarily call removed legacy endpoints.
+The web Data Maintenance page can manually trigger the FX and price jobs. CloudFormation wires the job function names into the API Lambda through `UPDATE_FX_RATES_FUNCTION_NAME` and `UPDATE_PRICES_FUNCTION_NAME`, and grants `lambda:InvokeFunction` only for those two job functions. Manual invocations pass trigger metadata into the job payload and return before ingestion completes; completion status is read from `job_runs` and `data_provider_runs`. Deploy API and web changes together when endpoints or DTOs change so the frontend does not call mismatched API routes.
 
 The snapshot handler uses `event.detail.snapshotDate` when present for manual backfills; otherwise it derives the most recently completed snapshot date from the `06:00 Asia/Shanghai` business-day cutoff. Retries are idempotent through the stored `portfolio_snapshot_headers(snapshot_date)` and `portfolio_account_snapshots(snapshot_date, account_id)` uniqueness constraints. `portfolio_snapshots` is a read-only aggregate view.
 
@@ -221,9 +210,9 @@ Do not log decrypted SSM parameter values, Supabase service keys, JWT secrets, d
 
 Use AWS Secrets Manager or SSM Parameter Store for production secrets such as Supabase service keys and database passwords. Do not hard-code account IDs, ARNs, credentials, or secret values.
 
-Feature `.env.test` and `.env.prod` are deliberately unbound and contain no database project/connection or Vite API fallback. Independently verified protected target metadata and a real late handoff are required before connection. Public browser configuration remains exactly `{ apiBaseUrl }`, selected from validated new-stack outputs by `publishNewWeb`; a production browser build fails closed if runtime configuration is missing and never falls back to an inherited Vite API URL. Local development retains its Vite fallback.
+Tracked `.env.test` and `.env.prod` remain deliberately unbound (`DATABASE_BINDING_STATE=unbound`, no database project ref or `VITE_API_BASE_URL`). Independently verified protected target metadata and operator handoffs bind each environment. Public deployed browser configuration contains only `{ apiBaseUrl }`, read by `publishNewWeb` from the validated `ApiUrl` stack output (matching the configured `ApiDomainName` parameter) and written to `/config.json`; a production browser build fails closed if runtime configuration is missing and never falls back to a Vite env variable. Local development uses ignored `.env.local` (for example `VITE_API_BASE_URL=http://localhost:3000`) and operator-provided non-secret Supabase pooler metadata (`SUPABASE_DB_HOST`, `SUPABASE_DB_NAME`, `SUPABASE_DB_USER`, `SUPABASE_DB_TRANSACTION_PORT=6543`, `SUPABASE_DB_SESSION_PORT=5432`).
 
-New runtime reservations are:
+Runtime SSM parameter reservations (TEST uses `/fl/test/`; PROD uses `/fl/prod/`):
 
 ```text
 SUPABASE_SECRET_KEY_SSM_PARAM=/fl/test/secrets/supabase/service-key
@@ -233,41 +222,11 @@ TRADING_PASSWORD_GATE_SSM_PARAM=/fl/test/secrets/trading/gate-verifier
 TRADING_PASSWORD_SSM_PREFIX=/fl/test/secrets/trading/accounts/
 ```
 
-These paths do not authorize creating credentials during unbound preparation. PROD uses the separate `/fl/prod/` root only under its future operator procedure; no PROD database project is guessed. Runtime-created new trading parameters carry Project/Environment/Component/Deployment tags. Original service parameters remain untouched. Legacy gate/backfill command examples below belong only to the still-serving legacy lineage and must not be run from the feature checkout.
+These paths do not authorize creating credentials outside explicit operator scope. Runtime-created trading parameters carry Project/Environment/Component/Deployment tags.
 
-The extra-password gate parameter is an SSM SecureString. It starts as `empty`; after an admin sets the extra password from Settings, the API stores a salted scrypt verifier for that password. Prefer initializing it through the Settings UI. If it must be initialized manually, generate an equivalent verifier with the API code or a one-off trusted script and store it as SecureString:
+The extra-password gate parameter is an SSM SecureString. It starts as `empty`; after an administrator sets the extra password in the Settings UI, the API stores a salted scrypt verifier for that password. Always initialize or update the gate through the Settings UI rather than overwriting the SSM parameter via shell arguments; for authorized recovery, follow the operator reset procedure documented in [Auth secret boundaries](auth.md#secret-boundaries) and [rebuilt environment operations](operations/fl-test-rebuild.md#one-time-external-dependency-copy) (resetting the confirmed environment's gate parameter to `empty` under operator scope before setting a new password in Settings). Do not store the extra password itself or pass verifiers in CLI arguments, env files, source files, issue comments, or logs.
 
-```powershell
-aws ssm put-parameter --name /family-ledger/test_trading_password_gate --type SecureString --value "<scrypt-verifier>" --overwrite
-```
-
-Do not store the extra password itself in SSM, env files, source files, issue comments, or logs. Existing accounts can receive placeholder trading-password parameters with:
-
-```powershell
-corepack pnpm backfill:account-trading-passwords -- --apply
-```
-
-Frontend API endpoint mirrors:
-
-```text
-.env.test: VITE_API_BASE_URL=https://test-fund-api.kidrawer.com
-.env.prod: VITE_API_BASE_URL=https://fund-api.kidrawer.com
-.env.local: VITE_API_BASE_URL=http://localhost:3000
-```
-
-For deployment, `VITE_API_BASE_URL` is validated against `ApiDomainName` when present. The generated `/config.json` value is derived from `ApiDomainName`, so the infrastructure parameter remains the deployed API domain source of truth.
-
-Supabase database connection metadata may be stored directly because it is not secret:
-
-```text
-SUPABASE_DB_HOST=aws-1-ap-southeast-2.pooler.supabase.com
-SUPABASE_DB_NAME=postgres
-SUPABASE_DB_USER=postgres.syotdngdmbbiuvsadtil
-SUPABASE_DB_TRANSACTION_PORT=6543
-SUPABASE_DB_SESSION_PORT=5432
-```
-
-For Lambda/serverless app traffic, use the transaction pooler port. For migrations or tools that need a longer session, use the session pooler port.
+For Lambda/serverless app traffic, use the transaction pooler port (`6543`). For migrations or tools that need a longer session, use the session pooler port (`5432`).
 
 ## Environment Requirements
 

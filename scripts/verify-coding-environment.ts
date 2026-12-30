@@ -55,10 +55,28 @@ async function main() { try {
     (s: string) => JSON.stringify({ ...JSON.parse(s), instructions: ['AGENTS.md', 'docs/project-workflow.md'] }),
     (s: string) => JSON.stringify({ ...JSON.parse(s), instructions: ['AGENTS.md', 'unreviewed.md'] }),
     (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: JSON.parse(s).permissions.filter((rule: { resource: string }) => rule.resource !== 'docs/operations/project-workflow-procedures.md') }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: JSON.parse(s).permissions.filter((rule: { resource: string }) => rule.resource !== 'docs/operations/market-data-jobs.md') }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: JSON.parse(s).permissions.map((rule: { action: string; resource: string; effect: string }) => rule.resource === '**/AGENTS.md' ? { ...rule, resource: '*/AGENTS.md' } : rule) }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: JSON.parse(s).permissions.map((rule: { action: string; resource: string; effect: string }) => rule.resource === '.agents/**' ? { ...rule, resource: '.agents/*' } : rule) }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: JSON.parse(s).permissions.map((rule: { action: string; resource: string; effect: string }) => rule.resource === '**/.env*' ? { ...rule, resource: '*/.env*' } : rule) }),
+    (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: JSON.parse(s).permissions.map((rule: { action: string; resource: string; effect: string }) => rule.resource === '.local/**' ? { ...rule, resource: '.local/*' } : rule) }),
     (s: string) => JSON.stringify({ ...JSON.parse(s), permissions: [{ action: 'shell', resource: 'pnpm *', effect: 'allow' }, ...JSON.parse(s).permissions] }),
     (s: string) => JSON.stringify({ ...JSON.parse(s), apiKey: 'literal-credential' }),
   ]) {
     put(path, mutate(original)); assert(validateProjectConfiguration(root).length > 0); put(path, original);
+  }
+  const globToRegExp = (pattern: string) => {
+    const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*/g, token => token === '**/' ? '(?:.*/)?' : token === '**' ? '.*' : '[^/]*');
+    return new RegExp(`^${escaped}$`);
+  };
+  const liveRules = JSON.parse(original).permissions as { action: string; resource: string; effect: string }[];
+  const resolveEffect = (action: string, target: string) => liveRules.filter(rule => rule.action === action && (rule.resource === '*' || globToRegExp(rule.resource).test(target))).at(-1)?.effect;
+  for (const nestedPolicy of ['AGENTS.md', 'scripts/AGENTS.md', 'apps/api/AGENTS.md', 'packages/shared/AGENTS.md', 'infra/aws/AGENTS.md', '.agents/skills/ledger-workflow/SKILL.md', '.opencode/opencode.jsonc', '.opencode/commands/ledger-start.md', 'docs/operations/project-workflow-procedures.md', 'docs/operations/market-data-jobs.md']) {
+    assert.equal(resolveEffect('edit', nestedPolicy), 'ask', `Nested policy edit must require approval: ${nestedPolicy}`);
+  }
+  for (const nestedSensitive of ['.env.local', 'apps/web/.env.local', '.local/coding-environment/tasks/example/handoff.json', 'config/secrets/nested/key.txt']) {
+    assert.equal(resolveEffect('read', nestedSensitive), 'ask', `Nested sensitive read must require approval: ${nestedSensitive}`);
+    assert.equal(resolveEffect('edit', nestedSensitive), 'ask', `Nested sensitive edit must require approval: ${nestedSensitive}`);
   }
   for (const extra of [{ model: 'personal/model' }, { providers: { personal: {} } }, { agent: { build: { model: 'personal/model' } } }]) {
     put(path, JSON.stringify({ ...JSON.parse(original), ...extra })); assert(validateProjectConfiguration(root).length > 0, 'Personal model choices do not belong in project policy'); put(path, original);
