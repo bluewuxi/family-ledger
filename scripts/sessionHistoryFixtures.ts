@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { resolveObservedSession, sessionWindowComplete } from "@family-ledger/shared";
 import { collectSessionHistory, type HistoryRequest } from "../apps/jobs/src/providers/sessionHistory";
+import { checkMarkets } from "../apps/jobs/src/services/priceRecoveryService";
+import type { ComparisonRecord } from "../apps/jobs/src/services/sessionComparison";
 
 const cases = [
   ["NASDAQ","^IXIC","100.NDX","USD","America/New_York"],
@@ -27,7 +29,108 @@ function east(id: string, klines: string[]) {
 const response = (value: unknown) => ({ok:true,status:200,json:async () => value});
 const range = {fromDate:"2026-12-18",toDate:"2026-12-25",checkedAt:"2026-12-26T02:00:00Z",attempt:1};
 
+async function verifyInitialPredecessor() {
+  const shortDay = "2026-12-24", earlier = "2026-12-23", holiday = "2026-12-28";
+  async function observe(y: string[], e: string[], expected: string | null, options: {
+    venue?: "NZX" | "LSE" | "NYSE_ARCA"; date?: string; saved?: string; recorded?: boolean; retry?: boolean;
+    status?: string; unavailable?: boolean; lookupFailed?: boolean; disputed?: boolean;
+  } = {}) {
+    const venue = options.venue ?? "NZX", date = options.date ?? holiday;
+    const [,symbol,id,currency,zone] = cases.find(row=>row[0]===venue)!;
+    const revision = options.retry ? 3 : 0;
+    let calls = 0;
+    const lookups: string[][] = [];
+    const writes: object[] = [];
+    const failures = await checkMarkets(date,!!options.retry,3000,undefined,{
+      listMarketChecks: async () => [{exchange:venue,session_date:date,revision,attempt:revision,
+        predecessor:options.saved ?? null,arca_disputed:!!options.disputed,rule_version:"comparison-v1"}],
+      hasMarketSession: async (exchange:string, day:string) => {
+        lookups.push([exchange,day]);
+        if (options.lookupFailed) throw new Error("Synthetic lookup failure");
+        return !!options.recorded;
+      },
+      saveSessionRecheck: async (row,rev) => {
+        assert.equal(rev,revision);
+        writes.push(row);
+      }
+    },async url=>{
+      calls++;
+      if (url.includes("yahoo")) return response(yahoo(symbol,currency,zone,y,y.map(()=>10)));
+      if (options.unavailable) throw new Error("Synthetic outage");
+      return response(east(id,e.map(day=>day+",11,-")));
+    },()=> "2026-12-30T00:00:00Z");
+    assert.deepEqual(failures,[],venue+" "+date+" predecessor "+expected);
+    assert.deepEqual([calls,writes.length],[options.status==="OPEN" ? 1 : 2,1]);
+    assert.deepEqual(writes[0],{...writes[0],session_date:date,status:options.status ?? "PENDING",
+      predecessor:expected,yahoo_proof:null,eastmoney_proof:null});
+    const shouldLookup = options.recorded || options.lookupFailed || (expected && !options.saved);
+    assert.deepEqual(lookups,shouldLookup ? [[venue,shortDay]] : []);
+  }
+  const history = [earlier,shortDay];
+  await observe(history,history,shortDay,{status:"CLOSED"});
+  await observe(history,history,shortDay,{venue:"LSE",retry:true,status:"CLOSED"});
+  await observe(history,[shortDay,"2026-12-29"],null,{date:"2026-12-29",status:"OPEN"});
+  await observe(history,history,null,{recorded:true});
+  await observe(history,history,null,{lookupFailed:true});
+  await observe(history,history,null,{venue:"NYSE_ARCA",disputed:true});
+  await observe(history,history,earlier,{saved:earlier});
+  await observe([earlier],[earlier],null);
+  await observe(history,[earlier],null);
+  await observe(history,[],null,{unavailable:true});
+  await observe(history,[...history,"2026-12-25"],null);
+  await observe(["2026-10-22"],["2026-10-22"],null,{date:"2026-10-23"});
+}
+
+async function verifyHistoryTrial() {
+  const day = "2026-12-28", previous = "2026-12-24";
+  type Feed = "open" | "before" | "empty" | "offline" | "invalid" | "stall";
+  async function run(primary: Feed, secondary: Feed, retry = false, time = "22:10:00") {
+    const calls: string[] = [];
+    const rows: ComparisonRecord[] = [];
+    const failures = await checkMarkets(day,retry,primary==="stall" ? 1000 : 3000,undefined,{
+      listMarketChecks:async()=>[{exchange:"NZX",session_date:day,revision:retry ? 1 : 0,attempt:retry ? 1 : 0,
+        predecessor:previous,arca_disputed:false,rule_version:"comparison-v1"}],
+      hasMarketSession:async()=>false,
+      saveSessionRecheck:async row=>{rows.push(row as ComparisonRecord);}
+    },async (url,signal)=>{
+      const second = url.includes("yahoo"), feed = second ? secondary : primary;
+      calls.push(second ? "yahoo" : "eastmoney");
+      signal.throwIfAborted();
+      if (feed==="stall") await new Promise<void>((_,reject)=>{
+        const timer = setTimeout(()=>reject(new Error("No abort")),1500);
+        signal.addEventListener("abort",()=>{clearTimeout(timer);reject(new Error("Timed out"));},{once:true});
+      });
+      if (feed==="offline") throw new Error("Synthetic failure");
+      if (feed==="invalid") return response({malformed:true});
+      const dates = feed==="open" ? [previous,day] : feed==="before" ? [previous] : [];
+      return response(second ? yahoo("^NZ50","NZD","Pacific/Auckland",dates,dates.map(()=>12))
+        : east("100.NZ50",dates.map(d=>d+",11,-")));
+    },()=>day+"T"+time+"Z");
+    assert.deepEqual(failures,[]);
+    assert.deepEqual(calls,primary==="open" ? ["eastmoney"] : ["eastmoney","yahoo"]);
+    assert.equal(rows.length,1);
+    const row = rows[0]!;
+    assert.deepEqual([row.yahoo_proof,row.eastmoney_proof,row.legacy_status],[null,null,"CLOSED"]);
+    return row;
+  }
+  for (const p of ["open","before","empty","offline","invalid"] as const) {
+    for (const s of ["open","before","empty","offline","invalid"] as const) {
+      const row = await run(p,s);
+      const expected = p==="open" || s==="open" ? "OPEN" : p==="before" && s==="before" ? "CLOSED" : "PENDING";
+      assert.equal(row.status,expected,p+" / "+s);
+      if (p==="open") assert.equal(row.yahoo_outcome,"skipped");
+      if (expected==="CLOSED") assert.deepEqual([row.method,row.next_check_at],["DUAL_SOURCE_INFERRED",null]);
+    }
+  }
+  assert.equal((await run("stall","open")).status,"OPEN");
+  assert.equal((await run("before","before",true,"22:30:00")).status,"CLOSED");
+  assert.equal((await run("before","before",false,"04:29:59")).status,"PENDING");
+  assert.equal((await run("before","before",false,"04:30:00")).status,"CLOSED");
+}
+
 export async function verifySessionHistory() {
+  await verifyInitialPredecessor();
+  await verifyHistoryTrial();
   let count = 0;
   for (const [venue,symbol,id,currency,zone] of cases) {
     const china = currency === "CNY";

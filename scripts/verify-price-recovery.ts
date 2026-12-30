@@ -17,8 +17,9 @@ async function main() {
   assert.deepEqual((await recovery("1d",null)).bars,[]);
   assert.equal((await recovery("1d",10.5)).bars[0].closePrice,"10.5");
   await assert.rejects(recovery("15m",null),/Incomplete security history/);
-  let marketCalls = 0;
+  let marketCalls = 0, predecessorLookups = 0;
   const checks = await checkMarkets("2025-11-03",false,3000,{actor:"fixture",venue:"SSE"},{
+    hasMarketSession:async ()=>{ predecessorLookups++; return false; },
     listMarketChecks:async (...args)=>{
       assert.deepEqual(args,["2025-11-03","SSE","fixture",false]);
       return [{exchange:"SSE",session_date:"2025-11-03",revision:0,attempt:0,arca_disputed:false,
@@ -34,6 +35,7 @@ async function main() {
   });
   assert.deepEqual(checks,[]);
   assert.equal(marketCalls,1);
+  assert.equal(predecessorLookups,0,"A skipped secondary cannot establish a predecessor");
   const gaps: DuePriceGap[] = ["2026-11-02", "2026-11-03"].map(targetDate => ({ source: "yahoo_finance", instrumentId: "fixture", queryKind: "daily_history", targetDate, sourceSymbol: "TEST", currency: "USD", sourceExchange: "NYSE" }));
   const outcomes: Array<{ status: string; prices?: unknown[] }> = [];
   const repository: PriceRecoveryRepository = {

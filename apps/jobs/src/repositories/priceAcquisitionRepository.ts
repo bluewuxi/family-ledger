@@ -118,6 +118,14 @@ export async function listMarketChecks(date:string,venue:string,actor:string|nul
     revision:number;predecessor:string|null;arca_disputed:boolean;rule_version:"listed-v1"|"comparison-v1"}[];
 }
 
+export async function hasMarketSession(exchange: string, date: string, signal: AbortSignal) {
+  const db = await getSupabaseAdmin();
+  const { data, error } = await db.from("market_sessions").select("revision")
+    .eq("exchange", exchange).eq("session_date", date).abortSignal(signal);
+  if (error || !data) throw new Error("Market session lookup failed.");
+  return data.length > 0;
+}
+
 export async function listSessionRechecks(through: string) {
   const db = await getSupabaseAdmin();
   const {data,error} = await db.rpc("listed_session_rechecks",{through_day:through});

@@ -1,30 +1,55 @@
 import { loadListedEvidence } from "../repositories/portfolioSnapshotRepository";
-import { sessionWindows, suppressListedRequest, historicalListingCandidate, listedClosure, resolveMarketCalendar, getTimeZoneDateString } from "@family-ledger/shared";
+import { sessionWindows, suppressListedRequest, historicalListingCandidate, listedClosure, previousCalendarOpen, resolveMarketCalendar, getTimeZoneDateString } from "@family-ledger/shared";
 import type { CreateInstrumentPriceInput, CurrencyCode } from "@family-ledger/shared";
 import * as acquisitionRepository from "../repositories/priceAcquisitionRepository";
 import type { DuePriceGap, PriceAcquisitionLease } from "../repositories/priceAcquisitionRepository";
 import { yahooHistoricalRecoveryProvider } from "../providers/YahooFinanceInstrumentPriceProvider";
-import { compareMarketSession, recheckInferred, runSessionComparison, type SessionComparison } from "./sessionComparison";
+import { applyHistoryTrial, compareMarketSession, recheckInferred, runSessionComparison, type ComparisonRecord, type SessionComparison } from "./sessionComparison";
+
+// Seed only the observation being saved. This cannot certify absence or change its decision.
+function initialPredecessor(row: ComparisonRecord) {
+  if (row.predecessor || row.yahoo_outcome !== "bars" || row.eastmoney_outcome !== "bars") return null;
+  const day = previousCalendarOpen(row.exchange, row.session_date);
+  if (!day || day < row.from_date) return null;
+  const agrees = (dates: string[]) => dates.includes(day) &&
+    !dates.some(date => date > day && date < row.session_date);
+  return agrees(row.yahoo_dates) && agrees(row.eastmoney_dates) ? day : null;
+}
 
 /** No operator policy means no scheduled targets. Manual comparison does not publish. */
 export async function checkMarkets(date:string,followUp:boolean,budgetMs:number,
   manual?:{actor:string;venue:string},
-  repository:Pick<typeof acquisitionRepository,"listMarketChecks"|"saveSessionRecheck">=acquisitionRepository,
-  transport:SessionComparison["transport"]=(url,signal)=>fetch(url,{signal})) {
+  repository:Pick<typeof acquisitionRepository,"listMarketChecks"|"hasMarketSession"|"saveSessionRecheck">=acquisitionRepository,
+  transport:SessionComparison["transport"]=(url,signal)=>fetch(url,{signal}),
+  checkedNow:()=>string=()=>new Date().toISOString()) {
   const deadline = Date.now()+budgetMs;
   const rows = await repository.listMarketChecks(date,manual?.venue ?? "ALL",manual?.actor ?? null,followUp);
   const failures:string[] = [];
   async function check(row:typeof rows[number]) {
     const remaining = deadline-Date.now();
     if (remaining<=0) { failures.push(row.exchange); return; }
-    const signal = AbortSignal.timeout(Math.min(4500,remaining));
+    const windowMs = Math.min(4500,remaining);
+    const signal = AbortSignal.timeout(windowMs);
     try {
+      const historyTrial = !manual && row.rule_version==="comparison-v1";
+      // Reserve time for the secondary when the primary stalls. Keep the original venue deadline.
+      let first = historyTrial && !row.arca_disputed;
       const result = await compareMarketSession({
         venue:row.exchange,toDate:row.session_date,attempt:row.attempt+1,expectedRevision:row.revision,
-        checkedAt:new Date().toISOString(),ruleVersion:row.rule_version,predecessor:row.predecessor ?? undefined,
+        checkedAt:checkedNow(),historyTrial,ruleVersion:row.rule_version,predecessor:row.predecessor ?? undefined,
         arcaDisputed:row.arca_disputed,
         fromDate:row.predecessor ?? new Date(Date.parse(row.session_date)-14*86400000).toISOString().slice(0,10)
-      },url=>transport(url,signal));
+      },url=>{
+        if (!first) return transport(url,signal);
+        first = false;
+        return transport(url,AbortSignal.any([signal,AbortSignal.timeout(Math.floor(windowMs/2))]));
+      });
+      const seed = row.arca_disputed ? null : initialPredecessor(result);
+      if (seed && !signal.aborted) {
+        const recorded = await repository.hasMarketSession(row.exchange,seed,signal).catch(() => true);
+        if (!recorded) result.predecessor = seed;
+      }
+      if (historyTrial) applyHistoryTrial(result);
       if (Date.now()>=deadline) throw new Error("Check expired.");
       await repository.saveSessionRecheck(result,row.revision);
     } catch { failures.push(row.exchange); }

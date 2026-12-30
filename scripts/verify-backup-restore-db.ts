@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { movementIntentJson } from "@family-ledger/shared";
 import { jointSessionStatus } from "../packages/shared/src/marketCalendar";
-import { compareMarketSession, recheckInferred } from "../apps/jobs/src/services/sessionComparison";
+import { applyHistoryTrial, compareMarketSession, recheckInferred } from "../apps/jobs/src/services/sessionComparison";
 import { createLedgerBackupObject, prepareLedgerRestoreRows, type LedgerBackupPayload } from "../apps/jobs/src/services/ledgerBackupBundle";
 import { normalizeLedgerBackupRows } from "../apps/jobs/src/repositories/ledgerBackupRepository";
 import { RESTORE_ORDER } from "../apps/jobs/src/services/ledgerRestoreOrder";
@@ -427,6 +427,31 @@ async function main() {
       async url=>url.includes("yahoo") ? history(url) :
         {ok:true,status:200,json:async()=>({rc:0,data:{market:100,code:"NDX",klines:["2026-12-25,10,-","2026-12-28,11,-"]}})});
     assert.equal(corrected.status,"OPEN");
+    // Scheduled comparisons retain real cache diagnostics and carry no freshness proofs.
+    const trialStart = "begin;insert into market_session_policy values(true,'2026-12-25','comparison-v1');";
+    const trialTarget = {...target,ruleVersion:"comparison-v1" as const,historyTrial:true,certify:undefined};
+    const trialDecision = await compareMarketSession(trialTarget,history);
+    applyHistoryTrial(trialDecision);
+    assert.deepEqual([trialDecision.status,trialDecision.yahoo_cache,trialDecision.yahoo_proof],["CLOSED","unknown",null]);
+    const trialPair = trialStart+write(trialDecision,0);
+    assert.throws(()=>sql(trialStart+write({...trialDecision,eastmoney_dates:[],eastmoney_outcome:"empty",
+      eastmoney_without_close:[]},0)),/Invalid comparison histories/);
+    const tooSoon = "2026-12-25T21:29:59Z";
+    assert.throws(()=>sql(trialStart+write({...trialDecision,checked_at:tooSoon,confirmed_at:tooSoon},0)),/Invalid comparison histories/);
+    assert.throws(()=>sql("begin;"+write(trialDecision,0)),/not certified/);
+    assert.throws(()=>sql(trialStart.replace("comparison-v1","listed-v1")+
+      write({...trialDecision,rule_version:"listed-v1"},0)),/not certified/);
+    const earlier = {from_date:"2026-12-23",predecessor:"2026-12-23",yahoo_dates:["2026-12-23"],
+      eastmoney_dates:["2026-12-23"],yahoo_without_close:[],eastmoney_without_close:[]};
+    const concurrent = {...trialDecision,...earlier,session_date:"2026-12-24",through_date:"2026-12-24",
+      status:"PENDING",method:"INSUFFICIENT_EVIDENCE",confirmed_at:null};
+    assert.throws(()=>sql(trialStart+write(concurrent,0)+write(trialDecision,0)),/Invalid comparison histories/);
+    const intervening = write({...concurrent,status:"OPEN",method:"BENCHMARK",confirmed_at:trialDecision.checked_at,
+      yahoo_dates:["2026-12-24"]},0);
+    assert.throws(()=>sql(trialStart+intervening+write({...trialDecision,...earlier},0)),/Invalid comparison histories/);
+    assert.equal(sql(trialPair+"select fund_session_evidence() is null,market_session_report('2026-12-25')#>>'{sessions,0,active}',"+
+      "market_session_report('2026-12-25')#>>'{sessions,0,status}',listed_session_rechecks('2026-12-28'),"+
+      "market_check_targets('2026-12-25','NASDAQ',null,true);rollback;").split("\n").at(-1),"t|false|CLOSED|[]|[]");
     const joint = (status:string) => jointSessionStatus(["NZX","NASDAQ"],"2026-12-25",[
       {exchange:"NZX",session_date:"2026-12-25",status:"OPEN"},
       {exchange:"NASDAQ",session_date:"2026-12-25",status}

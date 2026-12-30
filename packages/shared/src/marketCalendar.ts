@@ -232,10 +232,14 @@ export const marketCalendars = new Map([
   ], "2026-12-27")]
 ]);
 
+export function previousCalendarOpen(venue: string, date: string): string | null {
+  return walkSessions([venue], date, 1, -1);
+}
+
 export function previousOpenForClosure(venue: string, date: string): string | null {
   const schedule = marketCalendars.get(venue);
   if (!schedule?.closed.has(date)) return null;
-  return walkSessions([venue], date, 1, -1);
+  return previousCalendarOpen(venue, date);
 }
 
 /** No inference from public holidays, underlying assets or Kernel's proxy venue. */

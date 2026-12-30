@@ -24,7 +24,7 @@ The existing reliability release configured daily snapshot maintenance at 06:30 
 
 ## Provider dates
 
-For [observed sessions](specs/2026-12-27-market-sessions-design.md#session-decisions), count missing activity only from regular close plus 30 minutes. Keep 06:10 and 06:30 Asia/Shanghai. Use actual UTC check instants at least 15 minutes apart for independent observations, even if the initial job ran late. Keep the scheduled business date on retry.
+For [observed sessions](specs/2026-12-27-market-sessions-design.md#session-decisions), count missing activity only from regular close plus 30 minutes. Keep 06:10 and 06:30 Asia/Shanghai. Use actual UTC check instants at least 15 minutes apart, even if the initial job ran late. Keep the scheduled business date on retry. In the TEST comparison trial a qualifying pair of histories can establish an inferred closure at 06:10. The 06:30 retry applies to pending comparisons, never to inferred closures.
 
 At an explicitly configured effective date, apply [listed carry](specs/market-data-and-snapshot-recovery.md#formal-snapshot-eligibility) to covered automatic listings. Before that boundary each intervening weekday must meet its own historical rule. Keep the original close date, including across weekend and closure boundaries. A recheck can reopen an inferred date from positive activity without a closing price. A security valuation still requires its own eligible price basis.
 
