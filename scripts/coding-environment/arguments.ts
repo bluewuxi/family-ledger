@@ -23,6 +23,9 @@ export function parseArguments(args: string[]): CommandInput {
     (options[name] ??= []).push(value);
   }
   if (schema.required.some(name => !options[name])) throw new Error('Required option missing');
-  if (command === 'doctor' && options.client && !['generic', 'codex', 'opencode'].includes(options.client[0])) throw new Error('Invalid client selection');
+  if (command === 'doctor') {
+    if (options.client && !['generic', 'codex', 'opencode'].includes(options.client[0])) throw new Error('Invalid client selection');
+    options.client ??= ['generic'];
+  }
   return { command, options, json };
 }

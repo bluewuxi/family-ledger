@@ -70,7 +70,7 @@ On each approved finalized solution, formal Design Spec confirmation, Implementa
 
 - Solution, design or plan approval alone ends with tracking and requested documentation. Implementation needs its own request. Commit requires a usable issue and safe branch and stops locally unless [delivery scope](operations/project-workflow-procedures.md#delivery-scope-and-workflow) extends it.
 - Open-ended discussion, early drafting, unapproved proposals, preparing a proposed commit for review and ordinary implementation or finish alone grant no issue creation or commit. Early edits still need a task branch. Lightweight work needs no added formal stage.
-- Check plan, prior `Refs` and repository issues independently of branch name. Prefer a suitable open project issue across phases. Consider expanding it before creating another. Obtain separate authority for edits, reopening or closure of existing issues. Preserve original scope, decisions and completed work.
+- Check plan, prior `Refs` and repository issues independently of branch name. Prefer a suitable open project issue across phases. Consider expanding it before creating another. Obtain separate authority for editing an existing issue's title, body or labels, or for reopening or closing it (an authorized tracked or qualified delivery request includes appending one factual delivery-status comment unless the user opts out; see [finding release evidence](operations/project-workflow-procedures.md#finding-release-evidence)). Preserve original scope, decisions and completed work.
 - Resolve ambiguous matches. A failed search cannot establish absence. If none fits, create an issue for the agreed goal, scope and acceptance criteria without re-asking for issue-creation permission. Cite local designs or plans by path and use the actual number in the plan and future commits.
 - Respect user opt-outs and client-layer tool or sandbox denials. Explain blocked actions, continue unaffected work and reconcile unknown writes before retry. Never invent references or bypass approval.
 
@@ -94,7 +94,26 @@ Confirmation accepts the preview. Verify an explicit choice without asking again
 
 Follow [document ownership and naming](README.md#maintained-sources). Version formal proposals in `docs/specs/YYYY-MM-DD-<topic>-design.md` and plans in `docs/plans/YYYY-MM-DD-<topic>.md`. Mark status, distinguish drafting from [confirmation](#issue-and-branch-checkpoints) and link final contracts and available delivery evidence. Keep temporary drafts, private data, mappings, backups and diagnostics in ignored local locations.
 
-Maintain durable behavior and repeatable acceptance in `docs/specs/`, procedures in `docs/operations/`, decisions in `docs/decisions/` and cross-layer contracts and workflow entry points directly under `docs/`. Repair incoming and relative links on moves. Plans record implementation. Record actual delivery, checks and available authorized issue/commit references in dated `docs/releases/` evidence. Historical authority and cutover assumptions do not carry forward.
+Maintain durable behavior and repeatable acceptance in `docs/specs/`, procedures in `docs/operations/`, decisions in `docs/decisions/` and cross-layer contracts and workflow entry points directly under `docs/`. Repair incoming and relative links on moves. Separate implementation evidence from routine delivery status using this ownership model:
+
+| Source | Responsibility |
+| --- | --- |
+| Implementation plans (`docs/plans/`) | Implementation decisions, completed work, validation and review evidence |
+| Git commits | Change history, issue references (`Refs #<issue-number>`) and agent attribution |
+| GitHub Issues | Routine delivery progress, qualification results and acceptance summaries |
+| GitHub Actions | Authoritative CI and deployment execution evidence |
+| `docs/releases/` | Durable operational evidence where required by maintained contracts |
+
+Finalize implementation plans before delivery, record implementation, validation and review facts with clear temporal scope, and link the tracking GitHub issue for subsequent delivery status:
+
+```markdown
+- **Implementation:** Complete.
+- **Validation:** Passed.
+- **Independent review:** Approved.
+- **Delivery tracking:** [GitHub Issue #170](https://github.com/bluewuxi/family-ledger/issues/170).
+```
+
+Do not create follow-up documentation-only commits solely to synchronize routine deployment status. Under [finding release evidence](operations/project-workflow-procedures.md#finding-release-evidence), an authorized tracked or qualified delivery request includes appending one factual delivery-status comment to the existing tracking issue unless the user opts out. Preserve mandatory `docs/releases/` operational evidence for migrations, infrastructure changes, recovery operations and other consequential operational work, preserve separate implementation, delivery, deployment and UI acceptance reporting, and keep all CI/CD qualification and promotion requirements intact. Historical authority and cutover assumptions do not carry forward.
 
 Within one uncommitted scope consolidate design and plan in place to reflect agreed decisions, tasks and acceptance. Remove obsolete tasks and amendment narratives. Align affected specifications, runbooks, records and links. Preserve rationale, operations, validation, unresolved findings, limits, unrelated work and committed history.
 

@@ -24,14 +24,15 @@
 ## Planned tasks
 
 1. **Implicit GitHub issue creation approval (docs):**
-   - Update `docs/project-workflow.md` (`Issue and branch checkpoints`), `AGENTS.md`, `docs/operations/project-workflow-procedures.md`, `docs/specs/2026-12-09-project-workflow-design.md` (synchronized Mermaid node and summary table), and `docs/decisions/rules-cleanup-decisions.md`.
+   - Update `docs/project-workflow.md` (`Issue and branch checkpoints`), `AGENTS.md`, `README.md`, `docs/operations/project-workflow-procedures.md`, `docs/specs/2026-12-09-project-workflow-design.md` (synchronized Mermaid node and summary table), and `docs/decisions/rules-cleanup-decisions.md`.
 2. **Client-agnostic `coding:env doctor` and shortcut removal (code + fixtures + audit):**
-   - Add `'generic'` to `CodingClient` in `scripts/coding-environment/doctor.ts`, allow optional `--client` defaulting to `'generic'` in `scripts/coding-environment/arguments.ts` and `scripts/coding-environment/cli.ts`, and preserve `codex` and `opencode`.
+   - Add `'generic'` to `CodingClient` in `scripts/coding-environment/doctor.ts`, normalize omitted `--client` to `'generic'` in `scripts/coding-environment/arguments.ts`, export `executeCli` with a direct-execution guard in `scripts/coding-environment/cli.ts`, and preserve `codex` and `opencode`.
    - Remove `.opencode/commands/ledger-start.md`, `.opencode/commands/ledger-verify.md`, and `.opencode/commands/ledger-handoff.md`.
-   - Add offline fixture coverage in `scripts/verify-coding-environment.ts` and reconcile audited file hashes in `scripts/verification/registry-data.json`.
-3. **Client-neutral documentation alignment:**
+   - Add offline fixture coverage in `scripts/verify-coding-environment.ts` (effective `generic` default via `executeCli`, equivalence with explicit `--client generic`, invalid client rejection in `parseArguments`/`executeCli`/`inspectReadiness`, and external-tool probe isolation) and reconcile audited file hashes in `scripts/verification/registry-data.json`.
+3. **Client-neutral documentation & evidence ownership alignment:**
    - Update `docs/operations/coding-environment.md`, `docs/specs/2026-12-01-model-agnostic-coding-environment-design.md`, and `docs/operations/project-workflow-procedures.md` (`Commit attribution`).
-   - Confirm repository-native skills under `.agents/skills/` remain consistent with no conflicting authorization language.
+   - Separate implementation evidence from routine delivery status across `docs/project-workflow.md` (`Documentation maintenance`), `docs/operations/project-workflow-procedures.md` (`Finding release evidence`), `docs/specs/2026-12-09-project-workflow-design.md`, `docs/decisions/rules-cleanup-decisions.md`, and `docs/README.md`, preserving `docs/releases/` for consequential operational work and adopting user-confirmed Option A (authorized tracked/qualified delivery requests include appending one factual delivery-status comment to the existing tracking issue unless opted out, while existing-issue edits, reopening, closure, deployment, and PROD promotion remain independently governed).
+   - Confirm repository-native skills under `.agents/skills/` remain consistent with no conflicting authorization language, and confirm the three dated 2026-12-16 historical files retain their historical links untouched.
 
 ## Acceptance criteria, verification and review
 
@@ -56,13 +57,8 @@ git diff --check
 
 ## Execution, validation and review results
 
-- **Implementation:** Complete on local branch `task/agent-agnostic-workflow-and-issue-approval` (from `main` at `307a3898eb4b5446e2f5b201c3c515948688fd1a`). Tracking issue `#170` created.
-- **Validation (all passed on 2026-12-30):**
-  - `corepack pnpm coding:env -- doctor --json` and `--client generic --json` (exit 0, `client: "generic"`)
-  - `corepack pnpm verify:checks -- run --check verify:docs --check verify:ci-policy`
-  - `corepack pnpm verify:checks -- run --check verify:coding-environment` (run outside Windows sandbox due to temp junction EPERM)
-  - `corepack pnpm verify:checks -- run --check verify:tooling-fixtures --check verify:input-evidence` (run outside Windows sandbox due to temp hardlink EPERM)
-  - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `git diff --check`, and untracked plan whitespace check
-- **Independent L2 review:** Approved with zero material findings (full diff, untracked plan, all four skills, maintained docs, CLI/fixture scripts, and SHA-256 audit hashes verified). Minor non-blocking notes: optional extra `parseArguments` invalid-client throw assertion, optional `README.md` wording tweak, and historical dated 2026-12-16 links left untouched per documentation policy.
-- **Delivery:** Not requested (local uncommitted working tree only).
+- **Implementation:** Complete (local branch `task/agent-agnostic-workflow-and-issue-approval` from `main` at `307a3898eb4b5446e2f5b201c3c515948688fd1a`, including Issue #170 review follow-ups for CLI default-client regression coverage, `README.md` alignment, implementation-vs-delivery evidence ownership, and user-confirmed Option A delivery-status issue comment authorization).
+- **Validation:** Passed (`coding:env -- doctor --json`, `coding:env -- doctor --client generic --json`, `verify:docs`, `verify:ci-policy`, `verify:coding-environment`, `verify:tooling-fixtures`, `verify:input-evidence`, `lint`, `typecheck`, `build`, `git diff --check`).
+- **Independent review:** Approved (whole-scope L2 review across committed `1ad2397` and follow-up changes, plus focused L2 follow-up review for the Option A authorization amendment).
+- **Delivery tracking:** [GitHub Issue #170](https://github.com/bluewuxi/family-ledger/issues/170).
 - **Visual acceptance:** Not applicable (no UI code, layout, copy, interaction, or display behavior changed).

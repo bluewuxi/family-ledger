@@ -115,7 +115,7 @@ The unresolved-boundary path continues only work that is already authorized and 
 | L3 permission, shared-data or consequential operational effects | Owning procedure, effect-specific authority, independent review, current live preconditions and recovery prerequisites |
 | Localized fix | Recheck affected inputs and dependents; broader repetition needs a reason |
 | Documentation-only Git delivery | Exact eligibility and endpoint in [delivery scope](../operations/project-workflow-procedures.md#documentation-only-delivery-endpoint); no automatic issue closure or main promotion |
-| Commit, task push or TEST delivery | Commit locally on the task branch; pushing it grants no TEST integration/publication. Explicit TEST delivery includes selected-scope integration and applicable release checks; main promotion remains separate |
+| Commit, task push or TEST delivery | Commit locally on the task branch; pushing it grants no TEST integration/publication. Explicit TEST delivery includes selected-scope integration and applicable release checks; main promotion remains separate. An authorized tracked or qualified delivery request includes appending one factual delivery-status comment to the existing tracking issue unless opted out, while existing-issue edits, reopening and closure remain separately authorized |
 
 Author checks apply throughout. Pure Markdown does not imply L0. Final code checks, financial/auth/date correctness, real-login/UI requirements, data protection, locks and unknown-outcome reconciliation remain intact. Skill invocation never grants commit, push, operation or delegation authority. Fixing ordinary review wording/receipts needs focused author readback; substantive changes to reviewed effects need applicable independent follow-up.
 
