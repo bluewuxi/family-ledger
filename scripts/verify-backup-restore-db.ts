@@ -452,6 +452,11 @@ async function main() {
     assert.equal(sql(trialPair+"select fund_session_evidence() is null,market_session_report('2026-12-25')#>>'{sessions,0,active}',"+
       "market_session_report('2026-12-25')#>>'{sessions,0,status}',listed_session_rechecks('2026-12-28'),"+
       "market_check_targets('2026-12-25','NASDAQ',null,true);rollback;").split("\n").at(-1),"t|false|CLOSED|[]|[]");
+    const outstanding = "select market_session_report('2026-12-29')->'outstanding';rollback;";
+    assert.deepEqual(JSON.parse(sql(trialPair+outstanding).split("\n").at(-1)!),[]);
+    assert.deepEqual(JSON.parse(sql(trialPair+write({...concurrent,session_date:"2026-12-28",through_date:"2026-12-28",
+      checked_at:"2026-12-28T22:30:00Z"},0)+outstanding).split("\n").at(-1)!),
+      [{venue:"NASDAQ",date:"2026-12-28",total:1}]);
     const joint = (status:string) => jointSessionStatus(["NZX","NASDAQ"],"2026-12-25",[
       {exchange:"NZX",session_date:"2026-12-25",status:"OPEN"},
       {exchange:"NASDAQ",session_date:"2026-12-25",status}
