@@ -71,7 +71,11 @@ for (const dev of [true,false]) for (const hostname of ["localhost","127.0.0.1",
     assert.equal(sample.type().props["data-preview-theme"],"light","Isolated theme probe defaults to light without changing preferences");
   }
 }
-for (const failConfig of [false,true]) {
+for (const scenario of ["success", "failure", "delayed success", "delayed failure"]) {
+  const failConfig = scenario.endsWith("failure");
+  const delayed = scenario.startsWith("delayed");
+  let releaseConfig!: () => void;
+  const configReady = new Promise<void>(resolve => { releaseConfig = resolve; });
   const bundle = await build({entryPoints:["apps/web/src/main.tsx"],minifySyntax:true,bundle:true,write:false,platform:"node",format:"cjs",jsx:"automatic",loader:{".css":"empty"},define:{"import.meta.env.DEV":"false"},external:["react","react/jsx-runtime","react-dom/client","react-router-dom","./App","./lib/runtimeConfig","./lib/authClient","./i18n/instance","./i18n/LanguageProvider"]});
   assert(!bundle.outputFiles[0].text.includes("DevelopmentLanguagePreview"),"Production startup must eliminate preview code");
   let ready!:()=>void;const initialized=new Promise<void>(resolve=>{ready=resolve;});
@@ -80,7 +84,7 @@ for (const failConfig of [false,true]) {
     if(name === "react-dom/client")return {createRoot:()=>({render:(node:unknown)=>{events.push("render");renders.push(node);}})};
     if(name === "./i18n/instance")return {initializeI18n:()=>{events.push("initialize");return initialized;}};
     if(name === "./i18n/LanguageProvider")return {LanguageProvider:"provider"};
-    if(name === "./lib/runtimeConfig")return {initializeRuntimeConfig:async()=>{events.push("config");if(failConfig)throw new Error("Synthetic config failure");}};
+    if(name === "./lib/runtimeConfig")return {initializeRuntimeConfig:async()=>{events.push("config");if(delayed)await configReady;if(failConfig)throw new Error("Synthetic config failure");}};
     if(name === "./lib/authClient")return {clearLegacyAuthStorage:()=>{events.push("legacy-cleanup");}};
     if(name === "./App")return {App:"app"};
     if(name === "react-router-dom")return {RouterProvider:"router",createBrowserRouter:()=>{events.push("create-router");return {};}};
@@ -89,6 +93,11 @@ for (const failConfig of [false,true]) {
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(events, ["initialize", "config"], "Start config immediately, but wait for language even on failure");
   ready();
+  if (delayed) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(events, ["initialize", "config"], "Wait for runtime config before cleanup, routing or render");
+    releaseConfig();
+  }
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(events,failConfig ? ["initialize","config","config-error","render"] : ["initialize","config","legacy-cleanup","create-router","render"]);
   assert.equal(renders.length,1);

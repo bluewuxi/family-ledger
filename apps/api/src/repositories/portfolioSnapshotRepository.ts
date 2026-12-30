@@ -37,7 +37,6 @@ interface PortfolioSnapshotRow extends PortfolioSnapshotHeaderRow {
 interface PortfolioAccountSnapshotRow {
   id: string;
   portfolio_snapshot_id: string;
-  snapshot_date: string;
   account_id: string;
   account_name: string;
   market_value_usd: string | null;
@@ -46,8 +45,6 @@ interface PortfolioAccountSnapshotRow {
   daily_change_usd: string | null;
   daily_change_pct: string | null;
   warnings: unknown;
-  created_at: string;
-  updated_at: string;
   investment_accounts?: { purpose: string } | null;
 }
 
@@ -263,7 +260,6 @@ function aggregateSnapshotRow(
 const accountSnapshotSelect = [
   "id",
   "portfolio_snapshot_id",
-  "snapshot_date",
   "account_id",
   "account_name",
   "market_value_usd",
@@ -271,9 +267,7 @@ const accountSnapshotSelect = [
   "unrealized_gain_usd",
   "daily_change_usd",
   "daily_change_pct",
-  "warnings",
-  "created_at",
-  "updated_at"
+  "warnings"
 ].join(", ");
 
 const accountSnapshotTrendSelect = [
