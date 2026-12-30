@@ -1,6 +1,6 @@
 # Documentation Map
 
-Maintained contracts describe current intended behavior. Implementation plans explain a particular change; historical release records establish what was delivered and checked. A plan or old release prerequisite does not override a maintained contract or authorize new operations.
+Maintained contracts describe current intended behavior. Implementation plans record implementation decisions, completed work, validation and review evidence and link the tracking GitHub issue for routine delivery status; GitHub Actions holds authoritative CI/deployment execution evidence; `docs/releases/` holds durable operational and historical delivery evidence where required by maintained contracts. A plan or old release prerequisite does not override a maintained contract or authorize new operations.
 
 ## Directory structure
 
@@ -122,7 +122,7 @@ New TEST and PROD run at their final domains. [R6/TEST R10 acceptance](releases/
 - [Adopted cleanup decisions](decisions/rules-cleanup-decisions.md) record policy rationale; active procedures are maintained in AGENTS.md and the project workflow.
 - [Chart colors, contrast, and highlighting plan](plans/2026-12-03-distribution-colors-and-highlighting.md) records the implemented chart palette, linked selection, theme contrast and responsive tooltip changes, validation and read-only acceptance limits.
 - Formal plans belong in version control and reach GitHub through authorized commit/push work. Temporary drafts, private mappings, backups, and diagnostic output remain in ignored local locations.
-- Plan status should be explicit: Draft, Approved, Implemented, or Superseded. Link the maintained specification and, when available, delivery evidence. Design approval does not imply implementation or delivery authorization.
+- Plan status should be explicit: Draft, Approved, Implemented, or Superseded. Finalize plans before delivery, link the maintained specification and tracking GitHub issue for routine delivery status, and avoid follow-up documentation-only commits solely to synchronize routine deployment status. Design approval does not imply implementation or delivery authorization.
 
 When documents disagree, reconcile the affected maintained sources against implementation and release evidence. Do not silently change business contracts or infer live environment state from local code. All clients use the project-owned workflow and repository-native skills. No global workflow plugin installation or project disable override is assumed. [Client guidance](operations/coding-environment.md) and [compatibility rules](operations/project-workflow-procedures.md#client-and-skill-compatibility) own current behavior.
 

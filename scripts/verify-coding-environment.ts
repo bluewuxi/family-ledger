@@ -4,8 +4,9 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateProjectConfiguration, assertRepositoryConfiguration } from './coding-environment/config';
-import { inspectReadiness, type DoctorDependencies, type CodingClient } from './coding-environment/doctor';
+import { inspectReadiness, type DoctorDependencies, type DoctorReport, type CodingClient } from './coding-environment/doctor';
 import { parseArguments } from './coding-environment/arguments';
+import { executeCli } from './coding-environment/cli';
 import { probeVersion, discoverNativeTool, probeEnvironment } from './coding-environment/tools';
 import { captureWorkspace } from './coding-environment/workspace';
 import { startTask, saveTask, inspectTask, readBriefFile, type TaskBrief } from './coding-environment/handoff';
@@ -64,13 +65,14 @@ async function main() { try {
   }
   put('AGENTS.md', '# Fixture rules'); put('docs/project-workflow.md', '# Fixture workflow');
   rmSync(join(root, procedures));
-  for (const client of ['codex', 'opencode'] as const) {
+  for (const client of ['generic', 'codex', 'opencode'] as const) {
     assert.equal((await inspectReadiness(root, { client }, { async discoverTool() { return { found: true, version: '2.2.3' }; } })).exitCode, 2, 'Missing workflow procedures block local readiness');
   }
   put(procedures, '# Fixture procedures');
   const versions: Record<string, string | undefined> = { opencode: '2.2.3' };
   const dependencies: DoctorDependencies = { async discoverTool(name) { return { found: !!versions[name], version: versions[name] }; } };
   rmSync(join(root, path));
+  assert.equal((await inspectReadiness(root, { client: 'generic' }, dependencies)).exitCode, 0, 'Generic readiness needs only shared guidance');
   assert.equal((await inspectReadiness(root, { client: 'codex' }, dependencies)).exitCode, 0, 'Codex needs no provider or other client');
   put(path, original);
   assert.equal((await inspectReadiness(root, { client: 'opencode' }, dependencies)).exitCode, 0, 'Generic project files alone prepare OpenCode locally');
@@ -78,12 +80,32 @@ async function main() { try {
     versions.opencode = version;
     const report = await inspectReadiness(root, { client: 'opencode' }, dependencies);
     assert.equal(report.exitCode, 2); assert(!JSON.stringify(report).includes('unexpected private output'));
+    assert.equal((await inspectReadiness(root, { client: 'generic' }, dependencies)).exitCode, 0);
     assert.equal((await inspectReadiness(root, { client: 'codex' }, dependencies)).exitCode, 0);
   }
   versions.opencode = '2.2.3';
   await assert.rejects(() => inspectReadiness(root, { client: 'other' as CodingClient }, dependencies));
+  assert.equal(parseArguments(['doctor', '--json']).command, 'doctor');
+  assert.deepEqual(parseArguments(['doctor', '--json']).options.client, ['generic']);
+  assert.deepEqual(parseArguments(['doctor', '--client', 'generic', '--json']).options.client, ['generic']);
   assert.equal(parseArguments(['doctor', '--client', 'codex', '--json']).command, 'doctor');
-  for (const args of [['doctor', '--client', 'opencode', '--provider', 'personal-provider'], ['doctor', '--client', 'codex', '--exec', 'bad'], ['doctor', '--client', 'codex', '--client', 'opencode'], ['task', 'save', '--id', 'x'], ['doctor', '--client'], ['task', 'start', '--id', 'x', '--path', '--json']]) assert.throws(() => parseArguments(args));
+  let discoverCalls = 0;
+  const countedDeps: DoctorDependencies = { async discoverTool(name) { discoverCalls++; return dependencies.discoverTool(name); } };
+  const defaultDoctor = await executeCli(['doctor', '--json'], root, countedDeps);
+  const explicitGenericDoctor = await executeCli(['doctor', '--client', 'generic', '--json'], root, countedDeps);
+  assert.equal(defaultDoctor.exitCode, 0);
+  assert.equal((defaultDoctor.result as DoctorReport).client, 'generic');
+  assert.deepEqual(defaultDoctor, explicitGenericDoctor, 'Omitting --client must match explicit --client generic');
+  const codexDoctor = await executeCli(['doctor', '--client', 'codex', '--json'], root, countedDeps);
+  assert.equal(codexDoctor.exitCode, 0);
+  assert.equal((codexDoctor.result as DoctorReport).client, 'codex');
+  assert.equal(discoverCalls, 0, 'Generic and Codex doctor runs must not probe external client tools');
+  const opencodeDoctor = await executeCli(['doctor', '--client', 'opencode', '--json'], root, countedDeps);
+  assert.equal(opencodeDoctor.exitCode, 0);
+  assert.equal((opencodeDoctor.result as DoctorReport).client, 'opencode');
+  assert.equal(discoverCalls, 1);
+  await assert.rejects(() => executeCli(['doctor', '--client', 'other', '--json'], root, countedDeps));
+  for (const args of [['doctor', '--client', 'other'], ['doctor', '--client', 'invalid-client', '--json'], ['doctor', '--client', 'opencode', '--provider', 'personal-provider'], ['doctor', '--client', 'codex', '--exec', 'bad'], ['doctor', '--client', 'codex', '--client', 'opencode'], ['task', 'save', '--id', 'x'], ['doctor', '--client'], ['task', 'start', '--id', 'x', '--path', '--json']]) assert.throws(() => parseArguments(args));
   assert.deepEqual(parseArguments(['task', 'start', '--id', 'x', '--path', 'path with spaces', '--path', 'scripts', '--contract', 'docs/spec.md']).options.path, ['path with spaces', 'scripts']);
   assert.deepEqual(await probeVersion('C:/fixture path/opencode.exe', async (file, args) => { assert.equal(file, 'C:/fixture path/opencode.exe'); assert.deepEqual(args, ['--version']); return 'opencode 2.2.3\n'; }), { found: true, version: '2.2.3' });
   assert.deepEqual(await probeVersion('native-opencode', async () => 'opencode v2.4.3\r\n'), { found: true, version: '2.4.3' }, 'Accept the native OpenCode V2 version prefix');

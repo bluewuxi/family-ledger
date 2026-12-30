@@ -32,8 +32,8 @@ flowchart TD
     D --> E{Explanation, advice or status only?}
     E -->|Yes| F[Answer from valid evidence; refresh only if needed]
     E -->|No| G[Check inputs and select risk by effects, contracts and reversibility]
-    G --> CP{Formal design or plan confirmed, or commit authorized?}
-    CP -->|Yes| IS[Verify issue and branch independently. Reuse matches and resolve missing issue within scope]
+    G --> CP{Finalized solution, design or plan approved, or commit authorized?}
+    CP -->|Yes| IS[Verify issue and branch independently. Reuse matches or create missing issue unless opted out]
     IS --> BR{Verified same-task branch available?}
     CP -->|No| W{Repository edits needed?}
     W -->|Yes| BR
@@ -104,7 +104,7 @@ The unresolved-boundary path continues only work that is already authorized and 
 | Read-only question within current context | Answer directly; no routine repository scan or validation rerun |
 | New/recovered task or advancing phase | Explicitly read the phase-selected sections and affected contracts before their effects; reuse current readings |
 | Long task crossing sessions or compaction | Default to the shared [handoff procedure](../operations/project-workflow-procedures.md#handoff) and inspect existing state on resumption |
-| [Issue and branch checkpoints](../project-workflow.md#issue-and-branch-checkpoints) | Reuse or create missing items at each confirmation. Design or plan approval alone grants no implementation or delivery. Unresolved issue authority blocks a required commit while unaffected planning can continue. |
+| [Issue and branch checkpoints](../project-workflow.md#issue-and-branch-checkpoints) | Solution, design or plan approval directly authorizes reusing or creating a missing tracking issue without asking again (unless opted out), while granting no implementation or delivery. An unresolved or client-denied issue gate blocks a required commit while unaffected planning can continue. |
 | Repository edits | Keep a verified same-task branch. Preview a new `task/<topic>` from confirmed `main` or an explicit alternative before creation. An early draft alone grants no issue authority. Preserve existing work. Direct `main` or `test` edits require an explicit exception. |
 | L0 prose correction or L1 bounded low-risk implementation | Inline work and applicable checks; no automatic plan or independent reviewer |
 | Important unanswered design question or meaningful dependencies | Proportional design discussion or short plan; reuse approved decisions |
@@ -115,7 +115,7 @@ The unresolved-boundary path continues only work that is already authorized and 
 | L3 permission, shared-data or consequential operational effects | Owning procedure, effect-specific authority, independent review, current live preconditions and recovery prerequisites |
 | Localized fix | Recheck affected inputs and dependents; broader repetition needs a reason |
 | Documentation-only Git delivery | Exact eligibility and endpoint in [delivery scope](../operations/project-workflow-procedures.md#documentation-only-delivery-endpoint); no automatic issue closure or main promotion |
-| Commit, task push or TEST delivery | Commit locally on the task branch; pushing it grants no TEST integration/publication. Explicit TEST delivery includes selected-scope integration and applicable release checks; main promotion remains separate |
+| Commit, task push or TEST delivery | Commit locally on the task branch; pushing it grants no TEST integration/publication. Explicit TEST delivery includes selected-scope integration and applicable release checks; main promotion remains separate. An authorized tracked or qualified delivery request includes appending one factual delivery-status comment to the existing tracking issue unless opted out, while existing-issue edits, reopening and closure remain separately authorized |
 
 Author checks apply throughout. Pure Markdown does not imply L0. Final code checks, financial/auth/date correctness, real-login/UI requirements, data protection, locks and unknown-outcome reconciliation remain intact. Skill invocation never grants commit, push, operation or delegation authority. Fixing ordinary review wording/receipts needs focused author readback; substantive changes to reviewed effects need applicable independent follow-up.
 

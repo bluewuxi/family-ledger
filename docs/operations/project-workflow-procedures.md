@@ -67,7 +67,7 @@ Use the full executable path or temporarily add its bin directory to PATH. Read 
 
 ## Delivery scope and workflow
 
-Implementation or “finish” requests alone stop after changes, applicable validation, review and a summary. Apply [issue and branch checkpoints](../project-workflow.md#issue-and-branch-checkpoints) when the user confirms a formal design or plan or authorizes a commit, including a necessary commit covered by the requested delivery. Preparing a proposed commit for review alone grants no issue write or commit. Preserve existing authorization and explicit limits without repeated questions.
+Implementation or “finish” requests alone stop after changes, applicable validation, review and a summary. Apply [issue and branch checkpoints](../project-workflow.md#issue-and-branch-checkpoints) when the user approves a finalized solution, formal design or plan, or authorizes a commit (including a necessary commit covered by the requested delivery); solution, design or plan approval directly authorizes creating a missing tracking issue without asking again unless the user opts out. Preparing a proposed commit for review alone grants no issue write or commit. Preserve existing authorization and explicit limits without repeated questions.
 
 Before requesting operation authorization, prepare the concrete reviewable scope under its owning runbook: exact change/deletion and retention targets, required IAM delta, temporary-policy revocation, locks, failure/recovery boundaries and acceptance checks. Reuse explicit authorization already covering those effects. Newly discovered permissions, data changes, force deletion or recovery outside that scope remain separate decisions; preparing a package does not grant blanket failure-repair authority. Continue authorized preparation and unaffected work before presenting the unresolved boundary.
 
@@ -105,7 +105,7 @@ Refs #123
 AI-Agent: Codex
 ```
 
-For shared work, add the other agent on its own line in the same block, for example `AI-Agent: OpenCode`. A subsequent OpenCode-only commit carries only that agent, even on a `codex/*` branch. Omit the trailer for wholly human work. Use observed participation in this commit, never a branch prefix, previous attribution, model or session ID. This declaration cannot authenticate the operator. Preserve earlier commits and unrelated trailers.
+Use each participating client's observed name (for example, `Codex`, `OpenCode`, or `Antigravity`). For shared work, add each distinct agent on its own line in the same block, for example `AI-Agent: OpenCode` or `AI-Agent: Antigravity`. A subsequent single-agent commit carries only that agent, even on a legacy `codex/*` branch. Omit the trailer for wholly human work. Use observed participation in this commit, never a branch prefix, previous attribution, model or session ID. This declaration cannot authenticate the operator. Preserve earlier commits and unrelated trailers.
 
 ### Documentation-only delivery endpoint
 
@@ -134,7 +134,7 @@ A documentation/instruction/client-only deployment skip is accepted only when th
 
 Follow the plan's tracking link or the task commit's `Refs` to the issue. Match the integrated SHA, ref and environment to the workflow run and relevant attempt. Check the build, applicable publisher jobs and summary. A later green run or an identical tree alone cannot prove publication. For example, the [#156 evidence](../evaluations/2026-12-15-ai-native-workflow-evaluation.md#case-and-evidence) links TEST `3fd0f6a` and PROD `47ba53d` to distinct successful runs with visual acceptance deferred.
 
-Use [existing records](../project-workflow.md#documentation-maintenance) within scope. Link dated release evidence when updating the plan. Report results learned after push in the final response without adding an unauthorized receipt commit or issue comment. At the bounded documentation endpoint, report the confirmed ref and untracked status without fetching workflow results.
+Use [existing records](../project-workflow.md#documentation-maintenance) within scope, following the evidence ownership split between implementation plans, Git commits, GitHub Issues, GitHub Actions and `docs/releases/`. Do not create follow-up documentation-only commits solely to synchronize routine deployment status; retain dated `docs/releases/` evidence where required for migrations, infrastructure changes, recovery operations and other consequential operational work. Report results learned after push in the final response without adding an unauthorized receipt commit. An authorized delivery request that tracks or qualifies a push or deployment (such as TEST delivery, main promotion or a tracked task-branch push) directly authorizes appending one factual delivery-status comment to the existing tracking GitHub issue (recording commit SHA, target branch/environment, workflow run URL and observed qualification, skip or acceptance status), unless the user opts out; editing the issue body, title or labels, reopening or closing the issue, deployment and PROD promotion remain independently governed. At the bounded documentation-only endpoint (no CI/CD tracking), report the confirmed ref and untracked status without fetching workflow results or posting a qualification comment.
 
 ## Completion reporting
 
