@@ -5,6 +5,7 @@ import {
 import { collectSessionHistory, type BenchmarkHistory, type HistoryRequest } from "../providers/sessionHistory";
 
 export interface ComparisonTarget extends HistoryRequest {
+  historyTrial?: boolean;
   ruleVersion?: "listed-v1" | "comparison-v1";
   expectedRevision: number;
   predecessor?: string;
@@ -21,6 +22,19 @@ export interface SavedComparison {
   exchange: SessionVenue; session_date: string; rule_version: string; checked_at: string;
   status: string; method: string; predecessor: string | null; revision: number;
   yahoo_proof: string | null; eastmoney_proof: string | null;
+}
+
+/** Only for scheduled comparison after initial predecessor resolution. This is not a freshness proof. */
+export function applyHistoryTrial(row: ComparisonRecord) {
+  const day = row.predecessor;
+  if (row.rule_version !== "comparison-v1" || row.method !== "INSUFFICIENT_EVIDENCE" ||
+      !day || !isSessionDate(day) || day >= row.session_date ||
+      !sessionWindowComplete(row.exchange,row.session_date,row.checked_at,true) ||
+      ![row.yahoo_dates,row.eastmoney_dates].every(dates => dates.includes(day) && dates.every(d => d <= day))) return;
+  row.status = "CLOSED";
+  row.method = "DUAL_SOURCE_INFERRED";
+  row.confirmed_at = row.checked_at;
+  row.next_check_at = null;
 }
 
 function savedUtc(value: string) {
@@ -57,11 +71,15 @@ export async function compareMarketSession(target: ComparisonTarget, transport: 
   if (predecessor !== undefined && (!isSessionDate(predecessor) || predecessor < fromDate || predecessor >= toDate)) {
     throw new Error("Invalid comparison predecessor.");
   }
+  const trial = target.historyTrial && target.ruleVersion==="comparison-v1";
   const [[first,second]] = await collectSessionHistory([{venue,fromDate,toDate,attempt,checkedAt}],transport,
-    target.ruleVersion==="listed-v1" && !arcaDisputed);
+    (target.ruleVersion==="listed-v1" || !!trial) && !arcaDisputed);
   const [yahoo,east] = first.source === "yahoo" ? [first,second] : [second,first];
-  const y = signal(yahoo,target), e = signal(east,target);
-  const prior = target.prior;
+  const observe = (history: BenchmarkHistory) => trial
+    ? {result:history.bars.some(b=>b.priceDate===toDate) ? "bar" as const : "unknown" as const}
+    : signal(history,target);
+  const y = observe(yahoo), e = observe(east);
+  const prior = trial ? undefined : target.prior;
   const due = Date.parse(toDate+"T22:30:00Z");
   const previous = prior && prior.revision===target.expectedRevision && attempt>prior.attempt &&
     Date.parse(checkedAt)>=Math.max(due,prior.next_check_at ? Date.parse(savedUtc(prior.next_check_at)) : due) &&

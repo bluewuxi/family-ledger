@@ -1,6 +1,6 @@
 # Observed market sessions and valuation on missing prices
 
-**Status** — Design confirmed on 2026-12-27. [Issue #161](https://github.com/bluewuxi/family-ledger/issues/161) · [Implementation plan](../plans/2026-12-27-market-sessions.md). Local comparison and schema validation are underway. Activation is pending.
+**Status** — Design confirmed on 2026-12-27. [Issue #161](https://github.com/bluewuxi/family-ledger/issues/161) · [Implementation plan](../plans/2026-12-27-market-sessions.md). The December 30 revision covers scheduled TEST comparisons only. Financial activation remains pending.
 
 ## Decision and boundary
 
@@ -26,6 +26,16 @@ Resolve by configured pricing venue and provider symbol. Keep benchmarks outside
 An unchanged close still proves a dated bar. Price equality between providers is unnecessary. For example, on 2026-12-23 the NZX samples had different closing levels but agreed on the date. This design does not validate benchmark performance or authorize substituting an index for a holding. S&P 500 activity alone cannot resolve an Arca-specific incident. Check a venue-listed control such as SPY or direct venue evidence if disputed. Keep the two US venue keys separate.
 
 ## Session decisions
+
+### TEST history comparison approved December 30
+
+Scheduled `comparison-v1` checks evaluate a lower-cost inference against the annual calendar. Keep financial decisions on the existing calendar. Stop when a valid primary bar proves trading. Otherwise fetch the secondary, including after failure or invalid history. A valid target bar on either feed wins. Retain weekend and disputed Arca safeguards. Without positive evidence, an outage, invalid response, completely empty history or missing predecessor leaves the weekday pending.
+
+Request the preceding open date through the target in one range per feed. Require activity on the same predecessor on both feeds and no subsequent activity through the target. Use the stored open day first and the reviewed legacy opening only for initial seeding with observed activity. A dated partial bar counts. Do not compare index levels. Once the regular close plus 30 minutes has passed, one qualifying pair permits `CLOSED` by `DUAL_SOURCE_INFERRED` on the first check. Do not wait for the 06:30 retry window to confirm a closure. Retain real cache indicators for analysis. Neither independent publication nor freshness is certified. Shared delays can still produce a false closure.
+
+Only pending comparisons need a scheduled retry. Once a comparison is inferred closed, do not enqueue overlap checks or attempt automatic corrections. Record disagreements with the legacy calendar for evaluation. No comparison updates prices, carry, fund timing or snapshots.
+
+### Financial activation requirements
 
 Treat HTTP cache metadata as a veto on negative evidence only. Reject a reused response, a response dated before its request, or uncertain cache metadata. A current Date with Age zero or a revalidation directive still needs independent upstream freshness and completeness evidence. Neither different response bodies nor separate hosts prove independent upstream publication. A verified positive bar remains usable.
 
