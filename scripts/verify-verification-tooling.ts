@@ -30,6 +30,7 @@ async function main(){try {
   writeFileSync(join(root, 'scripts/verify-one.ts'), 'console.log("fixture");');
   assert.deepEqual(selectChecks({checks:[],paths:['apps/web/src/example.ts']}).baselineCommands, ['corepack pnpm lint','corepack pnpm typecheck','corepack pnpm build']);
   assert.deepEqual(selectChecks({checks:[],paths:['eslint.config.mjs']}).unmappedPaths, []);
+  assert.deepEqual(selectChecks({checks:[],paths:['infra/aws/rebuild-delivery.yaml','scripts/deploy-fl-ci.ts','.github/workflows/prepare-test-runtime.yml']}).unmappedPaths, []);
   assert.deepEqual(selectChecks({checks:[],paths:['docs/example.md']}).baselineCommands, []);
   const data: Registry = {version:1, checks:[], auditFiles:{}, auditScopes:[]};
   assert(discoverChecks(root).length > 0);

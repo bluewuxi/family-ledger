@@ -25,6 +25,7 @@ export function selectChecks(input:SelectionInput):VerificationPlan {
     plan.baselineCommands=['corepack pnpm lint','corepack pnpm typecheck','corepack pnpm build'];
     let domains:string[]=[];
     if(path.startsWith('packages/shared/')) domains=['all'];
+    else if(['infra/aws/rebuild-delivery.yaml','scripts/deploy-fl-ci.ts','.github/workflows/prepare-test-runtime.yml'].includes(path)) domains=['deployment'];
     else if(/auth|[Aa]ccess|[Ss]ession/.test(path)) domains=['auth'];
     else if(/transaction|[Tt]ransaction|holding|[Hh]olding|dividend|[Dd]ashboard|snapshot|[Vv]aluation|monthlySummary/.test(path)) domains=['transactions','valuation'];
     else if(path.startsWith('scripts/fl-rebuild/') || /scripts\/(bootstrap-fl-test|deploy-fl-test-ci|fl-inventory)\.ts/.test(path) || /packages\/shared\/src\/(resourceIdentity|runtimeDatabase)\.ts/.test(path)) domains=['deployment'];

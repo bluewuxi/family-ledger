@@ -1,0 +1,65 @@
+name: Prepare isolated TEST runtime
+on:
+  workflow_call: null
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'bluewuxi/family-ledger' &&
+      github.workflow_ref == 'bluewuxi/family-ledger/.github/workflows/ci.yml@refs/heads/test' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/test' &&
+      vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
+    environment: fl-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: fl-test-deployment
+      cancel-in-progress: false
+    steps:
+      - name: Verify called workflow identity before checkout
+        env:
+          SOURCE: ${{ job.workflow_repository }}
+          TRUSTED_SHA: ${{ job.workflow_sha }}
+          EXPECTED_SHA: ${{ vars.FL_TEST_RUNTIME_TOOL_SHA }}
+        run: |
+          [[ "$SOURCE" == "bluewuxi/family-ledger" && "$TRUSTED_SHA" =~ ^[0-9a-f]{40}$ && "$TRUSTED_SHA" == "$EXPECTED_SHA" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Check trusted tool revision
+        env:
+          TRUSTED_SHA: ${{ job.workflow_sha }}
+        run: |
+          [[ "$TRUSTED_SHA" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$TRUSTED_SHA" ]]
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26
+          check-latest: true
+      - run: pnpm install --ignore-scripts --frozen-lockfile
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: .local/candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ vars.FL_TEST_RUNTIME_ROLE_ARN }}
+          aws-region: ${{ vars.FL_AWS_REGION }}
+          mask-aws-account-id: true
+          role-session-name: runtime-${{ github.run_id }}
+      - name: Verify TEST and prepare the runtime
+        env:
+          TRUSTED_SHA: ${{ job.workflow_sha }}
+          PREVIOUS_DIGEST: ${{ vars.FL_TEST_RUNTIME_PREVIOUS_DIGEST }}
+          CONTROL_DIGEST: ${{ vars.FL_TEST_RUNTIME_CONTROL_DIGEST }}
+          FL_TEST_AUTO_DEPLOY_ENABLED: ${{ vars.FL_TEST_AUTO_DEPLOY_ENABLED }}
+          FL_TARGET_JSON: ${{ vars.FL_TARGET_JSON }}
+          FL_EXPECTATIONS_JSON: ${{ vars.FL_EXPECTATIONS_JSON }}
+        run: pnpm exec tsx scripts/fl-rebuild/test-runtime-ci.ts

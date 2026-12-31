@@ -1,5 +1,9 @@
 # TEST automatic deployment
 
+## Staged TEST runtime preparation
+
+The [Node 26 plan](plans/2026-12-31-test-infra-node26.md) adds an inactive reusable workflow. The existing code-only route remains authoritative until [separate bootstrap and wiring](operations/fl-test-rebuild.md#test-runtime-bootstrap) are verified. Only the pinned TEST preparation identity may register a verified transition. Its first policy covers six existing Node 22 runtimes moving to Node 26 and the exact reviewed delivery changes. No general resource additions, independent migration writes or arbitrary control changes are accepted. The ordinary publisher retains read-only approval access.
+
 ## Isolated TEST maintenance publication
 
 Under the shared lock an operator can include an exact `heldCommit` in the independently verified TEST infrastructure and delivery approval. Capture the five original concurrency settings before containment. Only that commit requires all five reserved concurrency values to be zero through backend publication and static verification. Keep normal runtime metadata, schedule checks, manifest checks and IAM boundaries intact. CI never changes concurrency.

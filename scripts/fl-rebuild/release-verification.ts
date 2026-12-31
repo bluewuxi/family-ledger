@@ -5,11 +5,16 @@ import { tmpdir } from "node:os";
 import { fixtureExpectations, fixtureProbe, fixtureStack, fixtureTarget } from "./fixtures";
 import { verifyBoundTarget, type BoundExpectations } from "./target";
 import { releaseNewTestCode, type CodeReleaseDependencies } from "./delivery";
-import { assertManifest, parseTemplate, type JsonObject } from "../deployment-policy";
+import { assertManifest, parseTemplate, type JsonObject, canonical, sha256, encodeState, decodeState, assertCodeOnlyChanges } from "../deployment-policy";
+import { prepareBaseline, assertRuntimePreview, runtimeTemplate, testFunctions, readFunctions,
+  assertTestCodeRole, assertInstalledDelivery, assertRuntimeWindow, withRuntimeLock, registerVerifiedBaseline } from "./test-infrastructure";
+import { verifyDeliveryPolicies } from "./delivery-policy";
+import { candidateControls } from "./test-runtime-ci";
 import { createTargetProbe, matchesConcurrency, type AwsCommand } from "./aws";
 import { resolveSchedule } from "../deployment-schedules";
 
 export async function verifyReleaseCorrections(): Promise<void> {
+  await verifyTestRuntime();
   for (const purpose of ["api", "update-fx-rates", "update-prices", "portfolio-snapshots", "backup-ledger-data"]) {
     for (const reserved of [undefined, 0, 1]) {
       assert.equal(matchesConcurrency("test", true, purpose, reserved), reserved !== 0);
@@ -83,6 +88,138 @@ export async function verifyReleaseCorrections(): Promise<void> {
     await assert.rejects(() => manifest.collectDeliveryManifest(directory), /statically enumerable/);
   } finally { await rm(directory, { recursive: true, force: true }); }
   await verifyEnvironmentDrift();
+}
+
+async function verifyTestRuntime() {
+  const delivery = parseTemplate(await readFile("infra/aws/rebuild-delivery.yaml","utf8"));
+  const roles = delivery.Resources as Record<string,{Condition:string;Properties:JsonObject}>;
+  for (const key of ["TestRuntimeExecutionRole","TestRuntimeDeliveryRole","TestRuntimeSeparation"]) {
+    assert.equal(roles[key].Condition,"TestRuntimeEnabled");
+    assert.doesNotMatch(JSON.stringify(roles[key]),/fl-prod|iam:Put|lambda:UpdateFunctionCode|lambda:CreateFunction|secretsmanager:/);
+  }
+  assert.match(JSON.stringify(roles.TestRuntimeDeliveryRole),/job_workflow_ref/);
+  assert.match(JSON.stringify(roles.TestRuntimeSeparation),/Deny/);
+  assert.equal((delivery.Parameters as Record<string,JsonObject>).TestRuntimeToolSha.Default,"");
+  const workflow = parseTemplate(await readFile(".github/workflows/prepare-test-runtime.yml","utf8"));
+  assert.deepEqual(workflow.on,{workflow_call:null});
+  assert.doesNotMatch(JSON.stringify(workflow),/fl-prod|pull_request_target/);
+  const steps = (workflow.jobs as {prepare:{steps:{with?:{ref:string};run?:string}[]}}).prepare.steps;
+  assert.match(steps[0].run ?? "", /TRUSTED_SHA.*EXPECTED_SHA/);
+  assert.equal(steps[1].with?.ref,"$"+"{{ job.workflow_sha }}");
+  await verifyRuntimeSequence(delivery);
+  const source = await readFile("infra/aws/template.yaml", "utf8");
+  const template = parseTemplate(source);
+  const live = parseTemplate(source.replaceAll("nodejs26.x", "nodejs22.x"));
+  const resources = live.Resources as Record<string, { Properties: JsonObject }>;
+  for (const id of Object.values(testFunctions)) if (id !== "LogRetentionFunction") resources[id].Properties.CodeUri = "s3://fixture/" + id;
+  const next = runtimeTemplate(live, template);
+  assert.deepEqual(next, parseTemplate(JSON.stringify(live).replaceAll("nodejs22.x","nodejs26.x")));
+  assert.throws(() => assertCodeOnlyChanges([], live, next));
+  assert.throws(() => runtimeTemplate(next, template));
+  assert.throws(() => runtimeTemplate(live, {...template, Description: "drift"}));
+  const identities = Object.fromEntries(Object.entries(testFunctions).map(([purpose,id]) => [id,"fl-test-" + purpose]));
+  const changes = Object.entries(identities).map(([LogicalResourceId, PhysicalResourceId]) => ({ ResourceChange: {
+    LogicalResourceId, PhysicalResourceId, ResourceType:"AWS::Lambda::Function", Action:"Modify", Replacement:"False", Scope:["Properties"],
+    Details:[{ChangeSource:"DirectModification", Evaluation:"Static", Target:{Attribute:"Properties", Name:"Runtime", RequiresRecreation:"Never"}}]
+  }}));
+  assertRuntimePreview(changes, identities, next);
+  const reference = structuredClone(changes);
+  reference.find(c=>c.ResourceChange.LogicalResourceId==="ApiFunction")!.ResourceChange.Details.push({
+    ...{CausingEntity:"UpdatePricesFunction"}, ChangeSource:"ResourceReference",Evaluation:"Dynamic",
+    Target:{Attribute:"Properties",Name:"Environment",RequiresRecreation:"Never"}
+  });
+  assertRuntimePreview(reference,identities,next);
+  const altered = structuredClone(next);
+  const api = (altered.Resources as Record<string,{Properties:JsonObject}>).ApiFunction;
+  api.Properties.Environment = { Variables:{} };
+  assert.throws(()=>assertRuntimePreview(reference,identities,altered));
+  for (const bad of [changes.slice(1),changes.concat(changes),...["Code","Environment","Role"].map(Name => {
+    const copy = structuredClone(changes);
+    copy[0].ResourceChange.Details[0].Target.Name = Name;
+    return copy;
+  })]) assert.throws(() => assertRuntimePreview(bad, identities, next));
+  for (const delta of [{Action:"Add"},{Replacement:"True"},{PhysicalResourceId:"foreign"}]) {
+    const copy = structuredClone(changes);
+    Object.assign(copy[0].ResourceChange,delta);
+    assert.throws(() => assertRuntimePreview(copy,identities,next));
+  }
+  const controls = await candidateControls(fixtureTarget);
+  const prior = {commit:"a".repeat(40), confirmedAt:"fixture", evidence:"fixture", ...structuredClone(controls)};
+  prior.files["infra/aws/template.yaml"] = sha256("previous");
+  prior.delivery[".github/workflows/ci.yml"] = sha256("previous");
+  const previous = encodeState(prior), commit = "b".repeat(40);
+  const receipt = {previous:sha256(previous), candidate:sha256(canonical(controls))};
+  const prepared = prepareBaseline(previous, controls, commit, receipt,"123-1")!;
+  assert(prepared.runtime);
+  assert.equal(decodeState<typeof prior>(prepared.value).commit,commit);
+  assert.equal(prepareBaseline(prepared.value,controls,commit,receipt,"123-2"),undefined);
+  assert.throws(() => prepareBaseline(previous,controls,commit,{...receipt,previous:"stale"},"123-1"));
+  assert.throws(() => prepareBaseline(encodeState({...prior,heldCommit:commit}),controls,commit,receipt,"123-1"));
+  const account = "000000000000", region = "ap-southeast-2";
+  let wrong = false;
+  const mock: AwsCommand = async <T>(service:string,operation:string,args:readonly string[] = []) => {
+    assert.equal(service,"lambda");
+    if (operation === "get-function-concurrency") return {} as T;
+    assert.equal(operation,"get-function-configuration");
+    return { FunctionArn:"arn:aws:lambda:" + region + ":" + account + ":function:" + args[1],
+      State:"Active",LastUpdateStatus:"Successful",CodeSha256:"fixture",
+      Runtime:wrong && args[1].endsWith("log-retention") ? "nodejs22.x" : "nodejs26.x" } as T;
+  };
+  assert.equal(Object.keys(await readFunctions(mock,"nodejs26.x",account,region)).length,6);
+  wrong = true;
+  await assert.rejects(() => readFunctions(mock,"nodejs26.x",account,region));
+}
+
+async function verifyRuntimeSequence(delivery: JsonObject) {
+  const pin = "d".repeat(40), account = "000000000000", region = "ap-southeast-2";
+  const id = "arn:aws:cloudformation:" + region + ":" + account + ":stack/fl-test-delivery/fixture";
+  const parameters = { EnvironmentName:"test",BindDelivery:"true",TestRuntimeToolSha:pin,
+    GithubSubject:"repo:bluewuxi/family-ledger:environment:fl-test",ProtectedDistributionArns:"fixture" };
+  const observed = {StackId:id,StackName:"fl-test-delivery",StackStatus:"UPDATE_COMPLETE",
+    Parameters:Object.entries(parameters).map(([ParameterKey,ParameterValue])=>({ParameterKey,ParameterValue}))};
+  const calls:string[] = [];
+  let role = "runtime";
+  const probe:AwsCommand = async <T>(service:string,operation:string,args:readonly string[]=[])=>{
+    assert.equal(service,"cloudformation");
+    calls.push(operation);
+    if (operation==="get-template") return {TemplateBody:delivery} as T;
+    assert.equal(operation,"describe-stacks");
+    return {Stacks:[args[1]===id ? observed : {StackId:"application",RoleARN:"arn:aws:iam::"+account+":role/fl-test-"+role+"-execution-role"}]} as T;
+  };
+  await assertInstalledDelivery(probe,id,pin,delivery);
+  assert.deepEqual(calls,["describe-stacks","get-template"]);
+  await assert.rejects(()=>assertInstalledDelivery(probe,id,"e".repeat(40),delivery),/pin mismatch/);
+  await assert.rejects(()=>assertInstalledDelivery(probe,id,pin,{}),/template mismatch/);
+  await assert.rejects(()=>assertTestCodeRole(probe,"application",account),/not restored/);
+  role = "code";
+  await assertTestCodeRole(probe,"application",account);
+  await assert.rejects(()=>verifyDeliveryPolicies(delivery,{...parameters,EnvironmentName:"prod"},{},account,region,probe,{stackId:id,trustedSha:pin}),/Invalid TEST/);
+  await assert.rejects(()=>verifyDeliveryPolicies(delivery,parameters,{},account,region,probe),/pin required/);
+  assert.throws(()=>assertRuntimeWindow(new Date("2026-12-30T22:10:00Z")));
+  assert.throws(()=>assertRuntimeWindow(new Date("2026-12-30T07:00:00Z")));
+  assertRuntimeWindow(new Date("2026-12-30T15:00:00Z"));
+  for (const outcome of ["preflight","unknown","lost","version","content","migration","ok"]) {
+    const events:string[] = [];
+    const attempt = withRuntimeLock(async()=>{events.push("unlock");},async()=>{
+      events.push("quiescent");
+      if (outcome==="unknown") throw new Error("Unknown preview");
+    },async begin=>{
+      if (outcome==="preflight" || outcome==="unknown") throw new Error("Preflight");
+      begin();
+      await registerVerifiedBaseline(13,"candidate","approved",async()=>{
+        events.push("write");
+        if (outcome==="lost") throw new Error("Lost receipt");
+        return outcome==="version" ? 15 : 14;
+      },async()=>{events.push("read");return {version:14,value:outcome==="content" ? "wrong" : "candidate"};},
+      async()=>{events.push("migration");return outcome==="migration" ? "wrong" : "approved";});
+    });
+    if (outcome==="ok") await attempt;
+    else await assert.rejects(attempt);
+    assert.deepEqual(events,({
+      preflight:["quiescent","unlock"], unknown:["quiescent"], lost:["write"], version:["write"],
+      content:["write","read"], migration:["write","read","migration"], ok:["write","read","migration","unlock"]
+    } as Record<string,string[]>)[outcome]);
+  }
 }
 
 // Keep all actual transports synthetic; no inherited credentials or live target is used.

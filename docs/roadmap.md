@@ -1,5 +1,9 @@
 # Roadmap
 
+## TEST Node 26 release
+
+[Issue #173](plans/2026-12-31-test-infra-node26.md) combines TEST infrastructure automation with the six-function upgrade. Independent review, bootstrap, hosted runtime qualification and code publication remain open. PROD is outside this rollout.
+
 ## Frontend performance
 
 [Issue #165](plans/2026-12-29-frontend-performance.md#test-follow-up) shipped to TEST and PROD with the flag and ring corrections. The user reported cloud visual acceptance and waived repeat checks during API sampling.

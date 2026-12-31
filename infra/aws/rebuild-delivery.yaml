@@ -1,6 +1,10 @@
 AWSTemplateFormatVersion: 2010-09-09
 Description: Family Ledger independent artifact bootstrap and restricted environment delivery bindings.
 Parameters:
+  TestRuntimeToolSha:
+    Type: String
+    Default: ""
+    AllowedPattern: "^([a-f0-9]{40})?$"
   EnvironmentName:
     Type: String
     AllowedValues:
@@ -56,6 +60,12 @@ Parameters:
     Type: CommaDelimitedList
     Description: Independently inventoried preexisting distributions, protected from tag-on-create permission.
 Conditions:
+  TestRuntimeEnabled:
+    Fn::And:
+      - Condition: DeliveryBound
+      - Fn::Equals: [{ Ref: EnvironmentName }, test]
+      - Fn::Not:
+          - Fn::Equals: [{ Ref: TestRuntimeToolSha }, ""]
   DeliveryBound:
     Fn::Equals:
       - Ref: BindDelivery
@@ -65,6 +75,216 @@ Conditions:
       - Ref: BindProvisioning
       - "true"
 Resources:
+  TestRuntimeSeparation:
+    Type: AWS::IAM::Policy
+    Condition: TestRuntimeEnabled
+    Properties:
+      PolicyName: ReserveRuntimeChanges
+      Roles: [{ Ref: DeliveryRole }]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [lambda:GetFunctionConfiguration, lambda:GetFunctionConcurrency]
+            Resource:
+              Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-log-retention
+          - Effect: Deny
+            Action: [cloudformation:CreateChangeSet, cloudformation:ExecuteChangeSet]
+            Resource:
+              Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-test/${OwnedApplicationId}
+            Condition:
+              StringLike:
+                cloudformation:ChangeSetName:
+                  - release-runtime-*
+                  - "*/release-runtime-*/*"
+          - Effect: Deny
+            Action: s3:PutObject
+            Resource:
+              Fn::Sub: ${ArtifactBucket.Arn}/runtime/*
+  TestRuntimeExecutionRole:
+    Condition: TestRuntimeEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: fl-test-runtime-execution-role
+      Tags:
+        - { Key: Project, Value: family-ledger }
+        - { Key: Environment, Value: test }
+        - { Key: Deployment, Value: fl-test }
+        - { Key: Component, Value: delivery }
+        - Key: ProvisioningAttempt
+          Value: { Ref: ProvisioningAttempt }
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SixRuntimeUpdates
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:GetFunctionConcurrency, lambda:ListTags, lambda:UpdateFunctionConfiguration]
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-api
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-update-fx-rates
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-update-prices
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-portfolio-snapshots
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-backup-ledger-data
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-log-retention
+              - Effect: Allow
+                Action: [scheduler:GetSchedule, scheduler:UpdateSchedule]
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/fl-test-jobs/fl-test-update-fx-rates
+                  - Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/fl-test-jobs/fl-test-update-prices
+                  - Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/fl-test-jobs/fl-test-fundrock-nav
+                  - Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/fl-test-jobs/fl-test-portfolio-snapshots
+                  - Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/fl-test-jobs/fl-test-backup-ledger-data
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-test-scheduler-role
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: scheduler.amazonaws.com
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-log-retention
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource:
+                  Fn::Sub: ${ArtifactBucket.Arn}/runtime/*
+              - Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
+  TestRuntimeDeliveryRole:
+    Condition: TestRuntimeEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: fl-test-runtime-delivery-role
+      Tags:
+        - { Key: Project, Value: family-ledger }
+        - { Key: Environment, Value: test }
+        - { Key: Deployment, Value: fl-test }
+        - { Key: Component, Value: delivery }
+        - Key: ProvisioningAttempt
+          Value: { Ref: ProvisioningAttempt }
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: { Ref: OidcProviderArn }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:bluewuxi/family-ledger:environment:fl-test
+                token.actions.githubusercontent.com:ref: refs/heads/test
+                token.actions.githubusercontent.com:job_workflow_ref:
+                  Fn::Sub:
+                    - ${Repository}/.github/workflows/prepare-test-runtime.yml@${TestRuntimeToolSha}
+                    - Repository:
+                        Fn::Select:
+                          - 1
+                          - Fn::Split: [":", { Ref: GithubSubject }]
+      Policies:
+        - PolicyName: TestRuntimePreparation
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: { Fn::GetAtt: [TestRuntimeExecutionRole, Arn] }
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: cloudformation.amazonaws.com
+              - Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-test/${OwnedApplicationId}
+                Condition:
+                  StringEquals:
+                    cloudformation:RoleArn: { Fn::GetAtt: [TestRuntimeExecutionRole, Arn] }
+                  StringLike:
+                    cloudformation:ChangeSetName: release-runtime-*
+              - Effect: Allow
+                Action: cloudformation:ExecuteChangeSet
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-test/${OwnedApplicationId}
+                Condition:
+                  StringLike:
+                    cloudformation:ChangeSetName:
+                      - release-runtime-*
+                      - Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:changeSet/release-runtime-*/*
+              - Effect: Allow
+                Action: [cloudformation:DescribeChangeSet, cloudformation:GetTemplate, cloudformation:ListStackResources]
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-test/${OwnedApplicationId}
+              - Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/fl-test/${OwnedApplicationId}
+                  - Ref: AWS::StackId
+                  - Fn::Sub: arn:${AWS::Partition}:cloudformation:us-east-1:${AWS::AccountId}:stack/fl-test-certificates/*
+              - Effect: Allow
+                Action: cloudformation:GetTemplate
+                Resource: { Ref: AWS::StackId }
+              - Effect: Allow
+                Action: [lambda:GetFunctionConfiguration, lambda:GetFunctionConcurrency]
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-api
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-update-fx-rates
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-update-prices
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-portfolio-snapshots
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-backup-ledger-data
+                  - Fn::Sub: arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:fl-test-log-retention
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/test/delivery/approvals/migrations
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/test/delivery/approvals/infrastructure
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/test/delivery/lock
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/test/delivery/releases/status
+              - Effect: Allow
+                Action: ssm:PutParameter
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/test/delivery/approvals/infrastructure
+              - Effect: Allow
+                Action: [ssm:AddTagsToResource, ssm:PutParameter]
+                Resource:
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/test/delivery/lock
+                  - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/test/delivery/releases/status
+              - Effect: Allow
+                Action: ssm:DeleteParameter
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fl/test/delivery/lock
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  Fn::Sub: ${ArtifactBucket.Arn}/runtime/*
+              - Effect: Allow
+                Action: scheduler:ListSchedules
+                Resource: "*"
+              - Effect: Allow
+                Action: scheduler:GetSchedule
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/fl-test-jobs/fl-test-*
+              - Effect: Allow
+                Action: apigateway:GET
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/${OwnedApiId}
+              - Effect: Allow
+                Action: s3:GetBucketCORS
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:s3:::fl-test-attachments-${AWS::AccountId}-${AWS::Region}
+              - Effect: Allow
+                Action: cloudfront:GetResponseHeadersPolicy
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:response-headers-policy/${OwnedHeadersPolicyId}
   ArtifactBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
