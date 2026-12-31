@@ -3294,7 +3294,7 @@
     }
   ],
   "auditFiles": {
-    ".github/workflows/deploy-fl-test.yml": "b75b742a76102c4df9050787f1b6015a443020508815af4a2f6cae800fb3e7c2",
+    ".github/workflows/deploy-fl-test.yml": "9ee2709e0d16250bf934bd81a5f9cdc87825f798a794f976121445c51c249292",
     ".github/workflows/prepare-test-runtime.yml": "686a5fba9f0d18fd6356902a62699da1a939042e906718ed9f6358854a9ec396",
     "scripts/fl-rebuild/test-infrastructure.ts": "6b4e3e734f1db07bf7439e2edabf2adb45df2f93aac82052f75ed4bece11c64c",
     "scripts/fl-rebuild/test-runtime-ci.ts": "c7dd3145a849e9ee20f9ed5a3e2de8e0d9eeef7b116ee748d69795d0ceff196b",
@@ -3669,7 +3669,7 @@
     "scripts/coding-environment/handoff.ts": "d42b7f4c4edf69e578ffdab9f158d3a833e0ec8b15ba40915dd23445a54eb656",
     "scripts/coding-environment/paths.ts": "8d87eaf8c3c55d44e51379369c8547063447029a955eb7b951829b7be57f808c",
     "scripts/coding-environment/cli.ts": "e906d2fe44770395ada6050d016862bcee3936d3e5696a696b4147742cce0662",
-    "scripts/verify-ci-policy.ts": "78532a24d8d619c5acc1dc879b6b17db04938f956f1745652e3b5d02423228f0",
+    "scripts/verify-ci-policy.ts": "cd36ab5c2923c4f9f5b8fa86fec5a6b6a0b0b25a4de340eda0ac88bd9ec82927",
     "scripts/verification/ci-policy.ts": "76665419a67a51486942c7a6c496b4192ee167513a23958713d8123633d8b853",
     "scripts/verification/ci-changes.ts": "475c401e38486ac09f7b1033e6ccc5a718f3acb330a2c705940a0bfed7633348",
     "scripts/verification/ci-cli.ts": "7a5bf15c497e903cfcfc2edfd44c38e5b28dc834f5d908d3f12aab6d2693452b",

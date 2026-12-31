@@ -34,7 +34,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: bluewuxi/family-ledger/.github/workflows/prepare-test-runtime.yml@3aea83589895b78b2bd771a61974b56b59a322bc
+    uses: bluewuxi/family-ledger/.github/workflows/prepare-test-runtime.yml@942d099a648237e9b551cfd6f32161c6a7054b27
   deploy:
     needs: [validate, prepare]
     if: >-
