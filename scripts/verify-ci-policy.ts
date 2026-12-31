@@ -41,7 +41,12 @@ for (const job of [ci.jobs.build, publisher.jobs.validate]) {
 }
 assert(ci.jobs['deploy-fl-test'].if.startsWith("needs.build.outputs.deployment != 'skip' && "));
 assert(publisher.jobs.deploy.if.startsWith("needs.validate.outputs.deployment != 'skip' && "));
-assert.equal(publisher.jobs.deploy.needs, 'validate');
+assert.deepEqual(publisher.jobs.deploy.needs, ['validate','prepare']);
+assert.equal(publisher.jobs.prepare.needs,'validate');
+assert.equal(publisher.jobs.prepare.uses,'bluewuxi/family-ledger/.github/workflows/prepare-test-runtime.yml@942d099a648237e9b551cfd6f32161c6a7054b27');
+assert.equal(publisher.jobs.prepare.if, "needs.validate.outputs.deployment != 'skip' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && github.event_name == 'push'");
+assert.deepEqual(publisher.jobs.prepare.permissions, {contents:'read','id-token':'write'});
+assert.equal(publisher.jobs.deploy.if, "needs.validate.outputs.deployment != 'skip' && !cancelled() && needs.validate.result == 'success' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && ((github.event_name == 'push' && needs.prepare.result == 'success') || (github.event_name == 'workflow_dispatch' && needs.prepare.result == 'skipped'))");
 assert.equal(ci.jobs.build.steps[0].with['fetch-depth'], 0);
 const fullRunner = steps.find(s => s.run?.includes('--profile core')); assert(fullRunner);
 assert.equal(fullRunner.if, "success() && steps.selection.outputs.mode != 'documentation'");

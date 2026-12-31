@@ -19,7 +19,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 22
+          node-version: 26
+          check-latest: true
       - id: selection
         name: Classify before installing dependencies
         env:
@@ -27,10 +28,21 @@ jobs:
         run: node --experimental-strip-types scripts/verification/ci-cli.ts auto
       - uses: ./.github/actions/validate
         if: steps.selection.outputs.mode != 'documentation'
-  deploy:
+  prepare:
     needs: validate
-    if: needs.validate.outputs.deployment != 'skip' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && (github.event_name == 'push' ||
-      github.event_name == 'workflow_dispatch')
+    if: needs.validate.outputs.deployment != 'skip' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && github.event_name == 'push'
+    permissions:
+      contents: read
+      id-token: write
+    uses: bluewuxi/family-ledger/.github/workflows/prepare-test-runtime.yml@942d099a648237e9b551cfd6f32161c6a7054b27
+  deploy:
+    needs: [validate, prepare]
+    if: >-
+      needs.validate.outputs.deployment != 'skip' && !cancelled() &&
+      needs.validate.result == 'success' && github.ref == 'refs/heads/test' &&
+      vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' &&
+      ((github.event_name == 'push' && needs.prepare.result == 'success') ||
+      (github.event_name == 'workflow_dispatch' && needs.prepare.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: fl-test
@@ -54,12 +66,13 @@ jobs:
           version: 9.15.4
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 22
+          node-version: 26
+          check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: aws-actions/setup-sam@341eee193f458fa5aae5d52c94b0c5cf3a1c5a52
         with:
-          version: 1.155.2
+          version: 1.176.0
           use-installer: true
       - name: Build exact release artifacts
         run: corepack pnpm build

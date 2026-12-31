@@ -7,6 +7,7 @@ import { assertDeliveryEvent, assertDeliveryTarget, releaseCode, type ReleaseMan
 import { collectDeliveryManifest } from "./fl-rebuild/release-manifest";
 import { approvedMigrations, lockMigrationApproval } from "./fl-rebuild/migration-approval";
 import { createCodeReleaseBackend } from "./fl-rebuild/release-backend";
+import { readFunctions, assertTestCodeRole } from "./fl-rebuild/test-infrastructure";
 import { verifyBoundTarget, verifyProdCodeRelease, verifiedContext, type BoundExpectations } from "./fl-rebuild/target";
 import { acquireNewLock, deploymentPaths, putReleaseState } from "./fl-rebuild/ssm";
 import { createStateTransport } from "./fl-rebuild/parameters";
@@ -39,9 +40,14 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
   const context = verifiedContext(proof), app = context.stacks.find(s => s.name === `fl-${environment}`)!, delivery = context.stacks.find(s => s.name === `fl-${environment}-delivery`)!;
 
   const state = createStateTransport(proof), paths = deploymentPaths(proof);
+  let codePreviewed = false;
   async function verifyLockedTarget() {
-    if (maintenance && (await state.get(paths.lock) !== owner || await state.get(paths.infrastructure) !== initialApproval)) throw new Error("TEST maintenance ownership or approval changed.");
+    if (environment === "test" && (await state.get(paths.lock) !== owner || await state.get(paths.infrastructure) !== initialApproval)) throw new Error("TEST release ownership or approval changed.");
     await verify();
+    if (environment === "test") {
+      await readFunctions(aws, "nodejs26.x", expectations.accountId, inputs.target.appRegion);
+      if (codePreviewed) await assertTestCodeRole(aws, app.id, expectations.accountId);
+    }
   }
   async function waitForTestApi() {
     if (!maintenance) return;
@@ -111,7 +117,9 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
       const role = delivery.outputs.CodeExecutionRoleArn;
       if (role !== `arn:aws:iam::${expectations.accountId}:role/fl-${environment}-code-execution-role`) throw new Error("Invalid new code execution role.");
       const request = { StackName: app.id, ChangeSetName: `release-${required("GITHUB_RUN_ID")}-${required("GITHUB_RUN_ATTEMPT")}`, ChangeSetType: "UPDATE", TemplateURL: `https://${delivery.outputs.ArtifactBucket}.s3.${inputs.target.appRegion}.amazonaws.com/${key}`, RoleARN: role, Capabilities: ["CAPABILITY_NAMED_IAM", "CAPABILITY_AUTO_EXPAND"], Parameters: raw.Stacks[0].Parameters.map(p => ({ ParameterKey: p.ParameterKey, UsePreviousValue: true })) };
-      return backend.preview(request);
+      const preview = await backend.preview(request);
+      codePreviewed = true;
+      return preview;
     },
     execute: backend.execute,
     assertQuiescent: backend.assertQuiescent,
