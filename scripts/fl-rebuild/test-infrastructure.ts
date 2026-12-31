@@ -90,7 +90,9 @@ export function assertRuntimePreview(changes: Changes, identities: Manifest, tem
   const seen = new Set<string>();
   for (const { ResourceChange: c } of changes) {
     const id = c?.LogicalResourceId;
-    if (!id || seen.has(id) || !c.Details?.length || c.Action !== "Modify" || c.Replacement !== "False" ||
+    const isLogRetention = id === "ProjectLogRetention" && c?.ResourceType === "Custom::ProjectLogRetention";
+    if (!id || seen.has(id) || !c.Details?.length || c.Action !== "Modify" ||
+        (c.Replacement !== "False" && !(isLogRetention && c.Replacement === "Conditional")) ||
         !isDeepStrictEqual(c.Scope, ["Properties"]) || !Object.hasOwn(identities, id) || !identities[id] ||
         (c as JsonObject).PhysicalResourceId !== identities[id]) throw new Error("Unowned or replacing TEST change.");
     seen.add(id);
@@ -98,7 +100,14 @@ export function assertRuntimePreview(changes: Changes, identities: Manifest, tem
     let direct = 0;
     for (const d of c.Details) {
       const target = d.Target;
-      if (target?.Attribute !== "Properties" || target.RequiresRecreation !== "Never") throw new Error("Unsafe TEST property.");
+      const isLogRetentionToken = isLogRetention && target?.Name === "ServiceToken" &&
+        d.Evaluation === "Dynamic" && d.ChangeSource === "ResourceAttribute" &&
+        d.CausingEntity === "LogRetentionFunction.Arn" && resource?.Type === c.ResourceType &&
+        isDeepStrictEqual(resource.Properties.ServiceToken, { "Fn::GetAtt": ["LogRetentionFunction", "Arn"] });
+      if (target?.Attribute !== "Properties" ||
+          (target.RequiresRecreation !== "Never" && !(isLogRetentionToken && target.RequiresRecreation === "Conditionally")))
+        throw new Error("Unsafe TEST property.");
+      if (isLogRetentionToken) continue;
       if (names.has(id) && c.ResourceType === "AWS::Lambda::Function" && names.get(id) === identities[id] &&
           target.Name === "Runtime" && d.ChangeSource === "DirectModification" && d.Evaluation === "Static") {
         direct++;
@@ -109,7 +118,6 @@ export function assertRuntimePreview(changes: Changes, identities: Manifest, tem
         const ref = arn?.["Fn::GetAtt"];
         if (c.ResourceType === "AWS::Scheduler::Schedule" && target.Name === "Target" &&
           Array.isArray(ref) && names.has(ref[0]) && ref[1] === "Arn" && d.CausingEntity === ref[0] + ".Arn") continue;
-        if (id === "ProjectLogRetention" && target.Name === "ServiceToken" && d.CausingEntity === "LogRetentionFunction.Arn") continue;
       }
       if (id === "ApiFunction" && target.Name === "Environment" && d.Evaluation === "Dynamic" &&
           d.ChangeSource === "ResourceReference" && (d.CausingEntity === "UpdateFxRatesFunction" || d.CausingEntity === "UpdatePricesFunction") &&

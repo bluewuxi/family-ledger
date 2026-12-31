@@ -123,6 +123,27 @@ async function verifyTestRuntime() {
     Details:[{ChangeSource:"DirectModification", Evaluation:"Static", Target:{Attribute:"Properties", Name:"Runtime", RequiresRecreation:"Never"}}]
   }}));
   assertRuntimePreview(changes, identities, next);
+  const logRetentionIds = { ...identities, ProjectLogRetention: "project-log-retention" };
+  const withLogRetention = [...changes, { ResourceChange: {
+    LogicalResourceId: "ProjectLogRetention", PhysicalResourceId: "project-log-retention",
+    ResourceType: "Custom::ProjectLogRetention", Action: "Modify", Replacement: "Conditional", Scope: ["Properties"],
+    Details: [{ ChangeSource: "ResourceAttribute", Evaluation: "Dynamic", CausingEntity: "LogRetentionFunction.Arn",
+      Target: { Attribute: "Properties", Name: "ServiceToken", RequiresRecreation: "Conditionally" } }]
+  }}];
+  assertRuntimePreview(withLogRetention, logRetentionIds, next);
+  for (const mutate of [
+    (x: typeof withLogRetention) => { x[x.length - 1].ResourceChange.Replacement = "True"; },
+    (x: typeof withLogRetention) => { x[x.length - 1].ResourceChange.Details[0].Target.RequiresRecreation = "Always"; },
+    (x: typeof withLogRetention) => { (x[x.length - 1].ResourceChange.Details[0] as { CausingEntity?: string }).CausingEntity = "ApiFunction.Arn"; },
+    (x: typeof withLogRetention) => { x[0].ResourceChange.Replacement = "Conditional"; },
+  ]) {
+    const copy = structuredClone(withLogRetention);
+    mutate(copy);
+    assert.throws(() => assertRuntimePreview(copy, logRetentionIds, next));
+  }
+  const alteredToken = structuredClone(next);
+  (alteredToken.Resources as Record<string, { Properties: JsonObject }>).ProjectLogRetention.Properties.ServiceToken = "arn:aws:lambda:ap-southeast-2:000000000000:function:foreign";
+  assert.throws(() => assertRuntimePreview(withLogRetention, logRetentionIds, alteredToken));
   const reference = structuredClone(changes);
   reference.find(c=>c.ResourceChange.LogicalResourceId==="ApiFunction")!.ResourceChange.Details.push({
     ...{CausingEntity:"UpdatePricesFunction"}, ChangeSource:"ResourceReference",Evaluation:"Dynamic",

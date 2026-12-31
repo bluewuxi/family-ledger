@@ -3296,7 +3296,7 @@
   "auditFiles": {
     ".github/workflows/deploy-fl-test.yml": "b75b742a76102c4df9050787f1b6015a443020508815af4a2f6cae800fb3e7c2",
     ".github/workflows/prepare-test-runtime.yml": "686a5fba9f0d18fd6356902a62699da1a939042e906718ed9f6358854a9ec396",
-    "scripts/fl-rebuild/test-infrastructure.ts": "1309069fbb7795323fb64e2b769e0e0009f45cb85755ead3fcbcd4569069fc09",
+    "scripts/fl-rebuild/test-infrastructure.ts": "6b4e3e734f1db07bf7439e2edabf2adb45df2f93aac82052f75ed4bece11c64c",
     "scripts/fl-rebuild/test-runtime-ci.ts": "c7dd3145a849e9ee20f9ed5a3e2de8e0d9eeef7b116ee748d69795d0ceff196b",
     "apps/api/src/services/cashMovementService.ts": "4edfa1dbc8a98f472854587072b32604aeb8894656bc6b48e34a40b49867c938",
     "apps/api/src/services/snapshotCoverageService.ts": "1abd71091b6c08d9defc9dd06e72e65cf2048fc90b49e6e12d1978bbddfd4a30",
@@ -3713,7 +3713,7 @@
     "scripts/fl-rebuild/endpoint-changes.ts": "b3fcfdf4b0a02d2ebee20f4743293c51c1860f8c25eb36188c1af878edb53745",
     "scripts/fl-rebuild/database-binding-verification.ts": "95a2e7a54f09a9c058516e3ff7f3dd93ec7a56376d42f4754738d53d57c33f21",
     "scripts/fl-rebuild/stable-schedules.ts": "2dd029c201114707d4cd73cc62bbc887ba5f515ba4c5ac503f9a929dae06a6b6",
-    "scripts/fl-rebuild/release-verification.ts": "9db74daa0a069f75f4871567d13c8ef1ffcc09a73ebb7f488717790d49fd3de0",
+    "scripts/fl-rebuild/release-verification.ts": "8491a8e8ea231c5f61275dc69836f68f6fc85acaadf2c2481d8be6b9bac37766",
     "scripts/fl-rebuild/release-backend.ts": "059f7fcd7943eb1d92ad4edc471b7b605c8d2fe9bb56e27e307571e9c1f90e29",
     "scripts/fl-rebuild/release-manifest.ts": "63f3b7caa6645ea3b79d566c81745c8f69bbb3fc81f742e8c10164c97b539380",
     "scripts/fl-rebuild/lambda-environment.ts": "ecac9179c5cd65527aa5459395bdf193297cdbaec65d2e5924de348c1f5b9e8e",
