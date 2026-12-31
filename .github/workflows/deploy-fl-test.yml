@@ -28,10 +28,21 @@ jobs:
         run: node --experimental-strip-types scripts/verification/ci-cli.ts auto
       - uses: ./.github/actions/validate
         if: steps.selection.outputs.mode != 'documentation'
-  deploy:
+  prepare:
     needs: validate
-    if: needs.validate.outputs.deployment != 'skip' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && (github.event_name == 'push' ||
-      github.event_name == 'workflow_dispatch')
+    if: needs.validate.outputs.deployment != 'skip' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && github.event_name == 'push'
+    permissions:
+      contents: read
+      id-token: write
+    uses: bluewuxi/family-ledger/.github/workflows/prepare-test-runtime.yml@3aea83589895b78b2bd771a61974b56b59a322bc
+  deploy:
+    needs: [validate, prepare]
+    if: >-
+      needs.validate.outputs.deployment != 'skip' && !cancelled() &&
+      needs.validate.result == 'success' && github.ref == 'refs/heads/test' &&
+      vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' &&
+      ((github.event_name == 'push' && needs.prepare.result == 'success') ||
+      (github.event_name == 'workflow_dispatch' && needs.prepare.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: fl-test
