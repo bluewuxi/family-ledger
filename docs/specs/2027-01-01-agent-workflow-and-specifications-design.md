@@ -1,6 +1,6 @@
 # Family Ledger agent workflow and specifications
 
-**Status** — Approved by the user on 1 January 2027 (Pacific/Auckland). Implementation and delivery remain separately authorized.
+**Status** — Original scope A–F approved on 1 January 2027 (Pacific/Auckland). The proposed G extension covers specification sync at closeout. Implementation and delivery of G require separate authorization.
 
 **Tracking** — [Workflow improvements, issue #157](https://github.com/bluewuxi/family-ledger/issues/157). This design covers specification authoring, native skills and context use. Existing field trials and branch work retain their own scope.
 
@@ -20,6 +20,7 @@ A contributor should be able to find the current rule for a feature, make a desi
 | D · Maintenance | Record sources, comparisons, deliberate differences and evidence for future upgrade decisions. |
 | E · Workflow | Keep one policy owner for each decision, with stable review, verification and authorization boundaries. |
 | F · Context performance | Measure comparable reading costs and decision quality across five task types. |
+| G · Specification sync | Reconcile verified changes with maintained rules and retire obsolete draft material without losing history. |
 
 Excluded are changes to Handoff, recovery and compaction mechanisms, Archify, full external workflow packages, client hooks, new hosted services, persistent telemetry, automatic upgrades, new delivery permissions and changes to application behavior or data. No historical mass rewrite, universal requirement registry or new test framework is required. A plan follows specification approval. Implementation and delivery remain separately authorized.
 
@@ -66,9 +67,22 @@ Derive the expected outcome from the stated goal and governing rule before accep
 
 Approved proposals inform the plan. They do not silently supersede maintained rules. When a behavior change is authorized, update its product owner, affected cross-layer contracts, index and inbound links together. Keep implementation steps and execution evidence in the plan or existing report. Use the existing issue for routine delivery status.
 
+### Synchronize specifications at closeout
+
+Use `sync-specs` on request or when a completed feature or refactor may have changed a maintained contract. Run it after focused implementation checks and before final verification and review. The method is optional. The [existing duty to maintain affected contracts](../project-workflow.md#documentation-maintenance) still applies. Skip the method for an internal refactor or restoring fix with no contract impact. An explicit audit or review request remains read-only.
+
+**Local prompt**
+
+> Compare the approved intent, the complete task diff and current test evidence with the affected maintained sections. Identify added, changed, renamed and removed rules. Apply only authorized, verified differences. Preserve unrelated rules, exceptions, stable identifiers and working links. Report conflicts, missing evidence and remaining work. If the owners already agree, leave them unchanged.
+
+- **Resolve differences.** A passing test can encode a defect. If intent, implementation and evidence disagree, preserve the governing rule, flag the discrepancy and keep the affected criterion pending. Continue with independent verified changes. Never promote planned, deferred or unsupported behavior to current behavior.
+- **Update the owner once.** Reconcile observable behavior, examples, failure cases and business or functional acceptance in the maintained spec. Update affected API, data, auth, time or operational contracts at their owners, then repair index entries and inbound links. For a new product domain, apply the product template and register its owner in the index and documentation policy. Use the existing plan or diff as input, with no separate delta file.
+- **Archive in place.** Consolidate superseded draft instructions and record outcomes, deferred items and verification limits in the existing plan or report. Preserve dated designs, committed plans and release evidence at stable paths. For a superseded plan, retain its history and link its replacement. Remove only redundant, task-owned temporary drafts when cleanup is authorized and no unique evidence or references remain. Otherwise retain them and report any needed cleanup.
+- **Verify the final state.** Check meaning, links and affected evidence again after edits. Report changed owners or no change, unresolved discrepancies and retained history. Synchronization grants no commit, issue closure, publication or deployment authority.
+
 ## Native methods and project-specific differences
 
-The final catalog has eight entries under `.agents/skills/`. Each method is independently selectable. Rows describe conditions, not execution order.
+The approved baseline has eight entries under `.agents/skills/`. The proposed ninth entry separates closeout from formal authoring so an existing rule can be reconciled without loading a template. Each method is independently selectable.
 
 | Method | Use when | Required behavior and boundary |
 | --- | --- | --- |
@@ -80,6 +94,7 @@ The final catalog has eight entries under `.agents/skills/`. Each method is inde
 | `grill-me` | Explicit deep design challenge | Group unresolved decisions by dependency. Offer a recommendation for each independent question. Research facts inline, skip settled choices and end when material uncertainty is resolved. No mandatory delegation or additional approval round. |
 | `verification-before-completion` | Making a substantive completion claim | Match each claim to actual results and current inputs. Reuse eligible evidence while preserving required final checks. Distinguish failed, blocked, pending and inapplicable checks from passes. |
 | `requesting-code-review` | Independent review is required or requested | Supply task baseline, requirements, scope, ownership, contracts, results and known risks. Include committed, staged, unstaged and relevant untracked changes. Record findings and disposition. No recursive or per-task review chain. |
+| `sync-specs` | Requested sync or material contract impact at closeout | Apply the [closeout rules](#synchronize-specifications-at-closeout) to affected owners only. No automatic skill chain, archive folder or bulk cleanup. |
 
 Keep the existing [review triggers](https://github.com/bluewuxi/family-ledger/blob/a412b6aba08c05e8c1be361ab086f77ba1e1a37e/docs/project-workflow.md#review). All changes receive author review. L2 and L3 effects, explicit requests and specific maintained requirements require independent review. A missing independent reviewer remains a reported gap. An ordinary L0 or L1 task adds no default independent dispatch. Review the whole task once where coverage permits and revisit changed risks or unresolved findings.
 
@@ -94,6 +109,7 @@ Apply Ponytail through [benefit and maintenance cost](https://github.com/bluewux
 | [Superpowers 7.1.0](https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195/skills) | Brainstorming, writing plans, systematic debugging, verification before completion and requesting code review. |
 | [Matt Pocock Skills](https://github.com/mattpocock/skills/tree/558baad362af1352fb24c7998d758ba15ed8d581/skills/productivity) | Compare the grill-me entry and the grilling method it delegates to. |
 | [Ponytail 5.4.0](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail/SKILL.md) | Design principles only. Track at rule level. |
+| [OpenSpec 2.5.0 command reference](https://github.com/Fission-AI/OpenSpec/blob/44db134422e9a8e730e00a5c789a6b7d23a57027/docs/commands.md) | Inspiration for G only. Separate selective rule updates from retaining change history. Use the ideas behind `/opsx:sync` and `/opsx:archive` with local prose and existing owners. No OpenSpec tooling or directory layout. |
 
 For each local skill or borrowed principle record local path, relationship, upstream repository and file, release if available, full comparison SHA, original source when known, license and attribution, retained behavior, adaptations and their reasons, exclusions and upgrade constraints. Distinguish original, vendored, adapted and inspired material. Use `Unknown` for unverified history and `N/A` for local-only sources. A historical plugin installation cannot establish file ancestry.
 
@@ -107,7 +123,7 @@ Measure source characters after normalizing line endings to LF, retaining the or
 | --- | ---: | ---: |
 | Root instructions | 6,484 | ≤ 6,500 |
 | Entry skill | 1,103 | ≤ 1,500 |
-| Combined discovery metadata | 718 across four skills | ≤ 1,600 across eight |
+| Combined discovery metadata | 718 across four skills | ≤ 1,600 total, including the proposed ninth entry |
 | Each method file | 2,343 / 3,647 / 3,593 for the three existing methods | Normally ≤ 4,000 each |
 | New resident skill bodies | 0 | 0 |
 
@@ -136,11 +152,13 @@ Score **Context Efficiency** (reading and repeated work), **Instruction Discover
 | A1 | The index resolves each maintained product domain and marks historical and proposed material distinctly. | Both example queries reach the correct section. Broken targets, ambiguous ownership or a hidden acceptance gap fail. |
 | A2 | Both templates render useful standalone documents with separate functional or business and applicable global criteria. | Review one new design and one product revision. A plan substituted for observable acceptance fails. |
 | B1 | All four existing methods retain the applicable project constraints. Three methods have recorded comparisons with their pinned sources. | A settled design is reused. A diagnosis-only request produces findings without a patch. |
-| C1 | Eight entries are discoverable through the project convention, and the four added methods can be selected independently. | A deep challenge groups questions without dispatch. A routine repair loads no template. Ponytail has no ninth entry. |
+| C1 | The eight baseline entries remain discoverable and independently selectable. When G is adopted, the same applies to the ninth entry. | A deep challenge groups questions without dispatch. A routine repair loads no template. Ponytail remains rule-level guidance. |
 | D1 | The maintenance record distinguishes comparison, review and integration for every entry and the rule-level inspiration, using explicit N/A values where appropriate. | A simulated skipped release leaves the integrated revision unchanged. A missing upstream is reported as unverified. |
 | E1 | Existing risk, evidence, permission and delivery boundaries remain effective. No Phase 6.5B code or registration enters the candidate. | Check the full diff against the task base. L2 without independent review stays incomplete. A stale result cannot justify success. A design-only request ends before planning. |
 | F1 | All five cases have comparable readings and separate verdicts on all four dimensions. Budgets are met or exceptions justified. | No lost applicable contract, new routine approval, new resident body or unexplained repeated read. Report regressions per case, even if aggregate size falls. |
 | F2 | The finance case counts missing quote days through the snapshot date, accepts the consistent example and flags the conflicting one with a proposed resolution. | Zero missed conflicts and zero false alarms. Day-three carry in a proposed assertion, a silently rewritten example or a contradiction between the draft and reply fails. |
+| G1 | A verified change reaches each affected owner and its acceptance examples. Repeating the sync produces no further diff. | In a synthetic change from 10 to 12 items, the spec and API agree that 12 succeeds and 13 fails. An unchanged internal refactor produces no spec edits. |
+| G2 | Conflicts remain visible and history stays recoverable. | If code accepts 13 against the approved limit of 12, flag the mismatch. No rewrite to 13, false completion, loss of evidence or unauthorized deletion. |
 
 ### Applicable global acceptance criteria
 

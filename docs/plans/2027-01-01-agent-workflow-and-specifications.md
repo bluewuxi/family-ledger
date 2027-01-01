@@ -1,8 +1,8 @@
 # Agent workflow and specifications implementation plan
 
-**Status:** Implemented (offline implementation & checks complete; paired fresh-session runs for F1/F2 pending) · 1 January 2027 · Pacific/Auckland
+**Status:** Implemented for the original offline scope · F1/F2 matched runs pending · Step 8 proposed, not implemented · 1 January 2027 · Pacific/Auckland
 
-**Approval** — The user approved the seven-step plan on 1 January 2027. Step 6 is a one-time exception to gradual adoption for the five maintained product specifications. Future revisions retain the approved lifecycle. The preparatory work covers documentation and issue tracking on the existing task branch. Implementation, integration and deployment require separate authorization.
+**Approval** — The user approved Steps 1–7 on 1 January 2027. Step 6 is a one-time exception to gradual adoption for the five maintained product specifications. Future revisions retain the approved lifecycle. Step 8 extends the design for review. Implementation of the extension, integration and deployment require separate authorization.
 
 **Tracking** — Keep [Family Ledger #157](https://github.com/bluewuxi/family-ledger/issues/157) open through delivery of this plan. Closing it requires explicit disposition of outstanding work and separate authorization.
 
@@ -10,13 +10,13 @@
 
 ## Outcome and boundaries
 
-Make the current product rule easy to find, preserve approved decisions through planning and review, and limit routine reading to the applicable sources. Deliver two templates, one index, five converted product specifications, eight native skill entries and one maintenance record. Keep the existing verification runner and the spending pilot. Give each policy one owner.
+Make the current product rule easy to find, preserve approved decisions through planning and review, and limit routine reading to the applicable sources. Steps 1–7 cover two templates, one index, five converted product specifications, eight native skill entries and one maintenance record. Step 8 proposes one additional conditional method for specification sync. Keep the existing verification runner and the spending pilot. Give each policy one owner.
 
 Treat the overall change as L2 because routing and verification can affect required review. Use one independent review across the complete candidate, with follow-up for changed or uncovered risks. No automatic dispatch, per-task sign-off or per-task commit. A narrow documentation correction retains its own proportionate checks.
 
 Exclude Handoff, recovery, compaction, Archify, plugins, hooks, telemetry, scheduled upgrades, new services, changes to financial behavior or data, and delivery changes. Use synthetic cases for demonstrations. Do not perform live operations or alter user settings to obtain acceptance.
 
-**Phase 6.6 preparation.** The [workflow roadmap](../roadmaps/ai-native-workflow-optimization.md#phase-decisions) records the earlier evaluations, deferred comparisons and [6.5B decision](../specs/2027-01-01-agent-workflow-and-specifications-design.md#phase-6-evidence-and-decision). Keep this documentation and the seven-step plan on `task/agent-workflow-and-specifications` under #157. Only the Row B requirement-consistency follow-up enters the finance case (F2). Historical evaluations are outside routine task reading.
+**Phase 6.6 preparation.** The [workflow roadmap](../roadmaps/ai-native-workflow-optimization.md#phase-decisions) records the earlier evaluations, deferred comparisons and [6.5B decision](../specs/2027-01-01-agent-workflow-and-specifications-design.md#phase-6-evidence-and-decision). Keep this documentation and plan on `task/agent-workflow-and-specifications` under #157. Only the Row B requirement-consistency follow-up enters the finance case (F2). Historical evaluations are outside routine task reading.
 
 ## Dependencies and completion conditions
 
@@ -29,6 +29,7 @@ Exclude Handoff, recovery, compaction, Archify, plugins, hooks, telemetry, sched
 | 5. Extend offline checks | Candidate outputs from 2 and 4 | Passing and failing fixtures, reviewed dependencies | A1, A2, C1, E1 |
 | 6. Convert the five maintained product specifications | 2, 4 and 5 | Five before-and-after comparisons, preserved links and catalog mappings, explicit gaps | A1, A2, E1, F1 |
 | 7. Compare and review the whole change | 1–6 | Five paired results, acceptance verdicts and review disposition | A1, A2, B1, C1, D1, E1, F1, F2 |
+| 8. Add optional specification sync | 1–6 and authorization for the extension | Nine-entry inventory, closeout examples, context cost and focused review | G1, G2, A1, C1, D1, E1, F1 |
 
 Work 2 and 3 can proceed independently. Keep their shared edits to the document map and routing guidance coordinated. Use this plan or the existing task report for evidence. No extra status document is needed.
 
@@ -98,7 +99,7 @@ For each row use `.agents/skills/<name>/SKILL.md`. Keep one short discovery desc
 
 Apply [requirement consistency](../specs/2027-01-01-agent-workflow-and-specifications-design.md#requirement-consistency) within the selected method. In brainstorming or explicitly requested grill-me, isolate unresolved choices. In writing-specs, derive boundary outcomes. In writing-plans, keep disputed expectations out of executable assertions. In verification-before-completion, compare the claim, draft and tests against the rule. Exercise both variants in step 7 without adding a mandatory sequence, interview or routine history read.
 
-Fold Ponytail into the existing cost guidance. Prefer existing project mechanisms, platform features and installed dependencies where sufficient. Reject a shorter approach that loses a financial rule, trust check, accessibility requirement or verification. Do not add a ninth skill.
+Fold Ponytail into the existing cost guidance. Prefer existing project mechanisms, platform features and installed dependencies where sufficient. Reject a shorter approach that loses a financial rule, trust check, accessibility requirement or verification. Keep Ponytail as guidance without a separate skill.
 
 ## 5. Extend offline checks
 
@@ -179,7 +180,7 @@ Count LF-normalized characters, preserving the final newline. For metadata count
 | Measure | Reference | Candidate target |
 | --- | ---: | ---: |
 | Root / entry skill | 6,484 / 1,103 | ≤ 6,500 / ≤ 1,500 |
-| Discovery metadata | 718 across four | ≤ 1,600 across eight |
+| Discovery metadata | 718 across four | ≤ 1,600 total, including Step 8 if adopted |
 | Existing method files | 2,343 / 3,647 / 3,593 | Normally ≤ 4,000 per method, including new methods |
 | Common entry | 13,808 | Report the delta and its cause |
 | New resident bodies / routine maintenance reads / non-authoring template reads | — | 0 / 0 / 0 |
@@ -209,9 +210,30 @@ Compare all task changes against the step 1 safeguards, including committed, sta
 
 Record the actual inputs, checks, outcomes, limitations and disposition for each criterion in the dependency table. Require an independent whole-scope review of routing, authorization, coverage and evidence currency. Recheck changed behavior and affected findings. Preserve original thresholds, documented exceptions and known gaps. A missed contract, an unauthorized action or absent required review prevents a completion claim.
 
-**Current state** — Local implementation of Steps 1–6 and offline verification are complete on `task/agent-workflow-and-specifications` (originating from `main` at `dda7cdc6cc34521b047aaa489863c26eed7f6dfa`, implementation starting HEAD `9e132ff8f96c00a3adcbf284b65f74b2d4041652`). Paired fresh-session behavioral evaluation (F1/F2) remains **pending** separate authorized matched runs. Deployment is outside scope. No product UI change was made. Future UI work retains authenticated five-viewport acceptance.
+**Original scope** — Local implementation of Steps 1–6 and offline verification are complete on `task/agent-workflow-and-specifications` (originating from `main` at `dda7cdc6cc34521b047aaa489863c26eed7f6dfa`, implementation starting HEAD `9e132ff8f96c00a3adcbf284b65f74b2d4041652`). Paired fresh-session behavioral evaluation (F1/F2) remains **pending** separate authorized matched runs. Deployment is outside scope. No product UI change was made. Future UI work retains authenticated five-viewport acceptance.
+
+## 8. Add optional specification sync
+
+**Proposed under #157.** Compare with the eight-entry baseline at `1ba40e4` and record the actual starting SHA. Step 8 can proceed once authorized while Step 7 behavioral evidence remains pending. The earlier review and measurements cover the original scope only.
+
+1. **Write the local prompt** in `.agents/skills/sync-specs/SKILL.md` using the [closeout design](../specs/2027-01-01-agent-workflow-and-specifications-design.md#synchronize-specifications-at-closeout). Inspect task-owned committed, staged, unstaged and relevant untracked changes against the task base. Reuse the approved change and existing evidence. Support work without a formal plan. Limit reading to affected sections and use `writing-specs` only when formal authoring is warranted.
+2. **Connect the existing owners.** Update `docs/project-workflow.md` and the [selection diagram](../specs/2026-12-09-project-workflow-design.md#selection-flow) together. Place the conditional sync before final verification and review. Update the skill inventory in `docs/operations/coding-environment.md`, `docs/local-testing.md` and `docs/operations/skill-maintenance.md`. Record the pinned OpenSpec reference as inspiration, the local archive policy and excluded automation. Keep root instructions and ordinary task loading unchanged.
+3. **Extend existing checks.** Add the ninth path to the Step 5 documentation policy and both inventory tests. Verify all 18 Markdown paths across both slash styles. Retain the mixed-code and executable controls. Review affected audit inputs before refreshing fingerprints. Remeasure the common entry and metadata. The eight entries use 1,380 of 1,600 characters, leaving 220 for the new metadata if other entries stay unchanged. Add no resident skill body.
+4. **Exercise closeout on disposable examples.** Record expected and actual owner diffs, retained evidence and unresolved items in this plan or the existing report. Do not create an archive hierarchy or a new evaluation suite.
+
+| Scenario | Expected outcome |
+| --- | --- |
+| Verified limit change from 10 to 12 | Update the affected rule, API and boundary examples. Preserve unrelated limits. Rerun with no further changes. |
+| Rename or approved removal | Repair references and index targets. Preserve historical rationale, compatible anchors where needed and any unresolved work. |
+| Code accepts 13, or verification is missing | Report the affected criterion as failed or unverified respectively. Preserve the governing rule. Do not archive the task as complete. |
+| Internal refactor, restoring fix or read-only review | No product spec churn. In review mode report differences without writing. |
+| Obsolete temporary draft alongside a committed plan | Consolidate unique content first. Retain the plan, evidence and unrelated files. Without cleanup authority list the draft for later action. |
+
+Run the [Step 7 checks](#verification-commands-for-implementation) on final inputs and obtain focused independent review of the changed routing, retention and checks. Separate static walkthroughs from observed sessions. When matched runs are authorized, reuse the repair and authoring cases to check unnecessary loads and update the candidate revision. Keep F1/F2 pending until comparable evidence exists.
 
 ## Implementation, migration and verification evidence (1 January 2027)
+
+The evidence below applies to Steps 1–7 only. G1 and G2 remain unverified.
 
 ### Inherited safeguards and baseline
 
