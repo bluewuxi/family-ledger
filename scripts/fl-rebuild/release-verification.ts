@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { fixtureExpectations, fixtureProbe, fixtureStack, fixtureTarget } from "./fixtures";
 import { verifyBoundTarget, type BoundExpectations } from "./target";
 import { releaseNewTestCode, type CodeReleaseDependencies } from "./delivery";
+import { PhaseTimer, computeCriticalPathMs } from "./timing";
 import { assertManifest, parseTemplate, type JsonObject, canonical, sha256, encodeState, decodeState, assertCodeOnlyChanges } from "../deployment-policy";
 import { prepareBaseline, assertRuntimePreview, runtimeTemplate, testFunctions, readFunctions,
   assertTestCodeRole, assertInstalledDelivery, assertRuntimeWindow, withRuntimeLock, registerVerifiedBaseline } from "./test-infrastructure";
@@ -38,8 +39,74 @@ export async function verifyReleaseCorrections(): Promise<void> {
   await assert.rejects(() => verifyBoundTarget({ ...target, domainMode: "generated" }, expectations, probe, "code-release"));
   let unlocked = false;
   const dependencies = { authorize: async () => {}, assertHeadCurrent: async () => {}, manifests: async () => ({ migrations: {}, infrastructure: {}, delivery: {} }), approvals: async () => ({ migrations: {}, infrastructure: {}, delivery: {} }), lock: async () => async () => { unlocked = true; }, liveTemplate: async () => ({ Resources: {} }), package: async () => ({ Resources: {} }), preview: async () => ({ id: "fixture", changes: [] }), execute: async () => { throw new Error("Synthetic lost execution response"); }, assertLiveEquivalent: async () => {}, assertQuiescent: async () => { throw new Error("Synthetic active/unknown stack"); }, publishAndVerify: async () => ({ status: "accepted", commit: "a".repeat(40), digest: "b".repeat(64) }), save: async () => {} } satisfies CodeReleaseDependencies;
-  await assert.rejects(() => releaseNewTestCode(proof, dependencies));
+  let tick = 1_700_000_000_000;
+  const failureTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 100));
+  await assert.rejects(() => releaseNewTestCode(proof, {
+    ...dependencies,
+    execute: async () => { throw new Error("arn:aws:iam::123456789012:role/secret token=private-leak"); },
+    save: async (kind, ev) => { if (kind === "status" && ev.status === "failed") throw new Error("Synthetic status-write outage"); },
+  }, failureTimer));
   assert.equal(unlocked, false, "Unknown normal-release outcome must retain the owner lock");
+  const failureSummary = failureTimer.summary();
+  assert.equal(failureSummary.firstFailingPhase, "execution", "First failure must be preserved through status-write and cleanup failures");
+  assert.equal(failureSummary.reasonCode, "execution-failed");
+  assert.equal(failureSummary.lockState, "retained-uncertain");
+  assert.match(failureSummary.nextAction, /reconcile/i);
+  assert(!/123456789012|private-leak|arn:aws/.test(JSON.stringify(failureSummary)), "Sanitized timing summary must never leak raw provider errors");
+  assert.equal(computeCriticalPathMs([{ startMs: 0, endMs: 100 }, { startMs: 50, endMs: 150 }, { startMs: 200, endMs: 250 }]), 200, "Overlapping intervals must be counted once");
+
+  const successTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  await releaseNewTestCode(proof, {
+    ...dependencies,
+    execute: async () => {},
+    assertQuiescent: async () => {},
+  }, successTimer);
+  const successSummary = successTimer.summary();
+  assert.equal(successSummary.firstFailingPhase, null);
+  assert.equal(successSummary.reasonCode, "ok");
+  assert.equal(successSummary.lockState, "released");
+  assert(successSummary.criticalPathMs > 0);
+
+  // H2 regression 1: lock acquisition fails after parameter creation (uncertain ownership must not report not-acquired).
+  const lockFailTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  await assert.rejects(() => releaseNewTestCode(proof, {
+    ...dependencies,
+    lock: async () => { throw new Error("Synthetic ownership readback failure after PutParameter"); },
+  }, lockFailTimer));
+  const lockFailSummary = lockFailTimer.summary();
+  assert.equal(lockFailSummary.firstFailingPhase, "lock-wait");
+  assert.equal(lockFailSummary.reasonCode, "lock-failed");
+  assert.equal(lockFailSummary.lockState, "retained-uncertain", "Failed lock acquisition must report uncertain lock ownership");
+  assert.match(lockFailSummary.nextAction, /reconcile/i);
+
+  // H2 regression 2: release succeeds, but unlock fails (must report lock-release failure and uncertain lock, never ok/none).
+  const unlockFailTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  await assert.rejects(() => releaseNewTestCode(proof, {
+    ...dependencies,
+    lock: async () => async () => { throw new Error("Synthetic DeleteParameter failure"); },
+    execute: async () => {},
+    assertQuiescent: async () => {},
+  }, unlockFailTimer));
+  const unlockFailSummary = unlockFailTimer.summary();
+  assert.equal(unlockFailSummary.firstFailingPhase, "lock-release");
+  assert.equal(unlockFailSummary.reasonCode, "lock-release-failed");
+  assert.equal(unlockFailSummary.lockState, "retained-uncertain", "Failed unlock after publication must report uncertain lock ownership");
+  assert.match(unlockFailSummary.nextAction, /reconcile/i);
+
+  // Follow-up regression: malformed approval decoding during setup + unhandled exception fallback cannot report firstFailure=none/reason=ok.
+  const malformedTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  await assert.rejects(() => malformedTimer.run("setup", async () => { decodeState("not-valid-encoded-approval"); }));
+  const malformedSummary = malformedTimer.summary();
+  assert.equal(malformedSummary.firstFailingPhase, "setup");
+  assert.equal(malformedSummary.reasonCode, "setup-failed");
+  assert.equal(malformedSummary.lockState, "not-acquired");
+
+  const unhandledTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  unhandledTimer.recordUnhandledFailure("setup", new Error("arn:aws:ssm::123456789012:parameter/secret"));
+  const unhandledSummary = unhandledTimer.summary();
+  assert.equal(unhandledSummary.firstFailingPhase, "setup");
+  assert.equal(unhandledSummary.reasonCode, "setup-failed");
+  assert(!/123456789012|parameter\/secret/.test(JSON.stringify(unhandledSummary)));
   const backend = await import("./release-backend").catch(() => null);
   assert(backend, "A correlated normal-release backend adapter is required");
   const directory = await mkdtemp(join(tmpdir(), "fl-release-"));
@@ -144,6 +211,58 @@ async function verifyTestRuntime() {
   const alteredToken = structuredClone(next);
   (alteredToken.Resources as Record<string, { Properties: JsonObject }>).ProjectLogRetention.Properties.ServiceToken = "arn:aws:lambda:ap-southeast-2:000000000000:function:foreign";
   assert.throws(() => assertRuntimePreview(withLogRetention, logRetentionIds, alteredToken));
+
+  // Full #173 twelve-change preview: 6 Lambda Runtime updates + 5 Schedule Target reevaluations + 1 ProjectLogRetention ServiceToken reevaluation.
+  const scheduleEntries = Object.entries(next.Resources as Record<string, { Type: string; Properties: { Target?: { Arn?: { "Fn::GetAtt"?: [string, string] } } } }>)
+    .filter(([, r]) => r.Type === "AWS::Scheduler::Schedule");
+  assert.equal(scheduleEntries.length, 5, "Template must define the five expected EventBridge schedules");
+  const twelveIdentities: Record<string, string> = { ...logRetentionIds };
+  const scheduleChanges = scheduleEntries.map(([logicalId, resource]) => {
+    const fnId = resource.Properties.Target?.Arn?.["Fn::GetAtt"]?.[0];
+    assert(fnId, `Schedule ${logicalId} must reference its target Lambda ARN`);
+    twelveIdentities[logicalId] = `fl-test-schedule-${logicalId}`;
+    return {
+      ResourceChange: {
+        LogicalResourceId: logicalId,
+        PhysicalResourceId: twelveIdentities[logicalId],
+        ResourceType: "AWS::Scheduler::Schedule",
+        Action: "Modify",
+        Replacement: "False",
+        Scope: ["Properties"],
+        Details: [{
+          ChangeSource: "ResourceAttribute",
+          Evaluation: "Dynamic",
+          CausingEntity: `${fnId}.Arn`,
+          Target: { Attribute: "Properties", Name: "Target", RequiresRecreation: "Never" },
+        }],
+      },
+    };
+  });
+  const twelveChanges = [...withLogRetention, ...scheduleChanges];
+  assert.equal(twelveChanges.length, 12);
+  assertRuntimePreview(twelveChanges, twelveIdentities, next);
+  for (const mutate of [
+    (x: typeof twelveChanges) => { x[x.length - 1].ResourceChange.Replacement = "Conditional"; },
+    (x: typeof twelveChanges) => { x[x.length - 1].ResourceChange.PhysicalResourceId = "foreign-schedule"; },
+    (x: typeof twelveChanges) => { (x[x.length - 1].ResourceChange.Details[0] as { CausingEntity?: string }).CausingEntity = "ApiFunction.Arn"; },
+    (x: typeof twelveChanges) => {
+      x.push({
+        ResourceChange: {
+          LogicalResourceId: "UnexpectedAddedResource",
+          PhysicalResourceId: "extra",
+          ResourceType: "AWS::S3::Bucket",
+          Action: "Add",
+          Replacement: "False",
+          Scope: ["Properties"],
+          Details: [{ ChangeSource: "DirectModification", Evaluation: "Static", Target: { Attribute: "Properties", Name: "BucketName", RequiresRecreation: "Never" } }],
+        },
+      });
+    },
+  ]) {
+    const copy = structuredClone(twelveChanges);
+    mutate(copy);
+    assert.throws(() => assertRuntimePreview(copy, twelveIdentities, next));
+  }
   const reference = structuredClone(changes);
   reference.find(c=>c.ResourceChange.LogicalResourceId==="ApiFunction")!.ResourceChange.Details.push({
     ...{CausingEntity:"UpdatePricesFunction"}, ChangeSource:"ResourceReference",Evaluation:"Dynamic",

@@ -1,6 +1,31 @@
 name: Deploy isolated FL TEST
 on:
-  workflow_call: null
+  workflow_call:
+    inputs:
+      validated_sha:
+        type: string
+        required: false
+        default: ''
+      validated_run_id:
+        type: string
+        required: false
+        default: ''
+      validated_attempt:
+        type: string
+        required: false
+        default: ''
+      validation_mode:
+        type: string
+        required: false
+        default: ''
+      policy_revision:
+        type: string
+        required: false
+        default: ''
+      completed_checks:
+        type: string
+        required: false
+        default: ''
   workflow_dispatch: null
 permissions:
   contents: read
@@ -26,8 +51,27 @@ jobs:
         env:
           CI_SKIP_PREFLIGHT: 'true'
         run: node --experimental-strip-types scripts/verification/ci-cli.ts auto
+      - id: reject_unknown_event
+        name: Reject unsupported release event
+        if: github.event_name != 'push' && github.event_name != 'workflow_dispatch'
+        run: |
+          echo "Unsupported TEST release event." >&2
+          exit 1
+      - id: verify_caller
+        name: Verify CI validation evidence before release
+        if: github.event_name == 'push' && steps.selection.outputs.deployment != 'skip'
+        env:
+          FL_TEST_AUTO_DEPLOY_ENABLED: ${{ vars.FL_TEST_AUTO_DEPLOY_ENABLED }}
+          INDEPENDENT_DEPLOYMENT: ${{ steps.selection.outputs.deployment }}
+          VALIDATED_SHA: ${{ inputs.validated_sha }}
+          VALIDATED_RUN_ID: ${{ inputs.validated_run_id }}
+          VALIDATED_ATTEMPT: ${{ inputs.validated_attempt }}
+          VALIDATION_MODE: ${{ inputs.validation_mode }}
+          POLICY_REVISION: ${{ inputs.policy_revision }}
+          COMPLETED_CHECKS: ${{ inputs.completed_checks }}
+        run: node --experimental-strip-types scripts/verification/ci-cli.ts verify-test-evidence
       - uses: ./.github/actions/validate
-        if: steps.selection.outputs.mode != 'documentation'
+        if: github.event_name == 'workflow_dispatch'
   prepare:
     needs: validate
     if: needs.validate.outputs.deployment != 'skip' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && github.event_name == 'push'
@@ -61,6 +105,14 @@ jobs:
       FL_EXPECTATIONS_FILE: .local/fl-rebuild/ci-expectations.json
     steps:
       - *a1
+      - name: Reject superseded TEST head before setup
+        if: github.event_name == 'push'
+        run: |
+          latest="$(git ls-remote origin refs/heads/test | awk '{print $1}')"
+          if [[ ! "$latest" =~ ^[0-9a-f]{40}$ || "$latest" != "$GITHUB_SHA" ]]; then
+            echo "TEST release superseded before publisher setup." >&2
+            exit 1
+          fi
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with:
           version: 9.15.4
@@ -75,7 +127,7 @@ jobs:
           version: 1.176.0
           use-installer: true
       - name: Build exact release artifacts
-        run: corepack pnpm build
+        run: corepack pnpm --filter @family-ledger/shared build && corepack pnpm --filter @family-ledger/web build
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
         with:
           role-to-assume: ${{ vars.FL_AWS_ROLE_ARN }}

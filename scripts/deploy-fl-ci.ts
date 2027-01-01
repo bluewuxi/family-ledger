@@ -16,27 +16,56 @@ import { createProvisioningDependencies } from "./fl-rebuild/aws";
 import { publishNewWeb, verifySvgContentType, webContentType } from "./fl-rebuild/publish-web";
 import { buildLambdaArtifacts } from "./deployment-build";
 import { canonical, decodeState, parseTemplate, sha256, type JsonObject } from "./deployment-policy";
+import { PhaseTimer, type SanitizedTimingSummary } from "./fl-rebuild/timing";
 
 const exec = promisify(execFile);
-export async function deployFlCi(environment: "test" | "prod", env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  assertDeliveryEvent(env, environment);
-  const required = (key: string) => { if (!env[key]) throw new Error("Missing protected new-delivery configuration."); return env[key]!; };
-  const inputs = await readOperatorInputs(required("FL_TARGET_FILE"), required("FL_EXPECTATIONS_FILE"));
-  assertDeliveryTarget(inputs.target, inputs.expectations, environment);
-  const commit = (await exec("git", ["rev-parse", "HEAD"], { windowsHide: true })).stdout.trim();
-  if (commit !== required("GITHUB_SHA") || (await exec("git", ["status", "--porcelain"], { windowsHide: true })).stdout.trim()) throw new Error("Release requires the clean exact triggering commit.");
-  const expectations = environment === "prod" ? { ...inputs.expectations, sourceCommit: commit } : inputs.expectations;
-  const aws = createAwsCommand(inputs.target.appRegion, true);
-  // Operator-only approval is bound to one exact TEST commit. CI never changes concurrency.
-  const initialApproval = environment === "test"
-    ? (await aws<{ Parameter: { Value: string } }>("ssm", "get-parameter", ["--name", "/fl/test/delivery/approvals/infrastructure"])).Parameter.Value
+export async function deployFlCi(
+  environment: "test" | "prod",
+  env: NodeJS.ProcessEnv = process.env,
+  onTimingSummary?: (summary: SanitizedTimingSummary) => void,
+): Promise<void> {
+  const timer = environment === "test"
+    ? new PhaseTimer({ runId: env.GITHUB_RUN_ID ?? "", attempt: env.GITHUB_RUN_ATTEMPT ?? "", sha: env.GITHUB_SHA ?? "" })
     : undefined;
-  const maintenance = initialApproval !== undefined && decodeState<{ heldCommit?: string }>(initialApproval).heldCommit === commit;
+  try {
+    await deployFlCiInner(environment, env, timer);
+  } catch (error) {
+    timer?.recordUnhandledFailure("setup", error);
+    throw error;
+  } finally {
+    if (timer) {
+      const summary = timer.summary();
+      onTimingSummary?.(summary);
+      if (env.GITHUB_STEP_SUMMARY) {
+        const line = `TEST publisher timing (run=${summary.runId} attempt=${summary.attempt} sha=${summary.sha} criticalPathMs=${summary.criticalPathMs} lockState=${summary.lockState} firstFailure=${summary.firstFailingPhase ?? "none"} reason=${summary.reasonCode}): ${summary.phases.map(p => `${p.phase}=${p.outcome}(${p.durationMs}ms)`).join(" ")}\n`;
+        await appendFile(env.GITHUB_STEP_SUMMARY, line).catch(() => {});
+      }
+    }
+  }
+}
+async function deployFlCiInner(environment: "test" | "prod", env: NodeJS.ProcessEnv, timer?: PhaseTimer): Promise<void> {
+  const setup = async () => {
+    assertDeliveryEvent(env, environment);
+    const required = (key: string) => { if (!env[key]) throw new Error("Missing protected new-delivery configuration."); return env[key]!; };
+    const inputs = await readOperatorInputs(required("FL_TARGET_FILE"), required("FL_EXPECTATIONS_FILE"));
+    assertDeliveryTarget(inputs.target, inputs.expectations, environment);
+    const commit = (await exec("git", ["rev-parse", "HEAD"], { windowsHide: true })).stdout.trim();
+    if (commit !== required("GITHUB_SHA") || (await exec("git", ["status", "--porcelain"], { windowsHide: true })).stdout.trim()) throw new Error("Release requires the clean exact triggering commit.");
+    const expectations = environment === "prod" ? { ...inputs.expectations, sourceCommit: commit } : inputs.expectations;
+    const aws = createAwsCommand(inputs.target.appRegion, true);
+    // Operator-only approval is bound to one exact TEST commit. CI never changes concurrency.
+    const initialApproval = environment === "test"
+      ? (await aws<{ Parameter: { Value: string } }>("ssm", "get-parameter", ["--name", "/fl/test/delivery/approvals/infrastructure"])).Parameter.Value
+      : undefined;
+    const maintenance = initialApproval !== undefined && decodeState<{ heldCommit?: string }>(initialApproval).heldCommit === commit;
+    return { required, inputs, commit, expectations, aws, initialApproval, maintenance };
+  };
+  const { required, inputs, commit, expectations, aws, initialApproval, maintenance } = await (timer ? timer.run("setup", setup) : setup());
   let apiReleased = false;
   const verify = () => environment === "prod"
     ? verifyProdCodeRelease(inputs.target, expectations as BoundExpectations, createTargetProbe(inputs.target, aws))
     : verifyBoundTarget(inputs.target, expectations as BoundExpectations, createTargetProbe(inputs.target, aws, maintenance ? (apiReleased ? "jobs" : "all") : undefined), "code-release");
-  const proof = await verify();
+  const proof = await (timer ? timer.run("live-validation", verify) : verify());
   const context = verifiedContext(proof), app = context.stacks.find(s => s.name === `fl-${environment}`)!, delivery = context.stacks.find(s => s.name === `fl-${environment}-delivery`)!;
 
   const state = createStateTransport(proof), paths = deploymentPaths(proof);
@@ -131,27 +160,43 @@ export async function deployFlCi(environment: "test" | "prod", env: NodeJS.Proce
       const evidence = await publishNewWeb(runtime, { commit, files }, { kind: "live", target: proof }, {
         authorize,
         async upload(bucket, key, bytes) {
-          const file = resolve(directory, "public-upload");
-          await writeFile(file, bytes);
-          const cache = key.startsWith("assets/") ? "public,max-age=31536000,immutable" : "no-cache";
-          await aws("s3api", "put-object", ["--bucket", bucket, "--key", key, "--body", file, "--cache-control", cache, "--content-type", webContentType(key)]);
+          const run = async () => {
+            const file = resolve(directory, "public-upload");
+            await writeFile(file, bytes);
+            const cache = key.startsWith("assets/") ? "public,max-age=31536000,immutable" : "no-cache";
+            await aws("s3api", "put-object", ["--bucket", bucket, "--key", key, "--body", file, "--cache-control", cache, "--content-type", webContentType(key)]);
+          };
+          await (timer ? timer.run("web-upload", run) : run());
         },
         async invalidateAndWait(distribution) {
-          const id = (await aws<{ Invalidation: { Id: string } }>("cloudfront", "create-invalidation", ["--distribution-id", distribution, "--paths", "/index.html", "/config.json", "/flags/*"])).Invalidation.Id;
-          await aws("cloudfront", "wait", ["invalidation-completed", "--distribution-id", distribution, "--id", id]);
+          const run = async () => {
+            const id = (await aws<{ Invalidation: { Id: string } }>("cloudfront", "create-invalidation", ["--distribution-id", distribution, "--paths", "/index.html", "/config.json", "/flags/*"])).Invalidation.Id;
+            await aws("cloudfront", "wait", ["invalidation-completed", "--distribution-id", distribution, "--id", id]);
+          };
+          await (timer ? timer.run("web-invalidation", run) : run());
         },
         async verifyStatic(input) {
-          for (const [key, bytes] of Object.entries(input.files)) {
-            const response = await fetch(`${input.web}/${key}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
-            if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== sha256(Buffer.from(bytes))) throw new Error("New web static artifact verification failed.");
-            verifySvgContentType(key, response.headers.get("content-type"));
-          }
+          const run = async () => {
+            for (const [key, bytes] of Object.entries(input.files)) {
+              const response = await fetch(`${input.web}/${key}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+              if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== sha256(Buffer.from(bytes))) throw new Error("New web static artifact verification failed.");
+              verifySvgContentType(key, response.headers.get("content-type"));
+            }
+          };
+          await (timer ? timer.run("web-verify-static", run) : run());
         },
-        async verifyRuntime(api) { await waitForTestApi(); const response = await fetch(`${api}/health`, { signal: AbortSignal.timeout(30_000) }), body = await response.json() as { success?: boolean; data?: { status?: string } }; if (!response.ok || body.success !== true || body.data?.status !== "ok" || (await fetch(`${api}/dashboard`, { signal: AbortSignal.timeout(30_000) })).status !== 401) throw new Error("New runtime checks failed."); }
+        async verifyRuntime(api) {
+          const run = async () => {
+            await waitForTestApi();
+            const response = await fetch(`${api}/health`, { signal: AbortSignal.timeout(30_000) }), body = await response.json() as { success?: boolean; data?: { status?: string } };
+            if (!response.ok || body.success !== true || body.data?.status !== "ok" || (await fetch(`${api}/dashboard`, { signal: AbortSignal.timeout(30_000) })).status !== 401) throw new Error("New runtime checks failed.");
+          };
+          await (timer ? timer.run("web-verify-runtime", run) : run());
+        }
       });
       if (evidence.status !== "accepted") throw new Error("Live release acceptance is incomplete.");
       return { ...evidence, status: "accepted" };
     },
     async save(kind, evidence) { await putReleaseState(proof, state, kind, JSON.stringify(evidence)); }
-  });
+  }, timer);
 }

@@ -35,7 +35,7 @@ Both `main` and `test` CI workflows (`.github/workflows/ci.yml`) route `refs/hea
 
 ## Automatic TEST delivery
 
-The [staged TEST runtime workflow](test-auto-deployment.md#staged-test-runtime-preparation) has no active caller until its trusted revision and TEST permissions are installed. The PROD procedure remains unchanged.
+The pinned [TEST runtime preparation workflow](test-auto-deployment.md#staged-test-runtime-preparation) is active for automatic `test` pushes (qualified in the [#173 receipt](releases/2026-12-31-test-runtime-node26.md)). Automatic `test` pushes validate once in `ci.yml / build` using the TEST-only fast-feedback lane and verify caller/check evidence in `deploy-fl-test.yml` before `prepare` and `deploy`. The PROD procedure remains separate and unchanged.
 
 Routine `test` pushes use the branch-specific isolated TEST pipeline above, subject to its configured gates. See [TEST automatic deployment](test-auto-deployment.md) and the [isolated deployment runbook](operations/fl-test-rebuild.md#failure-recovery-and-later-transitions) for release qualification and independent changes. Do not duplicate a running workflow with a local deployment or use retired legacy bootstrap/register commands for the new target. Historical release evidence and one-time procedures are maintained in [historical TEST releases](releases/test-release-history.md); they do not bypass current release gates. PROD uses the enabled and accepted [main-only automatic route](prod-auto-deployment.md) under separate `main` promotion authority.
 
