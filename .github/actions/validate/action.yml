@@ -32,9 +32,11 @@ runs:
   using: composite
   steps:
     - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      id: pnpm_setup
       with:
         version: 9.15.4
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      id: node_setup
       with:
         node-version: 26
         check-latest: true
@@ -153,6 +155,8 @@ runs:
       shell: bash
       if: always() && inputs.test_fast_feedback == 'true'
       env:
+        OUTCOME_PNPM: ${{ steps.pnpm_setup.outcome }}
+        OUTCOME_NODE: ${{ steps.node_setup.outcome }}
         TIMING_PHASES_FILE: .local/ci-timing/phases.jsonl
         RUNNER_REPORT_FILES: .local/ci-timing/preflight.json,.local/ci-timing/checks.json
         OUTCOME_INSTALL: ${{ steps.install.outcome }}
@@ -163,4 +167,11 @@ runs:
         OUTCOME_DOCS_TESTS: ${{ steps.docs_tests.outcome }}
         OUTCOME_CHECKS: ${{ steps.checks.outcome }}
         OUTCOME_EVIDENCE: ${{ steps.evidence.outcome }}
-      run: node --experimental-strip-types scripts/verification/ci-cli.ts summarize-ci-timing
+      run: |
+        if [[ "$OUTCOME_PNPM" != success || "$OUTCOME_NODE" != success ]]; then
+          first=pnpm-setup
+          if [[ "$OUTCOME_PNPM" == success ]]; then first=node-setup; fi
+          echo "TEST job=$GITHUB_JOB run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT sha=$GITHUB_SHA pnpm=$OUTCOME_PNPM node=$OUTCOME_NODE firstFailure=$first. Inspect tool setup and runner availability." | tee -a "$GITHUB_STEP_SUMMARY"
+        else
+          node --experimental-strip-types scripts/verification/ci-cli.ts summarize-ci-timing
+        fi

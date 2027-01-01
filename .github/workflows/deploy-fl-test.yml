@@ -38,11 +38,13 @@ jobs:
       deployment: ${{ steps.selection.outputs.deployment }}
     steps:
       - &a1
+        id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        id: node_setup
         with:
           node-version: 26
           check-latest: true
@@ -72,6 +74,31 @@ jobs:
         run: node --experimental-strip-types scripts/verification/ci-cli.ts verify-test-evidence
       - uses: ./.github/actions/validate
         if: github.event_name == 'workflow_dispatch'
+      - name: Report early TEST steps
+        id: early_summary
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
+        shell: bash
+        env:
+          RESULTS: >-
+            checkout=${{ steps.checkout.outcome }}
+            node-setup=${{ steps.node_setup.outcome }}
+            selection=${{ steps.selection.outcome }}
+            verify-caller=${{ steps.verify_caller.outcome }}
+        run: &early_report |
+          first=none
+          for pair in $RESULTS; do
+            phase=${pair%=*}
+            case "${pair#*=}" in
+              failure|cancelled) if [[ $first == none ]]; then first="$phase-${pair#*=}"; fi ;;
+              skipped|success) ;;
+              *) pair="$phase=unobserved" ;;
+            esac
+            printf '%s ' "$pair" >> "$GITHUB_STEP_SUMMARY"
+          done
+          printf 'scope=setup job=%s run=%s attempt=%s sha=%s firstSetupFailure=%s (durations in Actions steps)\n' "$GITHUB_JOB" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$first" >> "$GITHUB_STEP_SUMMARY"
+          if [[ $first != none ]]; then
+            echo "TEST setup stopped: $first. Inspect the named step and its prerequisites before retrying." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
   prepare:
     needs: validate
     if: needs.validate.outputs.deployment != 'skip' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true' && github.event_name == 'push'
@@ -106,6 +133,7 @@ jobs:
     steps:
       - *a1
       - name: Reject superseded TEST head before setup
+        id: head_check
         if: github.event_name == 'push'
         run: |
           latest="$(git ls-remote origin refs/heads/test | awk '{print $1}')"
@@ -114,29 +142,63 @@ jobs:
             exit 1
           fi
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        id: pnpm_setup
         with:
           version: 9.15.4
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        id: node_setup
         with:
           node-version: 26
           check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        id: install
       - uses: aws-actions/setup-sam@341eee193f458fa5aae5d52c94b0c5cf3a1c5a52
+        id: sam_setup
         with:
           version: 1.176.0
           use-installer: true
       - name: Build exact release artifacts
+        id: release_build
         run: corepack pnpm --filter @family-ledger/shared build && corepack pnpm --filter @family-ledger/web build
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        id: credentials
         with:
           role-to-assume: ${{ vars.FL_AWS_ROLE_ARN }}
           aws-region: ${{ vars.FL_AWS_REGION }}
           mask-aws-account-id: true
           role-session-name: fl-test-${{ github.run_id }}
       - name: Load protected new-target metadata
-        run: node -e 'const fs=require("fs");fs.mkdirSync(".local/fl-rebuild",{recursive:true});for(const [key,path] of
-          [["FL_TARGET_JSON",process.env.FL_TARGET_FILE],["FL_EXPECTATIONS_JSON",process.env.FL_EXPECTATIONS_FILE]]){const
-          value=JSON.parse(process.env[key]);fs.writeFileSync(path,JSON.stringify(value));}'
+        id: metadata
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+          try {
+            fs.mkdirSync(".local/fl-rebuild", { recursive: true });
+            for (const key of ["FL_TARGET", "FL_EXPECTATIONS"]) {
+              const value = JSON.parse(process.env[key + "_JSON"]);
+              fs.writeFileSync(process.env[key + "_FILE"], JSON.stringify(value));
+            }
+          } catch {
+            console.error("Invalid protected TEST metadata");
+            process.exit(1);
+          }
+          NODE
+      - name: Report early TEST steps
+        id: early_summary
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'
+        shell: bash
+        env:
+          RESULTS: >-
+            checkout=${{ steps.checkout.outcome }}
+            head-check=${{ steps.head_check.outcome }}
+            pnpm-setup=${{ steps.pnpm_setup.outcome }}
+            node-setup=${{ steps.node_setup.outcome }}
+            install=${{ steps.install.outcome }}
+            sam-setup=${{ steps.sam_setup.outcome }}
+            release-build=${{ steps.release_build.outcome }}
+            credentials=${{ steps.credentials.outcome }}
+            metadata=${{ steps.metadata.outcome }}
+        run: *early_report
       - name: Publish the verified bound new TEST commit
         run: corepack pnpm deploy:fl-test-ci

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { verificationOnly, verificationEdits } from './fl-rebuild/test-publication';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -74,7 +76,8 @@ assert.equal(evidenceStep.run, 'node --experimental-strip-types scripts/verifica
 assert.equal(evidenceStep.env?.RUNNER_REPORT_FILES, '.local/ci-timing/preflight.json,.local/ci-timing/checks.json');
 const timingSummaryStep = steps.find(s => s.id === 'timing_summary'); assert(timingSummaryStep);
 assert.equal(timingSummaryStep.if, "always() && inputs.test_fast_feedback == 'true'");
-assert.equal(timingSummaryStep.run, 'node --experimental-strip-types scripts/verification/ci-cli.ts summarize-ci-timing');
+assert(timingSummaryStep.run?.includes('node --experimental-strip-types scripts/verification/ci-cli.ts summarize-ci-timing'));
+assert(timingSummaryStep.run?.includes('OUTCOME_PNPM') && timingSummaryStep.run.includes('OUTCOME_NODE'));
 assert.equal(timingSummaryStep.env?.RUNNER_REPORT_FILES, '.local/ci-timing/preflight.json,.local/ci-timing/checks.json');
 for (const outputName of ['validated_sha', 'validated_run_id', 'validated_attempt', 'validation_mode', 'policy_revision', 'completed_checks']) {
   assert.equal(action.outputs?.[outputName]?.value, `\${{ steps.evidence.outputs.${outputName} }}`);
@@ -114,6 +117,43 @@ assert.equal(
   "needs.build.result == 'success' && needs.build.outputs.deployment == 'required' && github.event_name == 'push' && github.ref == 'refs/heads/test' && vars.FL_TEST_AUTO_DEPLOY_ENABLED == 'true'",
 );
 const testValidateSteps = publisher.jobs.validate.steps as { id?: string; if?: string; run?: string; uses?: string; with?: Record<string, string> }[];
+for (const [job, phases] of [
+  [ci.jobs.build, ['checkout', 'node_setup', 'selection']],
+  [publisher.jobs.validate, ['checkout', 'node_setup', 'selection', 'verify_caller']],
+  [publisher.jobs.deploy, ['checkout', 'head_check', 'pnpm_setup', 'node_setup', 'install', 'sam_setup', 'release_build', 'credentials', 'metadata']],
+] as const) {
+  const ids = job.steps.map((s: { id?: string }) => s.id);
+  const summary = job.steps[ids.indexOf('early_summary')];
+  assert(summary.if.includes('always()') && summary.if.includes('refs/heads/test'));
+  assert.equal(summary.shell, 'bash');
+  assert(summary.run.includes('scope=setup') && summary.run.includes('firstSetupFailure='));
+  assert(!summary.run.includes('firstFailure='), 'Setup must never claim job-wide success');
+  assert(summary.run.includes('failure|cancelled') && summary.run.includes('first == none'));
+  assert(!/\b(node|pnpm|git)\b/.test(summary.run));
+  assert.deepEqual(Object.keys(summary.env), ['RESULTS']);
+  assert.equal(summary.env.RESULTS, phases.map(id => id.replaceAll('_', '-') + '=${{ steps.' + id + '.outcome }}').join(' '));
+  for (const id of phases) assert(ids.indexOf(id) >= 0 && ids.indexOf(id) < ids.indexOf('early_summary'));
+  // Only the audited, standalone setup report runs here. No checkout, CI tools or credentials.
+  const scratch = mkdtempSync(join(tmpdir(), 'ledger-setup-'));
+  try {
+    const env = probeEnvironment(process.env);
+    const bash = process.platform === 'win32'
+      ? resolve(execFileSync('git', ['--exec-path'], { env, encoding: 'utf8' }).trim(), '../../../bin/bash.exe')
+      : '/bin/bash';
+    for (const [index, id] of phases.entries()) {
+      const RESULTS = phases.map((phase, i) =>
+        phase.replaceAll('_', '-') + '=' + (i < index ? 'success' : i === index ? 'failure' : 'skipped')).join(' ');
+      const file = 'summary-' + index;
+      execFileSync(bash, ['--noprofile', '--norc', '-eo', 'pipefail', '-s'], {
+        env: { ...env, PATH: '/usr/bin:/bin', RESULTS, GITHUB_STEP_SUMMARY: file, GITHUB_JOB: 'fixture' },
+        cwd: scratch, windowsHide: true, timeout: 5000, input: summary.run,
+      });
+      const text = readFileSync(join(scratch, file), 'utf8');
+      assert(text.includes('firstSetupFailure=' + id.replaceAll('_', '-') + '-failure'));
+      assert(text.includes('before retrying'));
+    }
+  } finally { rmSync(scratch, { recursive: true, force: true }); }
+}
 const verifyCallerStep = testValidateSteps.find(s => s.id === 'verify_caller'); assert(verifyCallerStep);
 assert.equal(verifyCallerStep.if, "github.event_name == 'push' && steps.selection.outputs.deployment != 'skip'");
 assert.equal(verifyCallerStep.run, 'node --experimental-strip-types scripts/verification/ci-cli.ts verify-test-evidence');
@@ -221,6 +261,15 @@ try {
   });
   const timingLine = readFileSync(summaryPath, 'utf8');
   assert.match(timingLine, /criticalPathMs=5500 firstFailure=preflight/);
+  const partial = join(evidenceDir, 'partial');
+  writeFileSync(partial, '{"phase":"incomplete"');
+  ciMain(['summarize-ci-timing'], {
+    TIMING_PHASES_FILE: partial, OUTCOME_PNPM: 'cancelled', OUTCOME_NODE: 'skipped',
+    OUTCOME_INSTALL: 'failure', GITHUB_STEP_SUMMARY: summaryPath, GITHUB_SHA: 'secret-raw-output',
+  });
+  const fallback = readFileSync(summaryPath, 'utf8');
+  assert.match(fallback, /criticalPathMs=0 firstFailure=pnpm-setup.*pnpm-setup=cancelled node-setup=skipped/);
+  assert(!fallback.includes('secret-raw-output'));
   assert.match(timingLine, /install=passed\(3000ms\) preflight=failed\(2500ms\) lint=skipped typecheck=unobserved/);
   assert.match(timingLine, /\| `verify:ci-policy` \| passed \| 1200 \|/);
   assert.match(timingLine, /\| `verify:fl-resources` \| failed \| 450 \|/);
@@ -382,5 +431,32 @@ try {
   const forced = discoverCiChanges(root, { name: 'push', payload: { before: base, after: head } });
   assert(forced.complete); assert(forced.paths.includes('base-only.ts')); assert.equal(classifyCiChanges(forced.paths, true).mode, 'full');
   put('.git/shallow', `${head}\n`); assert(!discoverCiChanges(root, { name: 'push', payload: { before, after: head } }).complete); rmSync(join(root, '.git/shallow'));
+  const fixture = 'scripts/verify-ci-policy.ts', registry = 'scripts/verification/registry-data.json';
+  function edit(value: string, extra = {}) {
+    put(fixture, value);
+    put(registry, JSON.stringify({ auditFiles: { [fixture]: createHash('sha256').update(value).digest('hex') }, ...extra }, null, 2) + '\n');
+    return commit();
+  }
+  const accepted = edit('a'), first = edit('b');
+  assert(verificationOnly(root, accepted, first));
+  put('README.md', 'updated');
+  const second = edit('c');
+  assert(verificationOnly(root, accepted, second));
+  for (const bad of [second, base, '0'.repeat(40), 'e'.repeat(40)]) assert(!verificationOnly(root, bad, second));
+  put('.git/shallow', second + '\n');
+  assert(!verificationOnly(root, accepted, second));
+  rmSync(join(root, '.git/shallow'));
+  assert(!verificationOnly(root, accepted, edit('d', { checks: [] })));
+  put('apps/api/src/index.ts', 'changed'); commit();
+  assert(!verificationOnly(root, accepted, edit('e')), 'An intervening unpublished application change must deploy');
+  const header = ':100644 100644 ' + 'a'.repeat(40) + ' ' + 'b'.repeat(40) + ' M';
+  const raw = [header, fixture, header, registry, ''].join('\0');
+  assert.deepEqual(verificationEdits(raw), [fixture]);
+  for (const bad of ['100755', '120000', '160000', '000000']) assert(!verificationEdits(raw.replace('100644', bad)));
+  for (const path of ['.github/workflows/ci.yml', 'scripts/fl-rebuild/delivery.ts', 'scripts/fl-rebuild/release-verification.ts', 'infra/aws/template.yaml', 'docs/../x.md', 'docs/private/secret.md']) {
+    assert(!verificationEdits(raw + header + '\0' + path + '\0'));
+  }
+  for (const kind of ['D', 'A', 'R100']) assert(!verificationEdits(raw.replace(' M', ' ' + kind)));
+  assert(!verificationEdits(raw.slice(0, -1)));
   console.log('CI policy and event discovery fixtures passed.');
 } finally { rmSync(root, { recursive: true, force: true }); }

@@ -88,6 +88,8 @@ Approved [design](specs/2026-10-31-account-visibility-design.md) and [plan](plan
 
 ## TEST delivery automation
 
+[Issue #174](plans/2027-01-02-test-deployment-feedback.md) reached TEST for the single-validation route. Phase 6 selective publication, cache correction and early failure reporting require fresh hosted qualification. Phases 3 and 4 remain deferred.
+
 Deployed to TEST on 2026-10-26 under #113: GitHub CI for `test`/`main`/PR, OIDC TEST deployment, complete migration approvals, conservative code-only change-set gates, publication verification and operator recovery. The first full release and identical-commit retry passed with matching artifact digests; empty backend changes are handled safely. Read-only database baseline and restricted IAM boundaries were verified. Historical SQL was not replayed and production was not deployed. See [TEST automatic deployment](test-auto-deployment.md).
 
 ## Test Deployed: Transaction Balances and Opening Entries Hotfix (2026-10-12)

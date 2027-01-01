@@ -7,6 +7,7 @@ export type ReleasePhase =
   | "typecheck"
   | "build"
   | "regression-checks"
+  | "publication-decision"
   | "head-check"
   | "manifests"
   | "lock-wait"
@@ -27,6 +28,7 @@ export type PhaseOutcome = "passed" | "failed" | "skipped" | "reused" | "unobser
 export type LockState = "not-acquired" | "released" | "retained-uncertain";
 export type ReleaseReasonCode =
   | "ok"
+  | "publication-state-uncertain"
   | "setup-failed"
   | "superseded-head"
   | "migration-approval-mismatch"
@@ -66,6 +68,7 @@ export interface SanitizedTimingSummary {
   reasonCode: ReleaseReasonCode;
   nextAction: string;
   phases: PhaseTimingRecord[];
+  skippedBase?: string;
 }
 
 export function classifyReleaseFailure(phase: ReleasePhase, error: unknown): ReleaseReasonCode {
@@ -76,6 +79,7 @@ export function classifyReleaseFailure(phase: ReleasePhase, error: unknown): Rel
   if (/superseded/i.test(message)) return "superseded-head";
   if (/Independent complete new-database and infrastructure approvals|Incomplete approval manifests/.test(message)) return "approval-missing";
   if (/approval changed|ownership or approval changed/i.test(message)) return "approval-changed";
+  if (phase === "publication-decision") return "publication-state-uncertain";
   if (phase === "setup") return "setup-failed";
   if (phase === "lock-wait") return "lock-failed";
   if (phase === "lock-release") return "lock-release-failed";
@@ -96,6 +100,7 @@ export function classifyReleaseFailure(phase: ReleasePhase, error: unknown): Rel
 
 const nextActions: Record<ReleaseReasonCode, string> = {
   ok: "No action required.",
+  "publication-state-uncertain": "Reconcile TEST status, accepted release and approvals before retrying.",
   "setup-failed": "Inspect protected TEST delivery configuration, commit cleanliness and initial approval state before retrying.",
   "superseded-head": "Newer commit is on test; inspect the latest workflow run.",
   "migration-approval-mismatch": "Verify and register the migration baseline under the operator procedure before retrying.",
@@ -148,6 +153,12 @@ export class PhaseTimer {
   private readonly records: PhaseTimingRecord[] = [];
   private readonly intervals: { startMs: number; endMs: number }[] = [];
   private lockState: LockState = "not-acquired";
+  private skippedBase?: string;
+
+  recordSkip(base: string) {
+    this.skippedBase = base;
+    for (const phase of ["package", "preview", "execution", "web-publication", "state-save"] as const) this.mark(phase, "skipped");
+  }
   private firstFailingPhase: ReleasePhase | null = null;
   private firstReasonCode: ReleaseReasonCode = "ok";
   private readonly runId: string;
@@ -220,6 +231,7 @@ export class PhaseTimer {
       reasonCode: this.firstReasonCode,
       nextAction: safeNextAction(this.firstReasonCode, this.lockState),
       phases: [...this.records],
+      skippedBase: this.skippedBase,
     };
   }
 }

@@ -124,6 +124,8 @@ Use [existing records](../project-workflow.md#documentation-maintenance) within 
 
 ## Completion reporting
 
+For a [verified TEST publication skip](../test-auto-deployment.md#selective-application-publication), report the candidate SHA, unchanged deployed SHA, run, reason and lock outcome. This is separate from a credential-free documentation skip or an accepted application release.
+
 When useful, identify the integrated scope, outstanding acceptance and retained local work in the existing report. Treat local branches, remote branches and worktrees as separate cleanup targets. Neither ancestry, upstream configuration, issue closure nor release success authorizes removal.
 
 - Implementation: report applicable checks passed, failed, or blocked. Documentation-only work uses semantic/consistency/link/diff checks and skill validation when applicable; code changes require typecheck/build and affected focused checks. Mixed changes require both. Read-only analysis does not require build checks.
