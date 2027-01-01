@@ -218,12 +218,21 @@ Record the actual inputs, checks, outcomes, limitations and disposition for each
 
 1. **Write the local prompt** in `.agents/skills/sync-specs/SKILL.md` using the [closeout design](../specs/2027-01-01-agent-workflow-and-specifications-design.md#synchronize-specifications-at-closeout). Inspect task-owned committed, staged, unstaged and relevant untracked changes against the task base. Reuse the approved change and existing evidence. Support work without a formal plan. Limit reading to affected sections and use `writing-specs` only when formal authoring is warranted.
 2. **Connect the existing owners.** Update `docs/project-workflow.md` and the [selection diagram](../specs/2026-12-09-project-workflow-design.md#selection-flow) together. Place the conditional sync before final verification and review. Update the skill inventory in `docs/operations/coding-environment.md`, `docs/local-testing.md` and `docs/operations/skill-maintenance.md`. Record the pinned OpenSpec reference as inspiration, the local archive policy and excluded automation. Keep root instructions and ordinary task loading unchanged.
-3. **Extend existing checks.** Add the ninth path to the Step 5 documentation policy and both inventory tests. Verify all 18 Markdown paths across both slash styles. Retain the mixed-code and executable controls. Review affected audit inputs before refreshing fingerprints. Remeasure the common entry and metadata. The eight entries use 1,380 of 1,600 characters, leaving 220 for the new metadata if other entries stay unchanged. Add no resident skill body.
+3. **Extend existing checks.** Add the ninth skill path to `maintained` and both skill inventories from Step 5. Verify all 18 Markdown paths across both slash styles. Retain the mixed-code and executable controls. Review affected audit inputs before refreshing fingerprints. Add no resident skill body.
 4. **Exercise closeout on disposable examples.** Record expected and actual owner diffs, retained evidence and unresolved items in this plan or the existing report. Do not create an archive hierarchy or a new evaluation suite.
+
+**Context evidence.** With single-line YAML, the name, keys, spaces and line breaks consume 32 of the 220 remaining characters. This 113-character description would bring the combined metadata to 1,525 of 1,600 characters.
+
+> Sync verified changes to maintained specs at feature closeout or on request. Preserve history and flag conflicts.
+
+Use Step 7 to measure the final metadata and common entry. Record the before and after counts, deltas and causes against the eight-entry baseline (1,380 and 14,486 respectively). Identify the routing link's contribution to the common entry.
+
+**New product domains only.** In the skill prompt, name both `maintained` and `productSpecs` in `scripts/verification/docs-policy.json`, the `expectedProductSpecs` inventory in `scripts/verify-docs-consistency.ts` and the affected fingerprints in `scripts/verification/registry-data.json`. Review changed inputs and effects before updating only their fingerprints. Adding the skill itself leaves the five-product inventory unchanged.
 
 | Scenario | Expected outcome |
 | --- | --- |
 | Verified limit change from 10 to 12 | Update the affected rule, API and boundary examples. Preserve unrelated limits. Rerun with no further changes. |
+| New product domain in a disposable fixture | Verify the index and acceptance link, both policy lists and the inventory assertion. Omitting either registration fails validation. A docs-only task reports the remaining tooling work. |
 | Rename or approved removal | Repair references and index targets. Preserve historical rationale, compatible anchors where needed and any unresolved work. |
 | Code accepts 13, or verification is missing | Report the affected criterion as failed or unverified respectively. Preserve the governing rule. Do not archive the task as complete. |
 | Internal refactor, restoring fix or read-only review | No product spec churn. In review mode report differences without writing. |
