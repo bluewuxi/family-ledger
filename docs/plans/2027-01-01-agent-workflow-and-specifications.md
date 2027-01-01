@@ -1,8 +1,8 @@
 # Agent workflow and specifications implementation plan
 
-**Status:** Implemented for the original offline scope · F1/F2 matched runs pending · Step 8 proposed, not implemented · 1 January 2027 · Pacific/Auckland
+**Status:** Implemented for Steps 1–6 and Step 8 (offline checks passed; F1/F2 matched runs pending) · 1 January 2027 · Pacific/Auckland
 
-**Approval** — The user approved Steps 1–7 on 1 January 2027. Step 6 is a one-time exception to gradual adoption for the five maintained product specifications. Future revisions retain the approved lifecycle. Step 8 extends the design for review. Implementation of the extension, integration and deployment require separate authorization.
+**Approval** — The user approved Steps 1–7 on 1 January 2027 and subsequently authorized Step 8 implementation. Step 6 is a one-time exception to gradual adoption for the five maintained product specifications. Future revisions retain the approved lifecycle. Integration and deployment require separate authorization.
 
 **Tracking** — Keep [Family Ledger #157](https://github.com/bluewuxi/family-ledger/issues/157) open through delivery of this plan. Closing it requires explicit disposition of outstanding work and separate authorization.
 
@@ -239,6 +239,37 @@ Use Step 7 to measure the final metadata and common entry. Record the before and
 | Obsolete temporary draft alongside a committed plan | Consolidate unique content first. Retain the plan, evidence and unrelated files. Without cleanup authority list the draft for later action. |
 
 Run the [Step 7 checks](#verification-commands-for-implementation) on final inputs and obtain focused independent review of the changed routing, retention and checks. Separate static walkthroughs from observed sessions. When matched runs are authorized, reuse the repair and authoring cases to check unnecessary loads and update the candidate revision. Keep F1/F2 pending until comparable evidence exists.
+
+## Step 8 implementation and offline evidence (1 January 2027)
+
+- **Baseline & start:** Compared against the eight-entry baseline at `1ba40e4f8862a5e720c756399df5db1fc10ad338`; Step 8 implementation began at `54d74aaba0e093d4a3c40459a7ae1085f242b7e8`.
+- **Delivered files:** `.agents/skills/sync-specs/SKILL.md` (3,642 LF chars, ≤ 4,000), connected owners (`docs/project-workflow.md`, `docs/specs/2026-12-09-project-workflow-design.md`, `docs/operations/coding-environment.md`, `docs/local-testing.md`, `docs/operations/skill-maintenance.md` with pinned OpenSpec 2.5.0 inspiration `44db134422e9a8e730e00a5c789a6b7d23a57027`), and extended checks (`scripts/verification/docs-policy.json`, `scripts/verify-docs-consistency.ts`, `scripts/verify-coding-environment.ts` covering all 18 Markdown paths across both slash styles, and 3 reviewed fingerprints in `scripts/verification/registry-data.json`). The five-product inventory in `productSpecs` and `expectedProductSpecs` remained unchanged.
+
+### Step 8 context measurements (LF-normalized characters)
+
+| Measure | Eight-entry baseline (`1ba40e4`) | Nine-entry candidate | Delta & cause | Budget |
+| --- | ---: | ---: | --- | --- |
+| `AGENTS.md` | 6,484 | 6,484 | 0 (unchanged) | ≤ 6,500 (Passed) |
+| `ledger-workflow/SKILL.md` | 1,224 | 1,224 | 0 (unchanged) | ≤ 1,500 (Passed) |
+| Combined discovery metadata | 1,380 (8 skills) | 1,525 (9 skills) | +145 (`sync-specs` frontmatter: 32 framing + 113 description) | ≤ 1,600 (Passed) |
+| `sync-specs/SKILL.md` body | — | 3,642 | New optional method | ≤ 4,000 (Passed) |
+| Common entry (`AGENTS.md` + `ledger-workflow` + equivalent lines 1–48 of `project-workflow.md`) | 14,486 | 14,539 | +53 (`[sync-specs](../.agents/skills/sync-specs/SKILL.md)` routing link in `project-workflow.md`; +731 vs original 13,808 reference) | Reported |
+| New mandatory resident skill bodies | 0 | 0 | 0 (no resident body added) | 0 (Passed — static inspection) |
+
+### Step 8 disposable closeout walkthroughs (static / fixture evidence; distinct from observed fresh sessions)
+
+| Scenario | Verified outcome |
+| --- | --- |
+| Verified limit change from 10 to 12 (G1) | Prompt reconciles affected rule, API and boundary examples (12 succeeds, 13 fails), preserves unrelated limits, and leaves owners unchanged on repeat sync. |
+| New product domain in a disposable fixture (G1, A1) | Exercised in `scripts/verify-docs-consistency.ts`: adding `docs/specs/new-domain.md` to index, acceptance link, `maintained` and `productSpecs` passes; omitting `maintained` fails (`product-spec-scope`) and omitting index entry fails (`spec-index-coverage`). |
+| Rename or approved removal (G1, G2) | Prompt repairs references/index targets while preserving historical rationale, compatible anchors and unresolved work. |
+| Code accepts 13, or verification is missing (G2) | Prompt preserves governing rule (12), flags the mismatch or unverified criterion, and prohibits archiving the task as complete. |
+| Internal refactor, restoring fix or read-only review (G1, G2) | Method skipped for no-contract-impact refactors/restoring fixes (zero spec churn); read-only review mode reports differences without writing. |
+| Obsolete temporary draft alongside a committed plan (G2) | Prompt consolidates unique content into the existing plan, retains committed plan/evidence/unrelated files, and lists unapproved draft cleanup instead of deleting. |
+
+- **Step 8 validation:** Passed (`plan --changed`, `plan --base 54d74aaba0e093d4a3c40459a7ae1085f242b7e8`, `lint`, `typecheck`, `verify:docs-tests`, `verify:docs`, `verify:tooling-fixtures`, `verify:coding-environment`, `verify:ci-policy`, `verify:input-evidence`, `build`, `git diff --check`, `git diff --cached --check`).
+- **Step 8 independent review:** **Approved** (focused independent L2 review of Step 8 routing, retention, checks, audit hashes and context measurements; 0 P1/P2 findings, 2 non-blocking P3 wording nits resolved).
+- **Behavioral acceptance boundary:** Static walkthroughs and offline fixtures verify structure, budgets and check enforcement for G1/G2; observed fresh-session behavioral evidence (including F1/F2 and unnecessary-load checks on repair/authoring) remains **Pending** separately authorized matched sessions.
 
 ## Implementation, migration and verification evidence (1 January 2027)
 

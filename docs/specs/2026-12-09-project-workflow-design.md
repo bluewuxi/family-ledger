@@ -6,7 +6,7 @@
 
 ## Ownership and maintenance
 
-[Project Workflow](../project-workflow.md) owns execution, risk, review and authorization. [Root rules](../../AGENTS.md) own universal constraints, [Local Testing](../local-testing.md#verification-entry-point) owns check effects, and [coding environment operations](../operations/coding-environment.md) owns current client and skill guidance. The existing `ledger-workflow` skill routes to these owners. Seven conditional repository-native methods (`brainstorming`, `writing-plans`, `systematic-debugging`, `writing-specs`, `grill-me`, `verification-before-completion`, and `requesting-code-review`) support design, specification authoring, planning, debugging, verification and review; they add no approval or delivery gate and form no automatic skill chain or agent dispatch. Navigate maintained product behavior through [docs/specs/README.md](README.md).
+[Project Workflow](../project-workflow.md) owns execution, risk, review and authorization. [Root rules](../../AGENTS.md) own universal constraints, [Local Testing](../local-testing.md#verification-entry-point) owns check effects, and [coding environment operations](../operations/coding-environment.md) owns current client and skill guidance. The existing `ledger-workflow` skill routes to these owners. Eight conditional repository-native methods (`brainstorming`, `writing-plans`, `systematic-debugging`, `writing-specs`, `grill-me`, `verification-before-completion`, `requesting-code-review`, and `sync-specs`) support design, specification authoring, planning, debugging, closeout sync, verification and review; they add no approval or delivery gate and form no automatic skill chain or agent dispatch. Navigate maintained product behavior through [docs/specs/README.md](README.md).
 
 Maintain this flowchart in the same change as any routing, review-trigger or completion-boundary amendment. Reconcile it against the owners during semantic review; do not duplicate the diagram in entry points. Historical plans/receipts retain their dated evidence. This design neither expands authorization nor overrides a protected contract.
 
@@ -64,7 +64,10 @@ flowchart TD
     AUTH -->|Yes| WORK[Follow operator safeguards and dependencies. Check affected consumers]
     HOT --> I
     MODE -->|Implementation or operation| AUTH
-    WORK --> I[Applicable verification and author review across the task including local changes]
+    WORK --> SYNC{Maintained contract changed or sync-specs requested?}
+    SYNC -->|Yes| SS[Sync affected owners and retain history before final checks]
+    SYNC -->|No| I
+    SS --> I[Applicable verification and author review across the task including local changes]
     MODE -->|Delivery only| I
     I --> J{L2/L3, explicit request or contract requires independent review?}
     J -->|Yes| K[Independent whole-scope review within delegation authority]

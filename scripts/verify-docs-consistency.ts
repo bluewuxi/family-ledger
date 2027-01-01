@@ -27,7 +27,7 @@ try {
   assert.deepEqual(checkDocumentation(root,policy).map(d=>d.rule).sort(),['command','link']);
   assert(checkDocumentation(root,{...policy,exceptions:[{file:'README.md',rule:'link',target:'never.md',reason:'fixture',removalCondition:'now'}]}).some(d=>d.rule==='unused-exception'));
   const repositoryPolicy=JSON.parse(readFileSync('scripts/verification/docs-policy.json','utf8')) as DocsPolicy;
-  const expectedSkills=['ledger-workflow','brainstorming','writing-plans','systematic-debugging','writing-specs','grill-me','verification-before-completion','requesting-code-review'];
+  const expectedSkills=['ledger-workflow','brainstorming','writing-plans','systematic-debugging','writing-specs','grill-me','verification-before-completion','requesting-code-review','sync-specs'];
   for(const name of expectedSkills)assert(repositoryPolicy.maintained.includes(`.agents/skills/${name}/SKILL.md`),`Repository skill must be covered by documentation checks: ${name}`);
   for(const doc of ['docs/specs/README.md','docs/templates/design-spec.md','docs/templates/product-spec.md','docs/operations/skill-maintenance.md'])assert(repositoryPolicy.maintained.includes(doc),`Maintained workflow document must be covered by documentation checks: ${doc}`);
   const expectedProductSpecs=['docs/specs/education-reserve.md','docs/specs/investment-overview.md','docs/specs/spending.md','docs/specs/ui-internationalization.md','docs/specs/market-data-and-snapshot-recovery.md'];
@@ -71,6 +71,16 @@ try {
   writeFileSync(join(root,convertedSpec),'# Converted\n\n## Other\n\n### Business Acceptance Criteria\n\n- Misplaced.\n\n## Acceptance Criteria\n\n### Applicable Global Acceptance Criteria\n\n- Global.\n');
   assert(checkDocumentation(root,specPolicy).some(d=>d.rule==='product-spec-acceptance'),'Misplaced H3 Business Acceptance Criteria outside Acceptance Criteria fails');
   writeFileSync(join(root,convertedSpec),validConvertedSpec);
+  const newDomain='docs/specs/new-domain.md';
+  writeFileSync(join(root,newDomain),validConvertedSpec);
+  writeFileSync(join(root,indexDoc),'# Index\n\n[legacy](legacy.md#rules)\n[converted](converted.md#acceptance-criteria)\n[new](new-domain.md#acceptance-criteria)\n');
+  const expandedPolicy:DocsPolicy={...specPolicy,maintained:[...specPolicy.maintained,newDomain],productSpecs:[...specPolicy.productSpecs!,newDomain]};
+  assert.deepEqual(checkDocumentation(root,expandedPolicy),[],'New product domain registered in index, acceptance link and both policy lists passes');
+  assert(checkDocumentation(root,{...expandedPolicy,maintained:specPolicy.maintained}).some(d=>d.rule==='product-spec-scope'),'New product domain omitted from maintained fails');
+  writeFileSync(join(root,indexDoc),'# Index\n\n[legacy](legacy.md#rules)\n[converted](converted.md#acceptance-criteria)\n');
+  assert(checkDocumentation(root,expandedPolicy).some(d=>d.rule==='spec-index-coverage'),'New product domain omitted from index fails');
+  writeFileSync(join(root,indexDoc),'# Index\n\n[legacy](legacy.md#rules)\n[converted](converted.md#acceptance-criteria)\n');
+  rmSync(join(root,newDomain));
   const skill='.agents/skills/example/SKILL.md',skillPolicy:DocsPolicy={maintained:[skill],legacyPlans:['docs/plans/future.md'],exceptions:[]};
   mkdirSync(join(root,'.agents/skills/example'),{recursive:true});
   const validSkill='---\nname: example\ndescription: >-\n  Explain a concrete task.\nmetadata:\n  short-description: Example\n---\n# Example\n[contract](../../../README.md)';

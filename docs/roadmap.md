@@ -2,7 +2,7 @@
 
 ## Agent workflow and specifications
 
-[Phase 6.6](roadmaps/ai-native-workflow-optimization.md#phase-decisions) under [#157](https://github.com/bluewuxi/family-ledger/issues/157) has been implemented locally with offline verification complete. Codex review findings have been addressed, and paired fresh-session behavioral evaluation (F1/F2) remains pending. Integration and deployment have not been performed. See the [design](specs/2027-01-01-agent-workflow-and-specifications-design.md), [implementation plan](plans/2027-01-01-agent-workflow-and-specifications.md) and [workflow roadmap](roadmaps/ai-native-workflow-optimization.md#instruction-adherence--workflow-enforcement).
+[Phase 6.6](roadmaps/ai-native-workflow-optimization.md#phase-decisions) under [#157](https://github.com/bluewuxi/family-ledger/issues/157) has been implemented locally (Steps 1–6 and Step 8 `sync-specs`) with offline verification complete. Paired fresh-session behavioral evaluation (F1/F2) remains pending, and integration and deployment have not been performed. See the [design](specs/2027-01-01-agent-workflow-and-specifications-design.md), [implementation plan](plans/2027-01-01-agent-workflow-and-specifications.md) and [workflow roadmap](roadmaps/ai-native-workflow-optimization.md#instruction-adherence--workflow-enforcement).
 
 ## TEST Node 26 release
 

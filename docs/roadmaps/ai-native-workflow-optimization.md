@@ -4,7 +4,7 @@
 
 [Phase 6.0 evaluation](../evaluations/2026-12-15-ai-native-workflow-evaluation.md) · [Project roadmap](../roadmap.md) · [Workflow rules](../project-workflow.md)
 
-**Current position.** [Issue #157](https://github.com/bluewuxi/family-ledger/issues/157) tracks Phase 6.6 on `task/agent-workflow-and-specifications`. Local implementation of Steps 1–6, offline checks and whole-scope independent L2 review are complete; paired fresh-session evaluation (F1/F2) remains pending separate authorized sessions. Earlier work through 6.4A reached [TEST](https://github.com/bluewuxi/family-ledger/actions/runs/49961628714) at `ce7b149` and [PROD](https://github.com/bluewuxi/family-ledger/actions/runs/50202231618) at `6d5df6b`.
+**Current position.** [Issue #157](https://github.com/bluewuxi/family-ledger/issues/157) tracks Phase 6.6 on `task/agent-workflow-and-specifications`. Local implementation of Steps 1–6 and Step 8 (`sync-specs`), offline checks and independent L2 reviews are complete; paired fresh-session evaluation (F1/F2) remains pending separate authorized sessions. Earlier work through 6.4A reached [TEST](https://github.com/bluewuxi/family-ledger/actions/runs/49961628714) at `ce7b149` and [PROD](https://github.com/bluewuxi/family-ledger/actions/runs/50202231618) at `6d5df6b`.
 
 The goal is to reduce repeated reading, verification effort and avoidable interruptions while preserving financial correctness, access controls and independent review. This roadmap tracks decisions. The existing [workflow selection rules](../project-workflow.md#workflow-selection) govern execution and authorization.
 

@@ -39,6 +39,7 @@
     ".agents/skills/grill-me/SKILL.md",
     ".agents/skills/verification-before-completion/SKILL.md",
     ".agents/skills/requesting-code-review/SKILL.md",
+    ".agents/skills/sync-specs/SKILL.md",
     "docs/specs/README.md",
     "docs/templates/design-spec.md",
     "docs/templates/product-spec.md",
