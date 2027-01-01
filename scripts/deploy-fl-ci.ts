@@ -13,7 +13,8 @@ import { acquireNewLock, deploymentPaths, putReleaseState } from "./fl-rebuild/s
 import { createStateTransport } from "./fl-rebuild/parameters";
 import { createRebuildRuntime, type RebuildDependencies } from "./fl-rebuild/runtime";
 import { createProvisioningDependencies } from "./fl-rebuild/aws";
-import { publishNewWeb, verifySvgContentType, webContentType } from "./fl-rebuild/publish-web";
+import { publishNewWeb, verifySvgContentType, webContentType, loginImagePaths, verifyTestResponse } from "./fl-rebuild/publish-web";
+import { verifyPublicationBase, verificationOnly } from "./fl-rebuild/test-publication";
 import { buildLambdaArtifacts } from "./deployment-build";
 import { canonical, decodeState, parseTemplate, sha256, type JsonObject } from "./deployment-policy";
 import { PhaseTimer, type SanitizedTimingSummary } from "./fl-rebuild/timing";
@@ -38,7 +39,8 @@ export async function deployFlCi(
       onTimingSummary?.(summary);
       if (env.GITHUB_STEP_SUMMARY) {
         const line = `TEST publisher timing (run=${summary.runId} attempt=${summary.attempt} sha=${summary.sha} criticalPathMs=${summary.criticalPathMs} lockState=${summary.lockState} firstFailure=${summary.firstFailingPhase ?? "none"} reason=${summary.reasonCode}): ${summary.phases.map(p => `${p.phase}=${p.outcome}(${p.durationMs}ms)`).join(" ")}\n`;
-        await appendFile(env.GITHUB_STEP_SUMMARY, line).catch(() => {});
+        const skip = summary.skippedBase ? "publication=skipped reason=verification-only deployed=" + summary.skippedBase + "\n" : "";
+        await appendFile(env.GITHUB_STEP_SUMMARY, line + skip).catch(() => {});
       }
     }
   }
@@ -57,10 +59,10 @@ async function deployFlCiInner(environment: "test" | "prod", env: NodeJS.Process
     const initialApproval = environment === "test"
       ? (await aws<{ Parameter: { Value: string } }>("ssm", "get-parameter", ["--name", "/fl/test/delivery/approvals/infrastructure"])).Parameter.Value
       : undefined;
-    const maintenance = initialApproval !== undefined && decodeState<{ heldCommit?: string }>(initialApproval).heldCommit === commit;
-    return { required, inputs, commit, expectations, aws, initialApproval, maintenance };
+    const heldCommit = initialApproval !== undefined ? decodeState<{ heldCommit?: string }>(initialApproval).heldCommit : undefined;
+    return { required, inputs, commit, expectations, aws, initialApproval, maintenance: heldCommit === commit, heldCommit };
   };
-  const { required, inputs, commit, expectations, aws, initialApproval, maintenance } = await (timer ? timer.run("setup", setup) : setup());
+  const { required, inputs, commit, expectations, aws, initialApproval, maintenance, heldCommit } = await (timer ? timer.run("setup", setup) : setup());
   let apiReleased = false;
   const verify = () => environment === "prod"
     ? verifyProdCodeRelease(inputs.target, expectations as BoundExpectations, createTargetProbe(inputs.target, aws))
@@ -114,7 +116,23 @@ async function deployFlCiInner(environment: "test" | "prod", env: NodeJS.Process
     return { migrations, infrastructure, delivery: deliveryManifest };
   }
   let checkedMigration: string | undefined;
-  await releaseCode(proof, {
+  const skippedBase = await releaseCode(proof, {
+    verificationBase: environment === "test" && env.GITHUB_EVENT_NAME === "push" && heldCommit === undefined
+      ? () => verifyPublicationBase({
+        preparation: {
+          stackId: app.id, candidate: commit, runId: required("GITHUB_RUN_ID"), attempt: required("GITHUB_RUN_ATTEMPT"),
+          approval: decodeState<{ commit?: string; evidence?: string }>(initialApproval!),
+        },
+        readRelease: async () => ({ success: await state.get(paths.success), status: await state.get(paths.status) }),
+        eligible: base => verificationOnly(process.cwd(), base, commit),
+        verifyLive: async () => {
+          await backend.assertQuiescent();
+          await assertTestCodeRole(aws, app.id, expectations.accountId);
+          await verifyLockedTarget();
+        },
+        unchanged: async () => await state.get(paths.migrations) === checkedMigration &&
+          await state.get(paths.infrastructure) === initialApproval && await state.get(paths.lock) === owner,
+      }) : undefined,
     authorize,
     async assertHeadCurrent() { const latest = (await exec("git", ["ls-remote", "origin", `refs/heads/${environment === "test" ? "test" : "main"}`], { windowsHide: true })).stdout.split(/\s/)[0]; if (latest !== commit) throw new Error("Release was superseded."); },
     manifests,
@@ -157,6 +175,7 @@ async function deployFlCiInner(environment: "test" | "prod", env: NodeJS.Process
       const files: Record<string, Buffer> = {};
       async function collect(directory: string, prefix = "") { for (const entry of await readdir(directory, { withFileTypes: true })) { const key = prefix + entry.name; if (entry.isDirectory()) await collect(resolve(directory, entry.name), key + "/"); else files[key] = await readFile(resolve(directory, entry.name)); } }
       await collect("apps/web/dist");
+      const correction = environment === "test" ? loginImagePaths(files) : [];
       const evidence = await publishNewWeb(runtime, { commit, files }, { kind: "live", target: proof }, {
         authorize,
         async upload(bucket, key, bytes) {
@@ -170,7 +189,7 @@ async function deployFlCiInner(environment: "test" | "prod", env: NodeJS.Process
         },
         async invalidateAndWait(distribution) {
           const run = async () => {
-            const id = (await aws<{ Invalidation: { Id: string } }>("cloudfront", "create-invalidation", ["--distribution-id", distribution, "--paths", "/index.html", "/config.json", "/flags/*"])).Invalidation.Id;
+            const id = (await aws<{ Invalidation: { Id: string } }>("cloudfront", "create-invalidation", ["--distribution-id", distribution, "--paths", "/index.html", "/config.json", "/flags/*", ...correction])).Invalidation.Id;
             await aws("cloudfront", "wait", ["invalidation-completed", "--distribution-id", distribution, "--id", id]);
           };
           await (timer ? timer.run("web-invalidation", run) : run());
@@ -178,7 +197,11 @@ async function deployFlCiInner(environment: "test" | "prod", env: NodeJS.Process
         async verifyStatic(input) {
           const run = async () => {
             for (const [key, bytes] of Object.entries(input.files)) {
-              const response = await fetch(`${input.web}/${key}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+              const response = await fetch(`${input.web}/${key}`, { cache: "no-store", redirect: environment === "test" ? "error" : "follow", signal: AbortSignal.timeout(30_000) });
+              if (environment === "test") {
+                await verifyTestResponse(key, Buffer.from(bytes), response);
+                continue;
+              }
               if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== sha256(Buffer.from(bytes))) throw new Error("New web static artifact verification failed.");
               verifySvgContentType(key, response.headers.get("content-type"));
             }
@@ -199,4 +222,5 @@ async function deployFlCiInner(environment: "test" | "prod", env: NodeJS.Process
     },
     async save(kind, evidence) { await putReleaseState(proof, state, kind, JSON.stringify(evidence)); }
   }, timer);
+  if (skippedBase) timer?.recordSkip(skippedBase);
 }

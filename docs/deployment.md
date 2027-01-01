@@ -39,6 +39,8 @@ The pinned [TEST runtime preparation workflow](test-auto-deployment.md#staged-te
 
 Routine `test` pushes use the branch-specific isolated TEST pipeline above, subject to its configured gates. See [TEST automatic deployment](test-auto-deployment.md) and the [isolated deployment runbook](operations/fl-test-rebuild.md#failure-recovery-and-later-transitions) for release qualification and independent changes. Do not duplicate a running workflow with a local deployment or use retired legacy bootstrap/register commands for the new target. Historical release evidence and one-time procedures are maintained in [historical TEST releases](releases/test-release-history.md); they do not bypass current release gates. PROD uses the enabled and accepted [main-only automatic route](prod-auto-deployment.md) under separate `main` promotion authority.
 
+The [selective TEST publication rules](test-auto-deployment.md#selective-application-publication) distinguish a credential-free event skip from an application publication omitted under the TEST lock. Report the deployed revision separately from the verified candidate.
+
 ## Frontend
 
 - Build `apps/web` as a static Vite app.

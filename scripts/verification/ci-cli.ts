@@ -80,6 +80,8 @@ export function ciMain(args: string[], env: NodeJS.ProcessEnv, root = process.cw
       }
     }
     const ordered: readonly [string, string | undefined][] = [
+      ['pnpm-setup', env.OUTCOME_PNPM],
+      ['node-setup', env.OUTCOME_NODE],
       ['install', env.OUTCOME_INSTALL],
       ['preflight', env.OUTCOME_PREFLIGHT],
       ['lint', env.OUTCOME_LINT],
@@ -94,10 +96,11 @@ export function ciMain(args: string[], env: NodeJS.ProcessEnv, root = process.cw
     const intervals: { startMs: number; endMs: number }[] = [];
     for (const [phase, rawOutcome] of ordered) {
       const outcome = rawOutcome === 'success' ? 'passed'
-        : rawOutcome === 'failure' || rawOutcome === 'cancelled' ? 'failed'
+        : rawOutcome === 'failure' ? 'failed'
+        : rawOutcome === 'cancelled' ? 'cancelled'
         : rawOutcome === 'skipped' ? 'skipped'
         : 'unobserved';
-      if (outcome === 'failed' && firstFailure === 'none') firstFailure = phase;
+      if ((outcome === 'failed' || outcome === 'cancelled') && firstFailure === 'none') firstFailure = phase;
       const timing = observed.get(phase);
       if (timing) {
         intervals.push({ startMs: timing.startMs, endMs: timing.endMs });

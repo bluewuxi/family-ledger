@@ -10,6 +10,7 @@ if (require.main === module) {
   let latestSummary: SanitizedTimingSummary | undefined;
   deployFlTestCi(process.env, summary => { latestSummary = summary; }).then(() => {
     if (latestSummary) {
+      if (latestSummary.skippedBase) console.log("publication=skipped reason=verification-only deployed=" + latestSummary.skippedBase);
       console.log(`TEST release timing summary: ${JSON.stringify({ runId: latestSummary.runId, attempt: latestSummary.attempt, sha: latestSummary.sha, criticalPathMs: latestSummary.criticalPathMs, lockState: latestSummary.lockState })}`);
     }
   }).catch(error => {

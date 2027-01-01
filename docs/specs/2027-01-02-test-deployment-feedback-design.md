@@ -1,6 +1,6 @@
 # Faster TEST deployment feedback
 
-**Status:** Prioritize simpler TEST improvements. Selective validation and cross-job artifact transfer are independent, conditional options. Phases 1 and 2 are implemented locally.
+**Status:** Approved for Phase 6 and both review fixes (2027-01-02, Pacific/Auckland). Phases 1 and 2 reached TEST through [phase 5](https://github.com/bluewuxi/family-ledger/actions/runs/53201864890). Phases 3 and 4 remain deferred. Current release rules remain in force. PROD remains outside scope.
 
 **Tracking:** [Issue #174](https://github.com/bluewuxi/family-ledger/issues/174) · [Implementation plan](../plans/2027-01-02-test-deployment-feedback.md) · [TEST release contract](../test-auto-deployment.md#release-contract) · [Validation](../local-testing.md#verification-entry-point)
 
@@ -69,6 +69,44 @@ Use the [baseline and protocol](../plans/2027-01-02-test-deployment-feedback.md#
 
 Under the bounded #173 preparation policy, restrict the scheduled-job protection window (`Asia/Shanghai` 05:00–09:00, `Pacific/Auckland` 19:00–22:00) to transitions where `next.runtime === true` (Lambda runtime/template mutations that can affect scheduled jobs), failing closed on unknown or non-boolean transition shapes (`assertScheduledJobWindowForTransition`). Proven delivery-only approval transitions (`next.runtime === false`) may proceed at any time while retaining all lock, head, migration, digest, installation, readback and quiescence checks. Report scheduled-window rejections explicitly as stage `runtime-window` instead of `control-digests`. Activating this change in hosted TEST requires a separately authorized pinned-tool rotation (`TestRuntimeToolSha`, `FL_TEST_RUNTIME_TOOL_SHA` and the pinned `prepare-test-runtime.yml` reference).
 
+### 6. Selective TEST publication
+
+**Approved for #174.** Preserve the current event classifier. Its existing documentation and client-only skips stay credential-free. Introduce a second decision inside the automatic TEST publisher for pushes that already require delivery. Continue full CI, caller evidence checks, pinned preparation, the clean release build before credentials, OIDC, approval comparison and live verification. The deploy job runs even when application publication is omitted. No extra reader role, service, state store, caller-supplied skip switch or early AWS credentials.
+
+#### Decision and evidence
+
+1. Restrict the optimization to the enabled automatic TEST route with successful preparation. Dispatch, holds, maintenance, recovery and any required end-to-end qualification are ineligible. Keep their existing gates. A preparation failure, failed CI or invalid caller evidence cannot become a skip.
+2. In the publisher, after pre-lock manifest comparison, acquire the existing owner lock and repeat head, target, code role, approvals including migrations, function, schedule and quiescence checks. Use the existing TEST publisher read permissions. The pinned preparation role lacks read access to `last-success`. Its independent registration of a reviewed delivery baseline may already have occurred. Registration alone proves no application acceptance.
+3. Read `releases/status` and `releases/last-success` for this bound TEST target under the lock. A matching preparation checkpoint for this stack, commit, run and registered producing attempt requires full publication. The pinned tool writes that checkpoint even for a delivery-only registration. For a skip require matching accepted status, exact nonzero full commit and SHA-256 web digest. The digest covers public files only. For an otherwise eligible candidate, missing or inconsistent live records, an unfinished or failed release, lost ownership, drift or an unknown operation stop the new path for operator reconciliation. Do not turn uncertainty about live writes into a retry. Preserve the existing separately authorized recovery procedure.
+4. Compare the last accepted application commit directly with the exact triggering commit. Require complete local history, both real commit objects, ancestry, clean checkout and a nonempty two-tree diff. Use bounded Git plumbing with no replacement objects, lazy fetch, external diff, text conversion or rename folding. Parse NUL-delimited raw entries strictly. Include both sides of moves. If history cannot establish eligibility, retain the normal full path subject to every existing gate.
+5. Only allow ordinary in-place content edits to tracked non-executable regular files with unchanged mode. Require the matching audited registry update for each listed verification edit. Permit safe narrative Markdown companions. Require at least one eligible verification edit. Reject new files, deletions, renames, links, submodules, mode changes, unsafe names, unknown input or mixed scope from the optimization. A missing proof of isolation always selects full publication.
+6. Before returning a skip, recheck live equivalence, owner, remote head, both approvals, both release records and quiescence. Fail on drift. Do not invoke the application packaging, change-set, release-state write, web upload or invalidation callbacks. Run owner-checked cleanup. Report success only after confirmed release of the lock. Unknown quiescence retains ownership for reconciliation. Preserve the first failure through cleanup. Keep skip-path failures outside the publisher catch that writes failed application status.
+
+| Cumulative change from accepted application SHA | Decision |
+| --- | --- |
+| Only `scripts/verify-ci-policy.ts` or `scripts/verify-fl-resources.ts`, optionally with safe narrative docs | Candidate for omission after isolation evidence and all checks above. Any file in `scripts/fl-rebuild` changes the delivery manifest and requires full qualification |
+| Verification registry metadata | Full by default. Permit a companion change to `scripts/verification/registry-data.json` only when a strict structural comparison proves only audited fingerprints for the changed checks differ. No command, input scope, effect, dependency or selection changes |
+| CI or deployment workflows, shared action, classifier, trusted tool, permission, packaging or publishing logic, including this feature and the MIME fix | Full. These require actual end-to-end qualification |
+| Application, shared package, lockfile, build input, infrastructure, runtime, migration, unrecognized or mixed path | Full with independent approvals where applicable. A rejected gate stops delivery |
+
+Eligibility requires proving that the selected files are absent from application, bundler and publisher execution inputs and cannot alter their outputs. Membership in the delivery manifest still requires verification. If a file becomes an executable dependency, remove eligibility. Require reviewed policy changes and fixtures to expand the list. This initial scope intentionally excludes broad workflow and directory wildcards.
+
+**Example.** With A accepted, a qualifying fixture edit B can finish with `publication=skipped`, `reason=verification-only`, candidate B and deployed A. A later qualifying C must compare A to C. If B instead changed the API and failed before mutation, C still includes the API change and requires full publication. If B failed after mutation and left uncertain state, C stops for reconciliation. An identical-SHA retry receives the existing full checks.
+
+Expose candidate SHA, deployed SHA, run, attempt, outcome, safe reason, lock result and omitted stages in the Actions summary. Keep both SSM release records unchanged on skip. Distinguish a verified skip from publication, a cancelled job and a failed decision. No skip counts as a fresh deployment or proves the current contents of every live object.
+
+#### Static asset response types
+
+On full TEST publication, derive expected media types from the existing `webContentType` mapping. After the existing invalidation completes, compare every public GET response with its expected bytes and normalized media type (trim, lowercase and ignore parameters). Reject missing or unexpected types, HTML fallbacks, redirects and byte mismatches. Cover HTML, CSS, JavaScript, JSON, manifest, icons, SVG, PNG and WebP. Require a deliberate mapping for new formats. Preserve the existing upload order and immutable asset policy.
+
+For the observed stale WebP, derive the exact hashed desktop and mobile login image paths from the current build and include them in the existing TEST invalidation alongside index, configuration and flags for the corrective rollout. Bound the paths to the known image family. Never purge all assets. Use a fresh GET after completion. A repeated wrong type blocks acceptance even with matching bytes. A query string or a correct origin response alone cannot establish an edge fix. Record observed cache hits and misses separately. Remove temporary paths after verified correction in a later reviewed change. Existing browser caches cannot be cleared by a CDN invalidation.
+
+#### Early diagnostics
+
+Instrument automatic TEST checkout, Node and pnpm setup, change discovery, dependency installation, evidence verification, publisher head check, SAM setup, release build, credential setup and metadata loading before the existing publisher timer. Give steps stable IDs and collect actual outcomes. Use job-local, always-run summaries with a minimal shell fallback independent of checkout, Node, pnpm and installed dependencies. Use GitHub step timestamps for external actions when local duration is unavailable. Mark unknown durations unobserved. Distinguish skipped, failed, cancelled and unobserved steps. Never infer success from absent evidence.
+
+Report run, attempt, SHA, job, first failing step, stable reason and safe next action. For example, `node-setup-failed` directs the operator to inspect runner availability and the pinned Node version. Retain the first failure if later cleanup fails and keep the publisher's more specific failure and lock result. Exclude raw errors, environment values, credentials and traces. Avoid duplicate intervals. Runner loss or cancellation can prevent summaries. Use Actions status and timestamps as fallback. Keep the pinned preparation workflow unchanged.
+
 ## Observable behavior
 
 - **Discriminating example.** A proven IAM-only change missing runtime template read access reports a role and operation category before application build. An otherwise identical change that also modifies the Lambda runtime selects full validation. Neither may skip deployment classification.
@@ -79,6 +117,8 @@ Under the bounded #173 preparation policy, restrict the scheduled-job protection
 
 Removing the duplicate suite first saves a measured job per push at low maintenance cost. Selective validation adds coverage maintenance, so retain a full fallback and enable each category only with evidence. Same-run artifact reuse bounds provenance and retention complexity. Cross-run caches and new runners add operational cost without addressing the observed validation duplication. A separate read role requires its own justification and approval.
 
+A workflow-wide skip would avoid more setup but lose the protected comparison with the accepted application and any required preparation. A locked publisher decision reuses existing permissions and verification at the cost of keeping the job and its setup. Restricting the first list to verification files makes fewer pushes eligible and keeps the proof small. The original #174 publisher rewrite would still require a full rollout.
+
 ## Contract impact
 
 At implementation update [TEST delivery](../test-auto-deployment.md), [deployment routing](../deployment.md#automatic-test-delivery), [verification](../local-testing.md#verification-entry-point) and [workflow validation](../project-workflow.md#validation) together with affected policy fixtures. Reconcile the staged preparation wording against the [accepted #173 receipt](../releases/2026-12-31-test-runtime-node26.md) and current wiring before changing pins. Both publishers include workflow sources in the [delivery manifest](../../scripts/fl-rebuild/release-manifest.ts). Review TEST digest and registration effects before delivery. A changed shared manifest will block PROD publication against its old approval. Before any future main integration, require separately authorized verification and registration of the exact candidate PROD delivery manifest under the PROD procedure. Keep that work outside #174. Preserve the current TEST runtime pin unless a separately authorized rotation updates trust, protected settings and caller together. No product specification index, API, schema or UI changes.
@@ -87,7 +127,9 @@ At implementation update [TEST delivery](../test-auto-deployment.md), [deploymen
 
 ### Functional Acceptance Criteria
 
-- An eligible automatic TEST push runs each required deterministic check once. Dispatch still validates fully. Skipped deliveries receive no AWS credentials.
+- An eligible automatic TEST push runs each required deterministic check once. Dispatch still validates fully. Existing event-level skips receive no AWS credentials. Phase 6 uses the ordinary restricted TEST session to decide whether to omit publication.
+- An eligible verification-only candidate records a distinct skip and retains the accepted SHA, digest and status. No SAM packaging, application change set, Lambda code update, web write or invalidation occurs. The lock is released. Mixed inputs select full delivery. Uncertain operations block.
+- A stale WebP with correct bytes and `application/octet-stream` fails full TEST acceptance. The correct type passes after targeted invalidation. A failed setup reports the earliest known failure without leaking provider output or blaming an unstarted check.
 - The two #173 regressions are covered before packaging. Unknown or unsafe live changes still block execution.
 - If phase 3 proceeds, a covered narrow change demonstrates fewer executed tests with an auditable explanation. Mixed, stale and incomplete cases follow the specified escalation rules.
 - Evaluate same-commit retry and repeat live gates. If phase 4 proceeds, prove matching output reuse and reject tampered or cross-commit artifacts. Record measurements and rationale for each deferred phase. Deferral does not block TEST qualification.

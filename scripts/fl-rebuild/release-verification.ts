@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { acceptedApplication, verifyPublicationBase } from "./test-publication";
+import { loginImagePaths, verifyTestAsset, verifyTestResponse } from "./publish-web";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -39,6 +41,94 @@ export async function verifyReleaseCorrections(): Promise<void> {
   await assert.rejects(() => verifyBoundTarget({ ...target, domainMode: "generated" }, expectations, probe, "code-release"));
   let unlocked = false;
   const dependencies = { authorize: async () => {}, assertHeadCurrent: async () => {}, manifests: async () => ({ migrations: {}, infrastructure: {}, delivery: {} }), approvals: async () => ({ migrations: {}, infrastructure: {}, delivery: {} }), lock: async () => async () => { unlocked = true; }, liveTemplate: async () => ({ Resources: {} }), package: async () => ({ Resources: {} }), preview: async () => ({ id: "fixture", changes: [] }), execute: async () => { throw new Error("Synthetic lost execution response"); }, assertLiveEquivalent: async () => {}, assertQuiescent: async () => { throw new Error("Synthetic active/unknown stack"); }, publishAndVerify: async () => ({ status: "accepted", commit: "a".repeat(40), digest: "b".repeat(64) }), save: async () => {} } satisfies CodeReleaseDependencies;
+  const accepted = { status: "accepted", commit: "a".repeat(40), digest: "b".repeat(64) };
+  const receipt = JSON.stringify(accepted);
+  assert.equal(acceptedApplication(receipt, receipt), accepted.commit);
+  assert.equal(acceptedApplication(), undefined);
+  for (const invalid of [undefined, "{}", "{", ...[{ commit: "0".repeat(40) }, { digest: "wrong" }, { status: "failed" }, { extra: true }]
+    .map(change => JSON.stringify({ ...accepted, ...change }))]) {
+    assert.throws(() => acceptedApplication(receipt, invalid));
+    if (invalid) assert.throws(() => acceptedApplication(invalid, invalid));
+  }
+  const stable = {
+    readRelease: async () => ({ success: receipt, status: receipt }),
+    eligible: () => true,
+    verifyLive: async () => {},
+    unchanged: async () => true,
+  };
+  assert.equal(await verifyPublicationBase(stable), accepted.commit);
+  assert.equal(await verifyPublicationBase({ ...stable, eligible: () => false }), undefined);
+  await assert.rejects(() => verifyPublicationBase({ ...stable, unchanged: async () => false }));
+  const preparation = { stackId: app.id, candidate: "c".repeat(40), runId: "42", attempt: "1",
+    approval: { commit: "c".repeat(40), evidence: "CI 42-1" } };
+  const journal = { owner: "test-runtime-42-1", commit: preparation.candidate, phase: "quiescent",
+    stackId: app.id, changeSetName: "release-runtime-42-1" };
+  const prepared = { ...stable, preparation,
+    readRelease: async () => ({ success: receipt, status: JSON.stringify(journal) }) };
+  assert.equal(await verifyPublicationBase(prepared), undefined, "Registered preparation requires publication");
+  assert.equal(await verifyPublicationBase({ ...prepared, preparation: { ...preparation, attempt: "2" } }), undefined);
+  for (const change of [{ runId: "43" }, { approval: { ...preparation.approval, evidence: "CI 42-2" } },
+    { stackId: "unrelated" }, { candidate: accepted.commit }]) {
+    await assert.rejects(() => verifyPublicationBase({ ...prepared, preparation: { ...preparation, ...change } }));
+  }
+  for (const change of [{ owner: "other" }, { phase: "create-intent" }, { changeSetId: "foreign" }]) {
+    await assert.rejects(() => verifyPublicationBase({ ...prepared, readRelease: async () =>
+      ({ success: receipt, status: JSON.stringify({ ...journal, ...change }) }) }));
+  }
+  let reads = 0;
+  await assert.rejects(() => verifyPublicationBase({ ...stable,
+    readRelease: async () => ({ success: receipt, status: reads++ ? "changed" : receipt }),
+  }));
+  const events: string[] = [];
+  const skip = {
+    ...dependencies,
+    verificationBase: async () => { events.push("decide"); return accepted.commit; },
+    assertHeadCurrent: async () => { events.push("head"); },
+    lock: async () => { events.push("lock"); return async () => { events.push("unlock"); }; },
+    assertLiveEquivalent: async () => { events.push("live"); },
+    assertQuiescent: async () => { events.push("quiet"); },
+    save: async () => { events.push("write"); },
+    package: async () => { events.push("package"); throw new Error("Unexpected packaging"); },
+  };
+  assert.equal(await releaseNewTestCode(proof, skip), accepted.commit);
+  assert.deepEqual(events, ["head", "lock", "head", "live", "decide", "head", "quiet", "unlock"]);
+  const fail = async (): Promise<never> => { throw new Error("Synthetic decision or cleanup fault"); };
+  let heads = 0;
+  for (const fault of [{ verificationBase: fail }, { assertLiveEquivalent: fail }, { assertQuiescent: fail },
+    { lock: async () => fail }, { assertHeadCurrent: async () => { if (++heads === 3) await fail(); } }]) {
+    events.length = 0;
+    await assert.rejects(() => releaseNewTestCode(proof, { ...skip, ...fault }));
+    assert(!events.includes("write") && !events.includes("package"));
+    if (fault.assertQuiescent) assert(!events.includes("unlock"));
+  }
+  const images = ["assets/login-tree-01234567.webp", "assets/login-tree-mobile-ABCDEFG_.webp"];
+  const inventory = Object.fromEntries([...images, "assets/unrelated.webp"].map(key => [key, Buffer.alloc(0)]));
+  assert.deepEqual(loginImagePaths(inventory), images.map(key => "/" + key));
+  assert.throws(() => loginImagePaths({}));
+  const asset = (type?: string, redirected = false) => ({ ok: true, redirected, headers: new Headers(type ? { "content-type": type } : {}) });
+  for (const key of images) {
+    verifyTestAsset(key, asset("Image/WebP; charset=UTF-8"));
+    for (const response of [asset(), asset("application/octet-stream"), asset("text/html"), asset("image/webp", true)])
+      assert.throws(() => verifyTestAsset(key, response));
+  }
+  assert.throws(() => verifyTestAsset("asset.xyz", asset("application/octet-stream")));
+  for (const failure of ["invalidation", "bytes", "type"]) {
+    const writes: string[] = [];
+    await assert.rejects(() => releaseNewTestCode(proof, {
+      ...dependencies,
+      lock: skip.lock,
+      execute: async () => {},
+      assertQuiescent: async () => {},
+      publishAndVerify: async () => {
+        if (failure === "invalidation") throw new Error("Synthetic invalidation failure");
+        await verifyTestResponse(images[0], Buffer.from("expected"), new Response(failure === "bytes" ? "bad" : "expected",
+          { headers: { "content-type": failure === "type" ? "application/octet-stream" : "image/webp" } }));
+        return dependencies.publishAndVerify();
+      },
+      save: async (kind, ev) => { writes.push(kind + ":" + ev.status); },
+    }));
+    assert.deepEqual(writes, ["status:attempting", "status:failed"]);
+  }
   let tick = 1_700_000_000_000;
   const failureTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 100));
   await assert.rejects(() => releaseNewTestCode(proof, {
@@ -58,6 +148,7 @@ export async function verifyReleaseCorrections(): Promise<void> {
   const successTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
   await releaseNewTestCode(proof, {
     ...dependencies,
+    verificationBase: async () => undefined,
     execute: async () => {},
     assertQuiescent: async () => {},
   }, successTimer);
