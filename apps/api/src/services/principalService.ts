@@ -19,17 +19,24 @@ interface PrincipalCalculation {
   warnings: PortfolioTrendWarning[];
 }
 
-export function calculatePrincipalPoints(input: {
+interface PrincipalInput {
   events: PrincipalEvent[];
   exactFxRates: ExchangeRateRecord[];
   currency: SnapshotDisplayCurrency;
   rangeStart: string;
   rangeEnd: string;
   inceptionDate: string | null;
-}): PrincipalCalculation {
+}
+
+export function calculatePrincipalPoints(input: PrincipalInput): PrincipalCalculation {
+  return preparePrincipal(input).principal;
+}
+
+export function preparePrincipal(input: PrincipalInput) {
   const ratesByCurrencyAndDate = new Map(input.exactFxRates.map((rate) => [fxRateKey(rate.fromCurrency, rate.rateDate), rate]));
   const convertedEvents: ConvertedPrincipalEvent[] = [];
   const warnings = new Map<string, PortfolioTrendWarning>();
+  let firstMissingDate: string | null = null;
 
   for (const event of input.events) {
     const conversion = convertPrincipalEventAmount(event, input.currency, ratesByCurrencyAndDate);
@@ -40,32 +47,32 @@ export function calculatePrincipalPoints(input: {
 
     if (conversion.amount !== null) {
       convertedEvents.push({ date: event.date, amount: conversion.amount });
+    } else if (firstMissingDate === null || event.date < firstMissingDate) {
+      firstMissingDate = event.date;
     }
   }
 
-  if (warnings.size > 0) {
-    return {
-      inceptionDate: input.inceptionDate,
-      currentTotalInvestment: null,
-      principalPoints: buildPrincipalPointDates(input.events, input.rangeStart, input.rangeEnd).map((date) => ({
-        date,
-        totalInvestment: null
-      })),
-      warnings: [...warnings.values()]
-    };
+  // A missing conversion invalidates the full series but leaves earlier closes usable.
+  const totals = new Map<string, string>();
+  function totalAtClose(date: string): string | null {
+    if (firstMissingDate !== null && date >= firstMissingDate) return null;
+    const cached = totals.get(date);
+    if (cached !== undefined) return cached;
+    // Keep the original Decimal addition order even for descending account history.
+    const total = formatDecimal(sumPrincipalAsOf(convertedEvents, date));
+    totals.set(date, total);
+    return total;
   }
 
+  const seriesTotal = (date: string) => warnings.size > 0 ? null : totalAtClose(date);
   const principalDates = buildPrincipalPointDates(input.events, input.rangeStart, input.rangeEnd);
-
-  return {
+  const principal: PrincipalCalculation = {
     inceptionDate: input.inceptionDate,
-    currentTotalInvestment: formatDecimal(sumPrincipalAsOf(convertedEvents, input.rangeEnd)),
-    principalPoints: principalDates.map((date) => ({
-      date,
-      totalInvestment: formatDecimal(sumPrincipalAsOf(convertedEvents, date))
-    })),
-    warnings: []
+    currentTotalInvestment: seriesTotal(input.rangeEnd),
+    principalPoints: principalDates.map(date => ({ date, totalInvestment: seriesTotal(date) })),
+    warnings: [...warnings.values()]
   };
+  return { principal, totalAtClose };
 }
 
 export function toPrincipalEvent(transaction: InvestmentTransaction): PrincipalEvent {

@@ -292,14 +292,25 @@ function isQuoteDue(quote: DashboardQuoteRecord | undefined, now: Date, forced: 
 }
 
 /** Only instruments with an existing live endpoint request automatic refresh. */
-export async function getNextQuoteRefreshAt(holdings: HoldingSummary[], instruments: Instrument[], quotes: DashboardQuoteRecord[], now: Date): Promise<string | null> {
+export async function getNextQuoteRefreshAt(
+ holdings: HoldingSummary[], instruments: Instrument[], quotes: DashboardQuoteRecord[], now: Date,
+ reads = { quoteSessions, listPriceAcquisitionDueTimes }
+): Promise<string | null> {
  const targets = getDashboardQuoteInstruments(holdings, instruments).filter(instrument => instrument.active !== false);
  if (!targets.length) return null;
- const policy = await quoteSessions(targets, now);
+ const policy = await reads.quoteSessions(targets, now);
  const states = new Map<string, {nextAttemptAt: string | null; status: string}>();
- for (const [source, members] of groupInstrumentsByPriceSource(targets)) {
-  const rows = await listPriceAcquisitionDueTimes({source, instrumentIds: members.map(instrument => instrument.id), queryKind: "latest_quote"});
-  for (const row of rows) states.set(row.instrumentId, row);
+ const sources = [...groupInstrumentsByPriceSource(targets)];
+ const concurrency = 2;
+ for (let offset = 0; offset < sources.length; offset += concurrency) {
+  // Drain both reads before propagating errors in the original source order.
+  const results = await Promise.allSettled(sources.slice(offset, offset + concurrency).map(async ([source, members]) =>
+   reads.listPriceAcquisitionDueTimes({ source, instrumentIds: members.map(instrument => instrument.id), queryKind: "latest_quote" })
+  ));
+  for (const result of results) {
+   if (result.status === "rejected") throw result.reason;
+   for (const row of result.value) states.set(row.instrumentId, row);
+  }
  }
  const times = targets.flatMap(instrument => {
   const state = states.get(instrument.id);

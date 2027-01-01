@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import Decimal from "decimal.js";
+import { preparePrincipal } from "../apps/api/src/services/principalService";
 import { createClient } from "@supabase/supabase-js";
 import { setRequestAccountAccess, withAccountAccessRequest } from "../apps/api/src/auth/accountAccessContext";
 import { listAccountSnapshotRows } from "../apps/api/src/repositories/portfolioSnapshotRepository";
@@ -9,6 +11,7 @@ import { parseQuoteMode } from "../apps/api/src/services/quoteMode";
 import { readHistoryCache, invalidateHistoryCache } from "../apps/api/src/services/historyCache";
 
 async function main() {
+  verifyPrincipalReuse();
   await verifySnapshotBatches();
   await verifyUiAsyncBoundaries();
   let calls = 0;
@@ -48,6 +51,27 @@ async function main() {
   assert.equal(parseQuoteMode(undefined), "auto"); assert.equal(parseQuoteMode("cached"), "cached");
   assert.throws(() => parseQuoteMode("other"));
   console.log("Loading performance: bounded read retries, cancellation, deduplication, cache bypass and identity/write invalidation passed.");
+}
+
+function verifyPrincipalReuse() {
+  const date = "2026-02-01";
+  let conversions = 0;
+  const prepare = (rate: string) => preparePrincipal({
+    currency: "USD", rangeStart: date, rangeEnd: "2026-02-28", inceptionDate: date,
+    events: [{ date, currency: "NZD", amount: new Decimal("10") }],
+    exactFxRates: [{
+      id: "rate", fromCurrency: "NZD", toCurrency: "USD", rateDate: date, rateType: "valuation",
+      provider: "fixture", providerRateDate: date, fetchedAt: null, createdAt: date, updatedAt: date,
+      get rate() { conversions++; return rate; }
+    }]
+  });
+  const first = prepare("0.6");
+  const second = prepare("0.7");
+  for (const close of [date, "2026-02-15", date, "2026-02-15"]) {
+    assert.equal(first.totalAtClose(close), "6.000000");
+    assert.equal(second.totalAtClose(close), "7.000000");
+  }
+  assert.equal(conversions, 2, "Reuse conversions within each calculation only");
 }
 
 async function verifySnapshotBatches() {
@@ -100,6 +124,11 @@ async function verifySnapshotBatches() {
       assert.equal(peak, Math.min(2, queries.length));
       if (size > 50) assert.equal(completed[0], "50");
       for (const query of queries) {
+        const fields = query.get("select")!.split(",");
+        for (const field of ["snapshot_date", "created_at", "updated_at"]) {
+          assert.ok(!fields.includes(field), `Read ${field} from the snapshot header only`);
+        }
+        assert.ok(fields.includes("investment_accounts!inner(purpose)"));
         assert.equal(query.get("account_id"), "in.(0)");
         assert.equal(query.get("investment_accounts.purpose"), "eq.investment");
         assert.equal(query.get("order"), "id.asc");

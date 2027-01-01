@@ -163,8 +163,6 @@ PROD browser medians were 8.9% lower for Dashboard and 42.2% lower for snapshots
 
 ### Follow-up priorities
 
-1. Profile Dashboard aggregation around the one-second median. Separate session and scope checks, database round trips, calculations and refresh hints. Measure cached and due quotes separately before changing provider behavior.
-2. Investigate the roughly two-second history misses. Separate revision checks, header and account pages, aggregation, exact FX and trend CPU. Compare more matched hits and misses on the same revision before changing concurrency or cache lifetime.
-3. Trace the roughly 590 ms PROD `config.json` request against first usable valuation and trend. Check revalidation and startup dependencies while preserving environment isolation and configuration freshness.
+The [phase 2 plan](2026-12-30-dashboard-api-performance-phase-2.md) tracks the three follow-ups from these samples in priority order, covering Dashboard aggregation (F1), history misses (F2) and startup configuration (F3). It owns the measurement protocol, candidate decisions and future results.
 
 Keep these as separate investigations. No new cache, authentication or provider policy follows from these samples.

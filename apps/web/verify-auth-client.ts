@@ -1,7 +1,41 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { resolve } from "node:path";
+
+async function verifyProductionConfig() {
+ const result = await build({
+  entryPoints: ["apps/web/src/lib/runtimeConfig.ts"], bundle: true, write: false, platform: "browser", format: "cjs",
+  define: { "import.meta.env": JSON.stringify({ PROD: true, BASE_URL: "/ledger/", VITE_API_BASE_URL: "https://ignored.invalid" }) }
+ });
+ const valid = { apiBaseUrl: "https://fixture.invalid/" };
+ const success = Response.json(valid);
+ for (const response of [
+  new Response(null, { status: 404 }),
+  new Response("{", { headers: { "Content-Type": "application/json" } }),
+  new Response(JSON.stringify(valid), { headers: { "Content-Type": "text/plain" } }),
+  new Response("<html></html>", { headers: { "Content-Type": "text/html" } }),
+  success
+ ]) {
+  const module = { exports: {} as typeof import("./src/lib/runtimeConfig") };
+  const requests: Array<[string, RequestCache | undefined]> = [];
+  const fetchConfig = async (url: string, options: RequestInit) => {
+   requests.push([url, options.cache]);
+   return response;
+  };
+  new Function("module", "exports", "window", "fetch", result.outputFiles[0].text)(module, module.exports, {}, fetchConfig);
+  const pending = module.exports.initializeRuntimeConfig();
+  if (response === success) {
+   assert.deepEqual(await pending, { apiBaseUrl: "https://fixture.invalid" });
+  } else {
+   await assert.rejects(pending, /Missing runtime config/);
+   assert.throws(() => module.exports.getRuntimeConfig(), /not been initialized/);
+  }
+  assert.deepEqual(requests, [["/ledger/config.json", "no-store"]]);
+ }
+}
+
 async function main() {
+ await verifyProductionConfig();
  const storage = () => { const data: Record<string,string>={}; return new Proxy({getItem:(key:string)=>data[key]??null,setItem:(key:string,value:string)=>{data[key]=value;},removeItem:(key:string)=>{delete data[key];}}, {ownKeys:()=>Object.keys(data),getOwnPropertyDescriptor:()=>({enumerable:true,configurable:true})}); };
  const events=new EventTarget(); const sessionStorage=storage(); const localStorage=storage();
  const fakeWindow={sessionStorage,localStorage,dispatchEvent:events.dispatchEvent.bind(events),addEventListener:events.addEventListener.bind(events),removeEventListener:events.removeEventListener.bind(events)};
