@@ -1,6 +1,25 @@
 # Market Data Acquisition and Snapshot Recovery
 
-Status: implemented; additive TEST migrations and authorized historical reclassification/repair verified. Automatic TEST delivery passed for 412eee0; visual acceptance was explicitly waived by the user for this rollout, as tracked in [TEST rollout evidence](../releases/2026-11-04-market-data-recovery-test.md). See the [implementation plan](../plans/2026-11-04-market-data-and-snapshot-recovery.md).
+**Status:** Maintained product specification. Historical rollout status: additive TEST migrations and authorized historical reclassification/repair verified; automatic TEST delivery passed for `412eee0` with visual acceptance explicitly waived by the user ([TEST rollout evidence](../releases/2026-11-04-market-data-recovery-test.md); [historical plan](../plans/2026-11-04-market-data-and-snapshot-recovery.md)).
+
+## Objective
+
+Define the maintained product rules for market-data acquisition caching/leases, fund publication timing, formal weekday/weekend snapshot eligibility, historical gap recovery, read-time predecessor fallback and legacy Kernel actual-anchor pairing.
+
+## Scope and exclusions
+
+- **In scope:** Quote caching and refresh floors, partial batch persistence, source/instrument leases, `price_publication_lag` and joint-session fund publication timing, weekday/weekend/closure/FundRock/Kernel snapshot eligibility, bounded historical recovery retries, authorized-scope predecessor lookup and revision-guarded atomic publication.
+- **Excluded:** Scheduled job deployment/operator procedures (owned by [Market data and jobs operations](../operations/market-data-jobs.md) and [Deployment](../deployment.md#scheduled-jobs)), live repair execution authority (owned by [Kernel NTA repair](../operations/kernel-nta-repair.md) and operator authorization), and adopting new upstream providers or fallback endpoints without a maintained data-source decision.
+
+## Cross-layer contracts
+
+- [Data model — Market data foundation](../data-model.md#market-data-foundation) and [Portfolio valuation snapshots](../data-model.md#portfolio-valuation-snapshots)
+- [Time policy](../time-policy.md)
+- [Investment overview — Snapshot recovery](investment-overview.md#snapshot-recovery)
+- [Market data and jobs operations](../operations/market-data-jobs.md) *(operational procedures, distinct from product rules)*
+- [Kernel NTA repair](../operations/kernel-nta-repair.md) *(operator repair procedure)*
+- [Local testing — Validation](../local-testing.md#validation)
+- [TEST automatic deployment](../test-auto-deployment.md)
 
 ## Acquisition
 
@@ -79,3 +98,18 @@ Preparing migrations does not authorize applying them. Deployment must not silen
 The following NTA pairing rules are retained for legacy operation. Active Foundation roots follow the [same-date ratio](2026-12-22-investment-market-calendars-design.md#manual-actuals-and-dated-estimates).
 
 Actual prices remain usable before NTA pairing. A latest applicable unpaired actual root blocks its following estimate interval; no older-root fallback is generated. NTA title dates map to the same actual/estimate valuation date, including Monday. Only version-2 references pair roots; legacy shifted references remain audit-only. Publication time gates eligibility. The financial ratio and snapshot eligibility/revision protection remain unchanged. Late pairing resumes eligible estimates and pending snapshot repair. TEST migration, actual-root adoption and automatic application delivery are verified in the [rollout record](../releases/2026-11-04-kernel-independent-anchors-test.md). The user explicitly waived visual acceptance for this change, including maintenance copy and pending-pairing display (2026-11-04); record user-waived, not passed. See the [approved design](2026-11-04-kernel-pending-anchors-design.md).
+
+## Acceptance Criteria
+
+### Business Acceptance Criteria
+
+- **Caching, refresh floors and partial batch resilience:** Ordinary valuation reads reuse the five-minute quote cache; explicit refresh enforces a sixty-second per-instrument/source floor; off-exchange funds bypass intraday cache/acquisition; per-item batch failures or six-second deadlines retain completed successes without losing manual-price precedence or newer timestamps.
+- **Weekday, weekend, FundRock, Kernel and closure eligibility:** Snapshot dates follow the global Asia/Shanghai 06:00 cutoff. Weekdays require eligible historical prices (with verified full-day listed-market closure carry from 2026-12-20, FundRock latest-eligible-NAV carry with `FUND_NAV_AS_OF` provenance, and post-cutover Kernel carry); weekends reconstruct actual day transactions, holdings and cash using latest eligible prices on or before the date; missing required inputs record a durable pending date without rejecting valid transactions.
+- **Discriminating check (authorized historical lookup):** Historical date lookup stays within the authorized account/purpose scope and selects the newest valid snapshot on or before the requested date, returning requested date, actual snapshot date, fallback flag and reason. No predecessor yields unavailable; no duplicate snapshot is persisted to fill a query date, and hidden-account reasons are never exposed.
+- **Failure, recovery and revision boundaries:** Transient failures back off at 5/15/60-minute intervals and historical gaps stop automatic daily probing after seven unsuccessful daily attempts; source corrections preserve decimal before/after provenance and atomically invalidate affected snapshots without overwriting manual/transaction prices; stale leases and stale revisions cannot overwrite newer work.
+- **Operational separation:** Product rule updates never silently certify or rewrite historical snapshots; migration application, reclassification and live repair require a read-only impact audit and separate operator authorization.
+
+### Applicable Global Acceptance Criteria
+
+- Follow [Validation](../../AGENTS.md#validation), [Review](../project-workflow.md#review), [Verification entry point](../local-testing.md#verification-entry-point) (acquisition, recovery, snapshot availability/catch-up, provider/ingestion, Kernel estimation, portfolio snapshots/trend/monthly, time-policy and backup checks plus disposable PostgreSQL fixtures where affected, and `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`), [Authenticated browser acceptance](../local-testing.md#authenticated-browser-acceptance) (when UI changes apply) and [Completion reporting](../operations/project-workflow-procedures.md#completion-reporting).
+- **Verification limits:** Synthetic provider/snapshot fixtures and disposable local PostgreSQL clusters do not establish live upstream provider availability, EventBridge delivery retries, deployed Lambda execution or authenticated UI acceptance.

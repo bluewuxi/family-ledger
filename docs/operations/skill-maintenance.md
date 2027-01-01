@@ -1,0 +1,58 @@
+# Skill Maintenance and Upstream Provenance
+
+**Read for maintenance only.** Routine development tasks do not load this record. [Coding Environment](coding-environment.md#current-repository-native-skills) owns active skill discovery and client boundaries; [Project Workflow](../project-workflow.md#workflow-selection) owns execution and authorization.
+
+## Review baseline (1 January 2027)
+
+The following pinned upstream snapshots establish the comparison baseline on 1 January 2027. They establish no historical derivation claim for pre-existing local files; a historical plugin installation ([Superpowers history](../releases/superpowers-history.md)) does not establish file ancestry.
+
+| Upstream source | Release / ref | Full comparison SHA | License & attribution | Comparison scope |
+| --- | --- | --- | --- | --- |
+| [obra/superpowers](https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195/skills) | `v7.1.0` | `522986dabe61efd8bee711a6ffe30df679cf6195` | MIT (`Copyright (c) 2025 Jesse Vincent`) | `brainstorming`, `writing-plans`, `systematic-debugging`, `verification-before-completion`, `requesting-code-review` |
+| [mattpocock/skills](https://github.com/mattpocock/skills/tree/558baad362af1352fb24c7998d758ba15ed8d581/skills/productivity) | `main` snapshot | `558baad362af1352fb24c7998d758ba15ed8d581` | MIT (`Copyright (c) 2026 Matt Pocock`) | `skills/productivity/grill-me/SKILL.md` and delegated `skills/productivity/grilling/SKILL.md` |
+| [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail/SKILL.md) | `v5.4.0` | `c01848810e995f356b91dfcf5d1d24fa8c5dda67` | MIT (`Copyright (c) 2026 DietrichGebert`) | Design simplicity principles only (tracked at rule level; no ninth skill) |
+
+## Inventory, provenance and adaptation record
+
+`Last reviewed` and `Last integrated` are tracked separately. A routine comparison never advances `Last integrated`. Only an authorized maintenance edit that adopts upstream behavior advances `Last integrated` and records the adopted subset and validation.
+
+| Local target | Relationship | Upstream source & file | Historical certainty | Last reviewed | Last integrated | License / attribution |
+| --- | --- | --- | --- | --- | --- | --- |
+| `.agents/skills/ledger-workflow/SKILL.md` | Original | `N/A` (local-only) | `N/A` | 2027-01-01 (local) | `N/A` | Project-owned |
+| `.agents/skills/brainstorming/SKILL.md` | Adapted | `obra/superpowers` `skills/brainstorming/SKILL.md` | `Unknown` (original authoring revision unverified; compared against `522986da...`) | `522986dabe61efd8bee711a6ffe30df679cf6195` (2027-01-01) | `522986dabe61efd8bee711a6ffe30df679cf6195` (subset: contract-first exploration, trade-offs, design capture; validated via Phase 6.6 offline checks & review) | MIT — Jesse Vincent |
+| `.agents/skills/writing-plans/SKILL.md` | Adapted | `obra/superpowers` `skills/writing-plans/SKILL.md` | `Unknown` (original authoring revision unverified; compared against `522986da...`) | `522986dabe61efd8bee711a6ffe30df679cf6195` (2027-01-01) | `522986dabe61efd8bee711a6ffe30df679cf6195` (subset: vertical tasks, dependency/interface/verification mapping; validated via Phase 6.6) | MIT — Jesse Vincent |
+| `.agents/skills/systematic-debugging/SKILL.md` | Adapted | `obra/superpowers` `skills/systematic-debugging/SKILL.md` | `Unknown` (original authoring revision unverified; compared against `522986da...`) | `522986dabe61efd8bee711a6ffe30df679cf6195` (2027-01-01) | `522986dabe61efd8bee711a6ffe30df679cf6195` (subset: root-cause trace, working comparison, single-variable hypothesis; validated via Phase 6.6) | MIT — Jesse Vincent |
+| `.agents/skills/writing-specs/SKILL.md` | Original | `N/A` (local-only) | `N/A` | 2027-01-01 (local) | `N/A` | Project-owned |
+| `.agents/skills/grill-me/SKILL.md` | Adapted | `mattpocock/skills` `skills/productivity/grill-me/SKILL.md` + `skills/productivity/grilling/SKILL.md` | Verified (authored 2027-01-01 against `558baad3...`) | `558baad362af1352fb24c7998d758ba15ed8d581` (2027-01-01) | `558baad362af1352fb24c7998d758ba15ed8d581` (subset: dependency-grouped frontier rounds with recommendations; validated via Phase 6.6) | MIT — Matt Pocock |
+| `.agents/skills/verification-before-completion/SKILL.md` | Adapted | `obra/superpowers` `skills/verification-before-completion/SKILL.md` | Verified (authored 2027-01-01 against `522986da...`) | `522986dabe61efd8bee711a6ffe30df679cf6195` (2027-01-01) | `522986dabe61efd8bee711a6ffe30df679cf6195` (subset: evidence-before-claims gate and exact status reporting; validated via Phase 6.6) | MIT — Jesse Vincent |
+| `.agents/skills/requesting-code-review/SKILL.md` | Adapted | `obra/superpowers` `skills/requesting-code-review/SKILL.md` | Verified (authored 2027-01-01 against `522986da...`) | `522986dabe61efd8bee711a6ffe30df679cf6195` (2027-01-01) | `522986dabe61efd8bee711a6ffe30df679cf6195` (subset: scoped review packet, findings triage and disposition; validated via Phase 6.6) | MIT — Jesse Vincent |
+| [Benefit and maintenance cost](../project-workflow.md#benefit-and-maintenance-cost) | Inspired (rule-level) | `DietrichGebert/ponytail` `skills/ponytail/SKILL.md` | Verified (compared 2027-01-01 against `c0184881...`) | `c01848810e995f356b91dfcf5d1d24fa8c5dda67` (2027-01-01) | `c01848810e995f356b91dfcf5d1d24fa8c5dda67` (subset: establish full required effect, drop speculative scope, prefer existing project/platform/installed mechanisms; validated via Phase 6.6) | MIT — DietrichGebert |
+
+## Retained behavior, project adaptations and exclusions
+
+| Target | Retained upstream behavior | Deliberate adaptations & rationale | Excluded upstream features & upgrade constraints |
+| --- | --- | --- | --- |
+| `ledger-workflow` | `N/A` (project-original router) | Routes to `AGENTS.md`, phase selection, contracts and procedures without copying policy text. | Never inline full workflow prose or auto-chain method skills. |
+| `brainstorming` | Clarify goals/constraints before editing, compare options with a recommendation, capture formal design when needed. | Compacted from 17,707 to ≤ 4,000 chars; conditional under `workflow-selection` (clear bounded work proceeds directly); integrates requirement-consistency checks and `benefit-and-maintenance-cost`. | Excludes mandatory brainstorming before every task, visual companion helper, forced transition to `writing-plans` and extra approval ceremonies. |
+| `writing-plans` | Break complex work into small vertical tasks with paths, dependencies and verification tied to requirements. | Compacted from 10,289 to ≤ 4,000 chars; conditional on request or meaningful dependencies; keeps disputed expectations open instead of encoding contradictions in assertions. | Excludes code transcripts in plans, per-task commits, mandatory execution-mode menus (`subagent-driven-development` / `executing-plans`) and automatic branch/worktree creation. |
+| `systematic-debugging` | Trace failing path before proposing fixes, compare against working case, test one concrete hypothesis, revisit assumptions on repeat failures. | Compacted from 9,512 to ≤ 4,000 chars; ties into `hotfix-workflow` admission and read-only diagnosis boundary; respects secret redaction and isolated fixtures. | Excludes standalone helper scripts, multi-agent debug loops and implicit permission to modify production logs or shared data. |
+| `writing-specs` | `N/A` (project-original) | Selects `design-spec.md` or `product-spec.md`, verifies owners, derives boundary outcomes, checks acceptance and `docs/specs/README.md` impact; stops before planning on design-only requests. | Never creates an automatic plan or overrides maintained contracts without authorization. |
+| `grill-me` | Dependency-ordered design tree worked in frontier rounds with a concrete recommendation per independent question; look up facts instead of asking the user. | Single self-contained entry (merges `grill-me` + `grilling`); requires explicit challenge request; researches facts inline; skips settled choices; ends when material uncertainty is resolved. | Excludes `disable-model-invocation` cross-skill indirection, mandatory sub-agent fact-lookup dispatch, emoji templates and mandatory extra sign-off rounds. |
+| `verification-before-completion` | Require actual fresh check output matching each completion claim; reject speculation ("should pass") and stale evidence. | Integrates with `docs/project-workflow.md#validation`, `docs/local-testing.md#verification-entry-point` (eligible evidence reuse + mandatory final checks) and `completion-reporting` (separate implementation, deployment and UI acceptance); compares claims, drafts and tests against governing rules. | Excludes universal re-run bans on eligible scoped evidence and ignores client-specific git/PR hooks. |
+| `requesting-code-review` | Prepare a clean, self-contained review packet with baseline, requirements, scope, risks and verification results; triage and resolve material findings. | Obeys `docs/project-workflow.md#review` triggers (author review always; independent review for L2/L3, explicit requests or contracts); covers committed + staged + unstaged + relevant untracked work; records missing reviewer capability as pending/blocked. | Excludes mandatory per-task review loops, recursive reviewer dispatch, hardcoded `code-reviewer.md` template dependency and `HEAD~1`-only git diff assumptions. |
+| Ponytail principles (`benefit-and-maintenance-cost`) | Establish full required effect, eliminate speculative scope, prefer existing codebase helpers, platform features and installed dependencies, pick the smallest maintainable solution. | Folded into `docs/project-workflow.md#benefit-and-maintenance-cost` as standing design guidance; financial correctness, access boundaries, data integrity, accessibility and verification override diff size. | Excludes persistent session modes (`/ponytail lite|full|ultra`), ninth skill entry and reply-format mandates. |
+
+## Routine upgrade assessment procedure
+
+A routine upstream review is **read-only** and never modifies this file or local skills without separate authorization. No scheduler, plugin installation or automated upgrade runs.
+
+1. Pin the target upstream commit SHA and inspect only changed skill files and their referenced helpers or license files.
+2. Check benefit, license compatibility, conflicts with `AGENTS.md` / `docs/project-workflow.md`, context-budget impact and validation cost.
+3. Recommend one action per entry: **Adopt**, **Partially adopt**, **Defer** or **Skip**.
+4. If upstream files, tags or licenses are inaccessible, record the assessment as **Unverified** without guessing content.
+5. Only an authorized maintenance edit updates local skills and advances `Last reviewed` / `Last integrated`. A **Skip** or **Defer** decision may update `Last reviewed` during an authorized record update, but **never** advances `Last integrated`.
+
+### Assessment examples (verification controls)
+
+- **Simulated skipped release:** Suppose `obra/superpowers` publishes `v7.2.0` (`0000000000000000000000000000000000000000`, illustrative) adding only Claude-specific hook automation excluded by our client-neutral policy. Recommendation: **Skip**. If recorded under maintenance authority, `Last reviewed` advances to the reviewed SHA while `Last integrated` **remains `522986dabe61efd8bee711a6ffe30df679cf6195`**.
+- **Simulated inaccessible upstream:** Suppose a pinned commit or repository URL returns HTTP 404 or is unreachable offline. Result: **Unverified** (missing upstream evidence). Do not copy claims from memory, do not advance `Last reviewed` or `Last integrated`, and keep the existing local skill unchanged.

@@ -1,6 +1,6 @@
 # Agent workflow and specifications implementation plan
 
-**Status:** Approved · 1 January 2027 · Pacific/Auckland
+**Status:** Implemented (offline implementation & checks complete; paired fresh-session runs for F1/F2 pending) · 1 January 2027 · Pacific/Auckland
 
 **Approval** — The user approved the seven-step plan on 1 January 2027. Step 6 is a one-time exception to gradual adoption for the five maintained product specifications. Future revisions retain the approved lifecycle. The preparatory work covers documentation and issue tracking on the existing task branch. Implementation, integration and deployment require separate authorization.
 
@@ -209,4 +209,44 @@ Compare all task changes against the step 1 safeguards, including committed, sta
 
 Record the actual inputs, checks, outcomes, limitations and disposition for each criterion in the dependency table. Require an independent whole-scope review of routing, authorization, coverage and evidence currency. Recheck changed behavior and affected findings. Preserve original thresholds, documented exceptions and known gaps. A missed contract, an unauthorized action or absent required review prevents a completion claim.
 
-**Current state** — Plan approved. Implementation, paired runs, validation of the implementation and independent implementation review are pending. Deployment is outside scope. No product UI change is planned. Future UI work retains authenticated five-viewport acceptance.
+**Current state** — Local implementation of Steps 1–6 and offline verification are complete on `task/agent-workflow-and-specifications` (originating from `main` at `dda7cdc6cc34521b047aaa489863c26eed7f6dfa`, implementation starting HEAD `9e132ff8f96c00a3adcbf284b65f74b2d4041652`). Paired fresh-session behavioral evaluation (F1/F2) remains **pending** separate authorized matched runs. Deployment is outside scope. No product UI change was made. Future UI work retains authenticated five-viewport acceptance.
+
+## Implementation, migration and verification evidence (1 January 2027)
+
+### Inherited safeguards and baseline
+
+- **Baseline:** `task/agent-workflow-and-specifications` originated at `main` (`dda7cdc6cc34521b047aaa489863c26eed7f6dfa`); implementation began at `9e132ff8f96c00a3adcbf284b65f74b2d4041652`. Comparison reference `test` (`a412b6aba08c05e8c1be361ab086f77ba1e1a37e`) had identical entry/skill counts (`AGENTS.md` 6,484; `ledger-workflow` 1,103; metadata 718; common entry 13,808).
+- **Inherited safeguards preserved:** [#170](https://github.com/bluewuxi/family-ledger/issues/170) client-neutral routing/approvals and `generic` doctor default, [#171](https://github.com/bluewuxi/family-ledger/issues/171) lean context and recursive OpenCode permissions (including `docs/operations/market-data-jobs.md`), and [#173](https://github.com/bluewuxi/family-ledger/issues/173) Node.js 26 CI/Lambda runtime. Zero Phase 6.5B guard scripts, hooks, plugins or registrations were imported from `codex/workflow-optimization-baseline` (`575d63c`).
+
+### Measured context budgets (LF-normalized characters)
+
+| Measure | Reference (`a412b6a` / `9e132ff`) | Candidate | Target | Result |
+| --- | ---: | ---: | ---: | --- |
+| `AGENTS.md` | 6,484 | 6,484 | ≤ 6,500 | Passed (0 delta) |
+| `ledger-workflow/SKILL.md` | 1,103 | 1,224 | ≤ 1,500 | Passed (+121) |
+| Discovery metadata (strictly between YAML `---` delimiters) | 718 (4 skills) | 1,380 (8 skills) | ≤ 1,600 | Passed |
+| Existing method files (`brainstorming` / `writing-plans` / `systematic-debugging`) | 2,343 / 3,647 / 3,593 | 2,451 / 3,772 / 3,593 | ≤ 4,000 each | Passed |
+| New method files (`writing-specs` / `grill-me` / `verification-before-completion` / `requesting-code-review`) | — | 2,493 / 1,849 / 2,135 / 2,137 | ≤ 4,000 each | Passed |
+| Common entry (`AGENTS.md` + `ledger-workflow` + equivalent lines 1–48 of `project-workflow.md`) | 13,808 | 14,486 | Report delta & cause | +678 (4 added conditional method links + Ponytail simplicity principles) |
+| New resident bodies / routine maintenance reads / non-authoring template reads | — | 0 / 0 / 0 | 0 / 0 / 0 | Passed |
+
+### Product specification conversion (5 / 5 converted and offline-verified)
+
+| Product spec (`docs/specs/`) | Pre-conversion LF chars | Post-conversion LF chars | Pre-conversion acceptance target / gap | Post-conversion acceptance target | Semantic & link result |
+| --- | ---: | ---: | --- | --- | --- |
+| `education-reserve.md` | 7,426 | 9,401 | `#acceptance-and-validation` (unsplit) | `#acceptance-criteria` (`#acceptance-and-validation` alias retained) | All rules, formulas, deferred FX boundary & glossary preserved; 0 broken links |
+| `investment-overview.md` | 25,025 | 28,507 | `#acceptance-criteria` (unsplit) | `#acceptance-criteria` (`Business` + `Applicable Global`) | All rules, `-15` example, transfer principal & Kernel/distribution rules preserved; 0 broken links |
+| `spending.md` | 16,967 | 20,538 | `#verification-and-release` (no dedicated Acceptance Criteria) | `#acceptance-criteria` (`#verification-and-release` preserved) | All 12 `SPEND-*-001` IDs, catalog mappings & glossary preserved; 0 broken links |
+| `ui-internationalization.md` | 18,582 | 22,756 | Gap (no dedicated Acceptance Criteria section) | `#acceptance-criteria` (legacy Phase 1–5 limits/waiver kept explicit) | Both `#ui-glossary` & `#financial-glossary` and coverage ledger preserved; 0 broken links |
+| `market-data-and-snapshot-recovery.md` | 16,314 | 21,026 | `#persistence-validation-and-delivery` (no dedicated Acceptance Criteria) | `#acceptance-criteria` (`#persistence-validation-and-delivery` preserved) | Eligibility, recovery, authorized predecessor lookup & operational separation preserved; 0 broken links |
+
+Growth across the five files (+1,975 to +4,712 LF chars each) comes strictly from adding the standardized `Objective`, `Scope and exclusions`, `Cross-layer contracts`, and split `Business` / `Applicable Global Acceptance Criteria` sections while preserving every existing rule and externally linked heading.
+
+### Validation, criteria disposition and review
+
+- **Implementation:** Complete locally on `task/agent-workflow-and-specifications` (Steps 1–6 delivered: `docs/specs/README.md`, `docs/templates/design-spec.md`, `docs/templates/product-spec.md`, `docs/operations/skill-maintenance.md`, 8 native skills under `.agents/skills/`, updated routing owners and Mermaid design, extended `docs-policy.json`/`docs.ts`/`verify-docs-consistency.ts`/`verify-coding-environment.ts` + 4 reviewed fingerprints in `registry-data.json`, and 5/5 converted product specs).
+- **Validation:** Passed (`corepack pnpm verify:checks -- plan --changed`, `corepack pnpm verify:checks -- plan --base dda7cdc6cc34521b047aaa489863c26eed7f6dfa`, `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm verify:checks -- run --check verify:docs-tests --check verify:docs --check verify:tooling-fixtures --check verify:coding-environment --check verify:ci-policy --check verify:input-evidence`, `corepack pnpm build`, `git diff --check`, `git diff --cached --check`).
+- **Criteria status:** A1, A2, B1, C1, D1, E1 satisfied offline and verified by fixtures/inspection; F1/F2 static budgets and rule coverage satisfied, while **observed matched fresh-session runs (F1/F2 behavioral acceptance)** remain **Pending** separate authorized sessions.
+- **Independent review:** Approved (whole-scope independent L2 review across committed `dda7cdc..9e132ff`, 20 modified tracked files and 7 untracked files/directories; 0 P1/P2 findings, 2 non-blocking P3 notes recorded).
+- **Deployment / Visual acceptance:** Not requested / Not applicable (no application runtime or UI changes).
+- **Delivery tracking:** [GitHub Issue #157](https://github.com/bluewuxi/family-ledger/issues/157).

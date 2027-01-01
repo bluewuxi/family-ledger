@@ -19,7 +19,7 @@ Include only detail needed to implement and review the work:
 - Links to the approved specification/design where one exists and affected maintained contracts; do not invent an approval or require a separate design document when the selected route does not need one.
 - Chosen approach and the financial, date, permission or data-integrity constraints relevant to the change. For material complexity or control choices, capture the concrete benefit and lifecycle-cost trade-off under [benefit and maintenance cost](../../../docs/project-workflow.md#benefit-and-maintenance-cost), using the existing plan rather than a separate report.
 - Small vertical tasks with concrete file paths, dependencies and interfaces where needed. For dependent tasks, state the completion condition and where verification evidence will be recorded in the existing plan or result.
-- Acceptance criteria, exact verification commands and their coverage, required review, blockers and authorization boundaries.
+- Acceptance criteria, exact verification commands and their coverage, required review, blockers and authorization boundaries. Keep disputed expectations or unresolved contradictions open in the plan rather than encoding them in executable assertions.
 
 Select verification under [validation](../../../docs/project-workflow.md#validation) and the [verification entry point](../../../docs/local-testing.md#verification-entry-point). Prefer a focused failing-then-passing check for regression-prone business logic. Prose and styling use appropriate evidence rather than artificial unit tests. Code completion retains root lint, typecheck and build; UI changes retain applicable authenticated acceptance. Classify command effects before execution.
 

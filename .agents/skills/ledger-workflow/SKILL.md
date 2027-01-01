@@ -5,7 +5,7 @@ description: Route Family Ledger repository work to its maintained rules and app
 
 # Ledger Workflow
 
-Resolve links in the selected checkout. Use [root rules](../../../AGENTS.md) and the affected source for narrow questions.
+Resolve links in the selected checkout. For narrow explanations or source-specific read-only questions, use [root rules](../../../AGENTS.md) and the affected source directly without loading the method catalog, templates or maintenance records.
 
 For design, planning, diagnosis, reviews, edits or delivery, follow [phase routing and bootstrap](../../../docs/project-workflow.md#reading-by-task-phase). Explicitly read applicable instructions and contracts. Reuse current readings. Select [methods and safeguards](../../../docs/project-workflow.md#workflow-selection) by task.
 

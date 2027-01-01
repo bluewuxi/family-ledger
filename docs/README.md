@@ -19,7 +19,8 @@ docs/
   deployment.md          Current deployment entry point
   test-auto-deployment.md TEST release gates
   prod-auto-deployment.md PROD release gates and activation
-  specs/                 Maintained product behavior
+  specs/                 Maintained product behavior and index (`specs/README.md`)
+  templates/             Authoring templates for design and product specifications
   plans/                 Implementation plans
   operations/            Client, release, jobs, backup and repair procedures
   decisions/             Adopted decisions and rationale
@@ -48,6 +49,7 @@ The [spending import catalog](../scripts/verification/features.json) maps each [
 | Market acquisition and historical recovery | [Market data and snapshot recovery](specs/market-data-and-snapshot-recovery.md), [market data and jobs operations](operations/market-data-jobs.md) |
 | Investment behavior | [Investment overview](specs/investment-overview.md) |
 | Family cashflow behavior | [Spending](specs/spending.md), [education reserve](specs/education-reserve.md) |
+| Specification index & templates | [Product specifications index](specs/README.md): domain aliases, primary sections, contracts and acceptance links; [design spec template](templates/design-spec.md) and [product spec template](templates/product-spec.md) |
 | Verification | [Local testing](local-testing.md): commands, focused checks, user-login handoff, and all five viewport requirements; specifications define behavioral acceptance criteria |
 | Current progress | [Roadmap](roadmap.md): implemented/pending work and outstanding acceptance |
 | Deployment | [TEST automatic deployment](test-auto-deployment.md) and [PROD automatic deployment](prod-auto-deployment.md): release gates, activation and recovery; [deployment](deployment.md): current operational entry point; [historical TEST releases](releases/test-release-history.md): dated delivery evidence and one-time procedures |

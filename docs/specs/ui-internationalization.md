@@ -1,6 +1,24 @@
 # UI Internationalization Foundation
 
-Status: Bundled Chinese/English support is available in ordinary builds. Phases 1–5 are locally implemented; their dated evidence retains its original acceptance limits and Phase 5 waiver. The [language-menu refinement evidence](../releases/2026-11-27-language-menu-and-bilingual-ux.md) records the current menu, validation, plural and title changes; new authenticated menu/shared-shell acceptance is complete at both languages/themes and all five measured viewports, with isolated scenario limits recorded separately.
+**Status:** Maintained product specification. Bundled Chinese/English support is available in ordinary builds. Phases 1–5 are locally implemented; their dated evidence retains its original acceptance limits and Phase 5 waiver. The [language-menu refinement evidence](../releases/2026-11-27-language-menu-and-bilingual-ux.md) records the current menu, validation, plural and title changes; new authenticated menu/shared-shell acceptance is complete at both languages/themes and all five measured viewports, with isolated scenario limits recorded separately.
+
+## Objective
+
+Define the maintained bilingual (`zh-CN` / `en`) resource structure, formatting helpers, language-menu behavior, deterministic error localization and shared UI/financial glossaries across Family Ledger.
+
+## Scope and exclusions
+
+- **In scope:** Bundled `zh-CN` (default) and `en` (`en-NZ` display locale) resources, browser-local `family-ledger.uiLanguage` persistence, explicit locale formatting helpers, shared language-menu placement and accessibility, reactive route titles, reason-only error localization, and the canonical UI and financial glossaries.
+- **Excluded:** Automatic OS/browser language detection, cross-tab or cross-device language synchronization, translation of original brand artwork or user-entered/provider source text, and changes to [Shanghai 06:00 time policy](../time-policy.md), financial calculations or server permissions.
+
+## Cross-layer contracts
+
+- [Frontend guidelines](../frontend-guidelines.md)
+- [Time policy](../time-policy.md)
+- [API — Response contract](../api.md#response-contract)
+- [Investment overview](investment-overview.md) and [Data model — Financial values](../data-model.md#financial-values)
+- [Local testing — Authenticated browser acceptance](../local-testing.md#authenticated-browser-acceptance)
+- [Dated design rationale](2026-11-07-ui-internationalization-design.md)
 
 ## Language and resources
 
@@ -83,6 +101,22 @@ English count-sensitive warnings, group members, pagination and import confirmat
 Router titles derive from explicit display language and current session state. Guest login/recovery routes keep their titles using the router’s case-insensitive/trailing-slash matching semantics; otherwise a forced-password session takes precedence over any protected path, including unknown paths. Ordinary unknown routes retain product-only titles. Bootstrap failure retains independent title ownership outside AuthProvider.
 
 Deterministic cashflow validation uses the reason-only [API contract](../api.md#response-contract) and context-specific semantic errors. Amount format/sign, date/range, currency, classification, account format/suffix and education type/category/positive amount/exchange currency identify corrective action. Reasons for fields absent from the active form are ignored; malformed legacy month filters and category filters retain safe filter guidance. Generic row failures do not imply an account identity lock; ambiguous account failures only mention possible restrictions. Legacy/unknown/unrelated details retain localized fallback and unknown-outcome guidance. No arbitrary server text is rendered.
+
+## Acceptance Criteria
+
+### Business Acceptance Criteria
+
+- **Language persistence and fallback:** Default language is `zh-CN`; English maps to display locale `en-NZ`. Choices persist under `family-ledger.uiLanguage` independently of auth/server preferences; storage read failures fall back to Chinese and write failures retain the in-memory selection.
+- **Resource and interpolation integrity:** Raw-resource verification (independent of fallback) enforces symmetric semantic keys across `zh-CN` and `en`, non-empty strings, matching parameter sets, valid `Intl.PluralRules` cardinal suffixes (`one`/`other` for English, `other` for Chinese) and plain `{{identifier}}` interpolation only (malformed or dotted tokens fail validation).
+- **Formatting and business-rule invariance:** `formatCalendarDate` renders valid ISO dates in Chinese and `DD Mon YYYY` in English without interpreting date-only values in viewer timezones; number/currency/percent helpers preserve precision, signs, `--` missing markers and explicit currency codes without altering Shanghai 06:00 cutoffs, calculations or permissions.
+- **Language menu and reactive switching:** Desktop navigation mounts the shared menu above Logout (icon trigger when collapsed); at 820px and below only the header entry mounts and closes when mobile navigation opens. Switching updates visible copy, route titles and existing semantic errors immediately without replaying requests or losing drafts, revisions, selection or open filters.
+- **Deterministic error localization:** Error states map typed client/API reason codes without rendering arbitrary server error strings; unknown write outcomes instruct the user to check the ledger without automatic retry.
+- **Known acceptance limits (explicit gap):** Full end-to-end authenticated bilingual walkthroughs for all legacy Phase 1–5 workflows retain their dated release limits and Phase 5 waiver; do not claim unperformed workflow checks as passed.
+
+### Applicable Global Acceptance Criteria
+
+- Follow [Validation](../../AGENTS.md#validation), [Review](../project-workflow.md#review), [Verification entry point](../local-testing.md#verification-entry-point) (i18n raw-resource, formatting, error and state fixtures plus `corepack pnpm lint`, `corepack pnpm typecheck` and `corepack pnpm build`), [Authenticated browser acceptance](../local-testing.md#authenticated-browser-acceptance) (both languages, both themes, real-user login and all five required viewports for meaningful UI changes) and [Completion reporting](../operations/project-workflow-procedures.md#completion-reporting).
+- **Verification limits:** Storage-denied adapter fixtures and isolated `/fixtures/i18n-*.html` pages do not substitute for authenticated browser acceptance or certify unrelated auth/theme storage behavior.
 
 ## UI glossary
 

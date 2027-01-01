@@ -1,10 +1,27 @@
 # Education Reserve and Shared Cashflow Specification
 
+**Status:** Maintained product specification. Historical delivery and acceptance evidence lives in [TEST release history](../releases/test-release-history.md#education-reserve-and-shared-cashflow-release-2026-10-04); the [implementation plan](../plans/education-reserve-unification-plan.md) records the original cutover and is not a current release procedure.
+
+## Objective
+
+Define the business rules, UI boundaries, calculation semantics and repeatable acceptance criteria for the family's multi-currency education reserve and its shared cashflow view alongside daily spending.
+
+## Scope and exclusions
+
+- **In scope:** Manual multi-currency education reserve tracking (opening balance, contribution, expense, refund, withdrawal, currency exchange), shared Family cashflow navigation and scoped querying across daily and education activity, and single-resource account visibility.
+- **Excluded:** Bank statement imports for education records, automatic recurring postings, converted total display and historical converted spending (deferred), and automatic cross-domain transfer linking or reconciliation (deferred).
+
+## Cross-layer contracts
+
+- [Auth — Account scope](../auth.md#account-scope)
+- [API — Account visibility and education reserve contracts](../api.md#account-visibility-and-management)
+- [Data model — Education reserve](../data-model.md#education-reserve)
+- [Local testing — Validation](../local-testing.md#validation)
+- [Roadmap — Account visibility status](../roadmap.md#account-visibility-deployed-to-test)
+
 ## Account visibility
 
-The single education reserve is one grantable resource across currencies. Unauthorized reserve reads return not found; legacy education history follows the same authorization boundary. Combined cashflow SQL applies spending-account grants and education access before aggregation and pagination, keeping domain totals separate. See [account scope](../auth.md#account-scope), [API guarantees](../api.md#account-visibility-and-management) and [delivery and acceptance status](../roadmap.md#account-visibility-deployed-to-test).
-
-API DTOs are maintained in [API](../api.md), persistence in [data model](../data-model.md), and historical delivery/acceptance evidence in [TEST release history](../releases/test-release-history.md#education-reserve-and-shared-cashflow-release-2026-10-04). The [implementation plan](../plans/education-reserve-unification-plan.md) records the original implementation and one-time cutover; it is not a current release procedure.
+The single education reserve is one grantable resource across currencies. Unauthorized reserve reads return not found; legacy education history follows the same authorization boundary. Combined cashflow SQL applies spending-account grants and education access before aggregation and pagination, keeping domain totals separate.
 
 ## Product rules
 
@@ -45,16 +62,24 @@ Cross-domain transfers are not consumption or investment loss. The current imple
 
 For a combined activity view, normalize DTOs with `domain`, `sourceId`, date, currency, amount, record kind, category, and notes. Use `(domain, sourceId)` as identity. Aggregate and paginate on the server with stable ordering. Keep separate domain totals; do not concatenate independently paginated results in the frontend. Do not mix daily ledger deposit/withdrawal rows with imported spending rows into one consumption total.
 
-## Acceptance and validation
+<a id="acceptance-and-validation"></a>
 
-- Opening CNY 100,000, spending CNY 20,000, and refunding CNY 1,000 yields CNY 81,000 remaining and CNY 19,000 net used.
-- Independent HKD contributions do not change CNY totals. Exchanges change both balances atomically and leave spending unchanged.
-- Contribution/withdrawal rows never inflate daily income/consumption or investment gain/loss. Education expenses never appear in default daily reports.
-- Purpose, date, currency, and category filters produce consistent rows, counts, charts, and period summaries; current balance and lifetime totals retain their explicit meanings.
-- Viewer mutation attempts fail at the API. Concurrent stale edits fail without partial updates. Refund references and constraints remain valid under concurrent edits/deletes.
-- Existing CSV imports, duplicate detection, undo, attachments, and daily classifications remain functional.
-- Run focused education, spending, purpose-read-path, backup, and time-policy verification as applicable, followed by `corepack pnpm typecheck` and `corepack pnpm build`.
-- Verify UI at the [five required viewports](../local-testing.md#authenticated-browser-acceptance). For authenticated browser checks, offer verification and wait for the user to log in and confirm readiness as required by AGENTS.md.
+## Acceptance Criteria
+
+### Business Acceptance Criteria
+
+- **Discriminating example (native balance and net spending):** Opening CNY 100,000, spending CNY 20,000, and refunding CNY 1,000 yields CNY 81,000 remaining and CNY 19,000 net used.
+- **Multi-currency isolation and exchanges:** Independent HKD contributions do not change CNY totals. Currency exchanges change both currency balances atomically and leave lifetime net education spending unchanged.
+- **Deferred FX conversion boundary:** Converted balance display and historical converted spending remain deferred. Any future authorized conversion uses existing FX data with its date and a reference-value label; missing FX yields an unavailable converted total, never a partial converted total.
+- **Domain separation:** Contribution and withdrawal rows never inflate daily income/consumption or investment gain/loss. Education expenses never appear in default daily reports.
+- **Scoped filtering and reporting:** Purpose, date, currency, and category filters produce consistent rows, counts, charts, and period summaries; current balance and lifetime totals retain their explicit meanings.
+- **Failure and concurrency boundaries:** Viewer mutation attempts fail at the API. Concurrent stale edits fail without partial updates. Linked refunds exceeding the referenced expense or mismatched on fund/currency/category are rejected, and refund constraints remain valid under concurrent edits/deletes.
+- **Daily regression preservation:** Existing CSV imports, duplicate detection, undo, attachments, and daily classifications remain functional.
+
+### Applicable Global Acceptance Criteria
+
+- Follow [Validation](../../AGENTS.md#validation), [Review](../project-workflow.md#review), [Verification entry point](../local-testing.md#verification-entry-point) (focused education, spending, purpose-read-path, backup and time-policy checks plus `corepack pnpm typecheck` and `corepack pnpm build`), [Authenticated browser acceptance](../local-testing.md#authenticated-browser-acceptance) (real-user login and all five required viewports) and [Completion reporting](../operations/project-workflow-procedures.md#completion-reporting).
+- **Verification limits:** Synthetic fixtures and disposable-database checks do not establish deployed state or authenticated responsive layout acceptance.
 
 ## UI glossary
 

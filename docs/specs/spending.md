@@ -1,10 +1,24 @@
 # Daily income and spending
 
+**Status:** Maintained product specification. Track bank-specific import, preview and undo acceptance [separately](../roadmap.md#spending-queries-and-statements) from general responsive checks. Historical cutover context lives in the [historical implementation plan](../plans/spending-import-plan.md) and [release evidence](../releases/test-release-history.md#family-cashflow-and-transaction-ui-release-2026-10-06).
+
+## Objective
+
+Define the maintained CSV statement import, parsing, date, sign-normalization, classification, duplicate-safety, cancellation, undo, file-permission and reporting rules for Family Ledger daily income and spending.
+
+## Cross-layer contracts
+
+- [Auth — Account scope](../auth.md#account-scope)
+- [API — Account visibility and spending endpoints](../api.md#account-visibility-and-management)
+- [Data model — Spending imports](../data-model.md#spending-imports)
+- [Time policy](../time-policy.md)
+- [Local testing — Spending imports](../local-testing.md#spending-imports-local) and [context lookup](../local-testing.md#spending-import-context-lookup)
+- [Spending import catalog](../../scripts/verification/features.json) *(12 mapped `SPEND-*-001` IDs)*
+- [Backup and restore](../operations/backup-restore.md)
+
 ## Account visibility
 
-Reads are bounded by authorized spending accounts before counts, filters, summaries, and pagination. Counterparty names/suffixes and their filters are retained only from authorized source records. Free text remains unredacted. Apply the [original-file restrictions](#spend-access-001) even with all-account scope. Previously issued URLs retain their existing expiry. See [account scope](../auth.md#account-scope), [API guarantees](../api.md#account-visibility-and-management) and [delivery and acceptance status](../roadmap.md#account-visibility-deployed-to-test).
-
-Track bank-specific import, preview and undo acceptance [separately](../roadmap.md#spending-queries-and-statements) from general responsive checks. See the [historical implementation plan](../plans/spending-import-plan.md) and [release evidence](../releases/test-release-history.md#family-cashflow-and-transaction-ui-release-2026-10-06).
+Reads are bounded by authorized spending accounts before counts, filters, summaries, and pagination. Counterparty names/suffixes and their filters are retained only from authorized source records. Free text remains unredacted. Apply the [original-file restrictions](#spend-access-001) even with all-account scope. Previously issued URLs retain their existing expiry. See [delivery and acceptance status](../roadmap.md#account-visibility-deployed-to-test).
 
 ## Scope and model
 
@@ -116,6 +130,21 @@ Meaningful unsaved choices and pending operations guard route departure. Expired
 Monthly income, gross spending and refunds use fixed teal, ochre and blue semantic theme roles. These roles are independent of investment gain/loss preferences and category color allocation. Axis ticks and legends use readable neutral theme text; grid, cursor, tooltip surface/border and tooltip item text use explicit theme roles. Normal tooltip/legend text targets 4.5:1, series marks target 3:1 against the surface. Tooltip content wraps within a viewport-aware width to keep long English labels and exact amounts inside narrow screens. Exact decimal tooltip values continue to come from the existing exact report payload.
 
 Tag bars retain one uniform fill, with theme-aware fill/track contrast targeting 3:1, section border, hover and visible keyboard focus. Native targets remain at least 44px, with visible names, exact amounts and percentages of gross spending. Monthly bar clicks preserve month, cleared from/to range, currency and income/spending/refund classifications; tag clicks preserve tag/untagged, currency and spending classification. Presentation, language, theme and legend do not filter or issue requests. Currency separation, missing-month coverage and refund-heavy accounting are unchanged.
+
+## Acceptance Criteria
+
+### Business Acceptance Criteria
+
+- **Encoding and date parsing (`SPEND-PARSE-001`, `SPEND-DATE-001`):** BNZ transaction `01/02/26` processed on `02/02/26` is stored as `2026-02-01` without timezone shift; invalid dates such as `31/02/26` and malformed byte sequences/CSV structures are rejected rather than repaired.
+- **Exact sign normalization and totals (`SPEND-AMOUNT-001`):** Debit income `10.25` yields `10.25`, debit expense `15` yields `-15`, credit purchase `23.10` yields `-23.1`, and BNZ `-12.30` yields `-12.3`. SQL aggregates exact `numeric(20,6)` totals separately by account currency; refunds reduce net spending in their transaction month, while `excluded` and `review` stay outside income and spending.
+- **Import safety, atomicity and cancellation (`SPEND-PREVIEW-001`, `SPEND-DUP-001`, `SPEND-COMMIT-001`, `SPEND-UNDO-001`, `SPEND-CANCEL-001`):** Preview inserts nothing; a single malformed row blocks the whole import; duplicate candidates start skipped (`SPEND-CHOICE-001`) and cannot override the account-scoped file hash guard; commit and cancellation serialize under account then batch locks; undo removes only surviving batch transactions and prompts for edited rows.
+- **Access, versioning and lost-response recovery (`SPEND-ACCESS-001`, `SPEND-VERSION-001`, `SPEND-RECOVERY-001`):** Even all-account viewers receive HTTP 403 without a signed URL for original CSV/PDF downloads; confirmation copies the validated exact S3 version before DB commit; lost responses read authorized batch status without automatic write replay.
+- **Account-suffix redaction and filtering:** Structured metadata redacts account numbers to exact four-digit suffixes while preserving raw-value fingerprints; description and suffix filters apply consistently to rows, totals and charts.
+
+### Applicable Global Acceptance Criteria
+
+- Follow [Validation](../../AGENTS.md#validation), [Review](../project-workflow.md#review), [Verification entry point](../local-testing.md#verification-entry-point) (`verify:spending`, disposable-DB `verify:spending-db`, `verify:time-policy`, `verify:backup`, `verify:docs` for the 12 catalog IDs, plus `corepack pnpm lint`, `corepack pnpm typecheck` and `corepack pnpm build`), [Authenticated browser acceptance](../local-testing.md#authenticated-browser-acceptance) (real-user login and all five required viewports) and [Completion reporting](../operations/project-workflow-procedures.md#completion-reporting).
+- **Verification limits:** Parser and isolated drawer fixtures do not establish real S3 lifecycle/CORS behavior, shared database state or authenticated responsive browser acceptance. Bank-specific import/preview/undo acceptance is tracked separately in [roadmap](../roadmap.md#spending-queries-and-statements).
 
 ## UI glossary
 

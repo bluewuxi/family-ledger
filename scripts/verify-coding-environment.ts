@@ -198,7 +198,7 @@ async function main() { try {
   put(record, JSON.stringify({ version: 99 })); assert.throws(() => inspectTask(root, 'fixture')); put(record, saved);
   // Skill entries use metadata/reference checks; executable/configuration changes retain baseline checks.
   const registry = loadRegistry(process.cwd());
-  for (const name of ['ledger-workflow', 'brainstorming', 'writing-plans', 'systematic-debugging']) {
+  for (const name of ['ledger-workflow', 'brainstorming', 'writing-plans', 'systematic-debugging', 'writing-specs', 'grill-me', 'verification-before-completion', 'requesting-code-review']) {
     const path = `.agents/skills/${name}/SKILL.md`;
     for (const input of [path, path.replaceAll('/', '\\')]) {
       const plan = selectChecks({ checks: registry.checks, paths: [input] });

@@ -1,12 +1,30 @@
 # Investment Overview Specification
 
+**Status:** Maintained product specification. Dated implementation, deployment and visual acceptance evidence is recorded in [TEST release history](../releases/test-release-history.md); outstanding acceptance is tracked in [roadmap](../roadmap.md).
+
+## Objective
+
+Define the maintained valuation, principal, performance, dashboard trend, account detail, distribution, allocation, custom group, monthly review and snapshot maintenance rules for Family Ledger investments.
+
+## Scope and exclusions
+
+- **In scope:** Authorized investment-account valuation, lifetime and period investment profit, explicit transfer principal semantics, dashboard/account trends, distributions (security, group, currency allocation, accounts and cash), monthly review display, Kernel actual-anchor display and read-only asset snapshot maintenance.
+- **Excluded:** Daily spending and education reserve totals (owned by [Spending](spending.md) and [Education reserve](education-reserve.md)), time-weighted or money-weighted return percentages, automatic write replay, historical group curves, and live schema/repair execution authority.
+
+## Cross-layer contracts
+
+- [Auth — Account scope](../auth.md#account-scope)
+- [API — Dashboard, holdings, account detail and visibility](../api.md#dashboard-read-api)
+- [Data model — Derived holdings, valuation and snapshots](../data-model.md#derived-holdings)
+- [Time policy](../time-policy.md)
+- [Market data and snapshot recovery](market-data-and-snapshot-recovery.md)
+- [UI internationalization — Financial glossary](ui-internationalization.md#financial-glossary)
+- [Frontend guidelines](../frontend-guidelines.md)
+- [Local testing — Validation](../local-testing.md#validation)
+
 ## Account visibility
 
-All references to all investment accounts mean all authorized investment accounts. Authorization scope is applied before valuation inputs, principal, distributions, ratios, counts, snapshots, trend predecessors, and monthly reports. Holdings table filters remain independent of the scoped headline. Hidden-account missing prices/FX do not invalidate visible totals. Calculated views use ordinary metric labels without account-scope reminders; no per-user snapshots are persisted. Current grants determine the entire displayed history. See [account scope](../auth.md#account-scope), [API guarantees](../api.md#account-visibility-and-management) and [delivery and acceptance status](../roadmap.md#account-visibility-deployed-to-test).
-
-API DTOs are documented in [api.md](../api.md), valuation semantics in [data-model.md](../data-model.md), and verification in [local-testing.md](../local-testing.md).
-
-Dated implementation, deployment, and visual acceptance evidence is recorded in [TEST release history](../releases/test-release-history.md); outstanding acceptance is tracked in [roadmap](../roadmap.md).
+All references to all investment accounts mean all authorized investment accounts. Authorization scope is applied before valuation inputs, principal, distributions, ratios, counts, snapshots, trend predecessors, and monthly reports. Holdings table filters remain independent of the scoped headline. Hidden-account missing prices/FX do not invalidate visible totals. Calculated views use ordinary metric labels without account-scope reminders; no per-user snapshots are persisted. Current grants determine the entire displayed history. See [API guarantees](../api.md#account-visibility-and-management) and [delivery and acceptance status](../roadmap.md#account-visibility-deployed-to-test).
 
 ## Portfolio Performance
 
@@ -83,9 +101,19 @@ The original implementation boundary is recorded with the [2026-10-08 release](.
 
 ## Acceptance Criteria
 
-- Required example: investment 100, realized loss 20, and current unrealized gain 5 produce cumulative investment profit -15. Dashboard and holdings agree at the same inputs and quote time; date ranges and holdings filters do not change headline performance.
-- Focused checks cover principal flows, opening imports, closed positions, income/costs, multi-currency FX, missing inputs, empty/negative assets, gaps, live endpoints, every-valid-date hover selection, and snapshot comparison boundaries. Run typecheck, build, and the documented related verification scripts.
-- Meaningful UI changes require [authenticated browser acceptance](../local-testing.md#authenticated-browser-acceptance), including all five viewports and the user-login handoff. Earlier acceptance applies only to the verified scope and version; report unperformed checks as pending or user-deferred.
+### Business Acceptance Criteria
+
+- **Discriminating example (lifetime profit):** Investment 100, realized loss 20, and current unrealized gain 5 produce cumulative investment profit `-15`. Dashboard and holdings agree at the same inputs and quote time; date ranges and holdings filters do not change headline performance.
+- **Discriminating example (transfer principal):** Both included sides of an explicit transfer cancel before FX conversion. A single included side contributes its signed amount before conversion. Fees remain outside principal, and manual rows are never paired by inference.
+- **Daily movement and ratio boundaries:** Daily movement includes only instruments with quotes or estimated prices for the current app business day on current quantities, excluding cash, older quotes and historical closes alone. Its percentage divides by total investment assets (including cash and excluded instruments); missing or non-positive total assets yield an unavailable percentage.
+- **Distributions, currency allocation and groups:** Pies and percentages use total investment net assets only when all contributing values are available, non-negative and the total is positive; otherwise pies and percentages are suppressed without renormalizing surviving rows, while amount details and explanations remain visible.
+- **Failure and missing-data boundaries:** Missing valuation inputs prevent partial portfolio totals; missing principal FX invalidates performance without invalidating independently available market values; missing prior comparison snapshots yield unavailable comparisons; unauthorized accounts never leak through warnings or denominators.
+- **Snapshot recovery and Kernel anchors:** Carried FundRock NAVs and eligible listed-market closures preserve real valuation dates via informational notices; incomplete monthly boundaries expose carried assets while withholding full-month derived gains; an unpaired latest Kernel actual root blocks its following estimate interval without falling back to an older root.
+
+### Applicable Global Acceptance Criteria
+
+- Follow [Validation](../../AGENTS.md#validation), [Review](../project-workflow.md#review), [Verification entry point](../local-testing.md#verification-entry-point) (including focused `verify:dashboard`, `verify:portfolio-trend`, `verify:holdings`, `verify:account-detail`, `verify:portfolio-snapshots`, `verify:monthly-summary`, `verify:time-policy` and related scripts, plus `corepack pnpm lint`, `corepack pnpm typecheck` and `corepack pnpm build`), [Authenticated browser acceptance](../local-testing.md#authenticated-browser-acceptance) (real-user login and all five required viewports for meaningful UI changes) and [Completion reporting](../operations/project-workflow-procedures.md#completion-reporting).
+- **Verification limits:** Synthetic fixtures and builds do not establish live database behavior, deployed schedules or authenticated responsive UI acceptance. Earlier acceptance applies only to the verified scope and version; unperformed checks remain pending or user-deferred.
 
 ## Independent Kernel actual anchors
 
