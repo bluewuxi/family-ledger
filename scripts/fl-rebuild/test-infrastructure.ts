@@ -30,6 +30,16 @@ export function assertRuntimeWindow(now: Date) {
   }
 }
 
+/** Apply the scheduled-job window only to transitions that mutate Lambda runtimes; fail closed on unknown transitions. */
+export function assertScheduledJobWindowForTransition(transition: { runtime?: unknown } | null | undefined, now: Date) {
+  if (!transition || typeof transition.runtime !== "boolean") {
+    throw new Error("Unsupported TEST transition; scheduled-job window requires explicit runtime impact.");
+  }
+  if (transition.runtime) {
+    assertRuntimeWindow(now);
+  }
+}
+
 export async function withRuntimeLock(unlock:()=>Promise<void>, quiescent:()=>Promise<void>,
   execute:(beginMutation:()=>void)=>Promise<void>) {
   let mutationStarted = false;

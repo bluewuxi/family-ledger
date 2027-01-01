@@ -67,6 +67,8 @@ Prefer rerunning failed jobs in the same run. An earlier successful producer att
 
 Use the [baseline and protocol](../plans/2027-01-02-test-deployment-feedback.md#baseline-and-measurement) for comparable before and after measurements. Require a real accepted automatic TEST publication and separate evidence of faster failure feedback. No intentional live permission breakage or replay of an obsolete runtime transition.
 
+Under the bounded #173 preparation policy, restrict the scheduled-job protection window (`Asia/Shanghai` 05:00–09:00, `Pacific/Auckland` 19:00–22:00) to transitions where `next.runtime === true` (Lambda runtime/template mutations that can affect scheduled jobs), failing closed on unknown or non-boolean transition shapes (`assertScheduledJobWindowForTransition`). Proven delivery-only approval transitions (`next.runtime === false`) may proceed at any time while retaining all lock, head, migration, digest, installation, readback and quiescence checks. Report scheduled-window rejections explicitly as stage `runtime-window` instead of `control-digests`. Activating this change in hosted TEST requires a separately authorized pinned-tool rotation (`TestRuntimeToolSha`, `FL_TEST_RUNTIME_TOOL_SHA` and the pinned `prepare-test-runtime.yml` reference).
+
 ## Observable behavior
 
 - **Discriminating example.** A proven IAM-only change missing runtime template read access reports a role and operation category before application build. An otherwise identical change that also modifies the Lambda runtime selects full validation. Neither may skip deployment classification.

@@ -8,7 +8,7 @@ import { releaseNewTestCode, type CodeReleaseDependencies } from "./delivery";
 import { PhaseTimer, computeCriticalPathMs } from "./timing";
 import { assertManifest, parseTemplate, type JsonObject, canonical, sha256, encodeState, decodeState, assertCodeOnlyChanges } from "../deployment-policy";
 import { prepareBaseline, assertRuntimePreview, runtimeTemplate, testFunctions, readFunctions,
-  assertTestCodeRole, assertInstalledDelivery, assertRuntimeWindow, withRuntimeLock, registerVerifiedBaseline } from "./test-infrastructure";
+  assertTestCodeRole, assertInstalledDelivery, assertRuntimeWindow, assertScheduledJobWindowForTransition, withRuntimeLock, registerVerifiedBaseline } from "./test-infrastructure";
 import { verifyDeliveryPolicies } from "./delivery-policy";
 import { candidateControls } from "./test-runtime-ci";
 import { createTargetProbe, matchesConcurrency, type AwsCommand } from "./aws";
@@ -338,6 +338,49 @@ async function verifyRuntimeSequence(delivery: JsonObject) {
   assert.throws(()=>assertRuntimeWindow(new Date("2026-12-30T22:10:00Z")));
   assert.throws(()=>assertRuntimeWindow(new Date("2026-12-30T07:00:00Z")));
   assertRuntimeWindow(new Date("2026-12-30T15:00:00Z"));
+
+  // Narrowed scheduled-job window coverage: exact boundaries, delivery-only vs runtime transitions, fail-closed unknown transitions, and explicit stage attribution.
+  const windowBoundaries = {
+    shanghaiBeforeStart: new Date("2026-12-30T20:59:59Z"), // 04:59:59 Asia/Shanghai
+    shanghaiAtStart: new Date("2026-12-30T21:00:00Z"),     // 05:00:00 Asia/Shanghai
+    shanghaiBeforeEnd: new Date("2026-12-31T00:59:59Z"),   // 08:59:59 Asia/Shanghai
+    shanghaiAtEnd: new Date("2026-12-31T01:00:00Z"),       // 09:00:00 Asia/Shanghai
+    aucklandBeforeStart: new Date("2026-12-30T05:59:59Z"), // 18:59:59 Pacific/Auckland (NZDT)
+    aucklandAtStart: new Date("2026-12-30T06:00:00Z"),     // 19:00:00 Pacific/Auckland (NZDT)
+    aucklandBeforeEnd: new Date("2026-12-30T08:59:59Z"),   // 21:59:59 Pacific/Auckland (NZDT)
+    aucklandAtEnd: new Date("2026-12-30T09:00:00Z"),       // 22:00:00 Pacific/Auckland (NZDT)
+  };
+  const deliveryOnlyControls = await candidateControls(fixtureTarget);
+  const deliveryOnlyPrior = { commit: "a".repeat(40), confirmedAt: "fixture", evidence: "fixture", ...structuredClone(deliveryOnlyControls) };
+  deliveryOnlyPrior.delivery[".github/workflows/ci.yml"] = sha256("previous-delivery");
+  const deliveryOnlyPrev = encodeState(deliveryOnlyPrior);
+  const deliveryOnlyTransition = prepareBaseline(deliveryOnlyPrev, deliveryOnlyControls, "c".repeat(40), {
+    previous: sha256(deliveryOnlyPrev),
+    candidate: sha256(canonical(deliveryOnlyControls)),
+  }, "124-1")!;
+  assert.equal(deliveryOnlyTransition.runtime, false, "Delivery-only baseline transition must report runtime=false");
+
+  // Delivery-only transitions pass inside and outside both protected windows, including exact boundaries.
+  for (const [label, now] of Object.entries(windowBoundaries)) {
+    assert.doesNotThrow(() => assertScheduledJobWindowForTransition(deliveryOnlyTransition, now), `Delivery-only transition should pass at ${label}`);
+  }
+  // Runtime transitions are blocked inside both windows (inclusive of start, exclusive of end) and allowed outside.
+  const runtimeTransition = { runtime: true };
+  for (const blocked of [windowBoundaries.shanghaiAtStart, windowBoundaries.shanghaiBeforeEnd, windowBoundaries.aucklandAtStart, windowBoundaries.aucklandBeforeEnd]) {
+    assert.throws(() => assertScheduledJobWindowForTransition(runtimeTransition, blocked), /TEST scheduled job window/);
+  }
+  for (const allowed of [windowBoundaries.shanghaiBeforeStart, windowBoundaries.shanghaiAtEnd, windowBoundaries.aucklandBeforeStart, windowBoundaries.aucklandAtEnd]) {
+    assert.doesNotThrow(() => assertScheduledJobWindowForTransition(runtimeTransition, allowed));
+  }
+  // Unknown or ambiguous transition objects must fail closed.
+  for (const invalid of [undefined, null, {}, { runtime: "false" }, { runtime: 0 }]) {
+    assert.throws(() => assertScheduledJobWindowForTransition(invalid as { runtime?: unknown }, windowBoundaries.shanghaiAtEnd), /Unsupported TEST transition/);
+  }
+  // Explicit runtime-window stage attribution in test-runtime-ci.ts (never misattributed to control-digests).
+  const runtimeCiSource = await readFile("scripts/fl-rebuild/test-runtime-ci.ts", "utf8");
+  const windowStageMatches = runtimeCiSource.match(/stage = "runtime-window";\r?\n\s*assertScheduledJobWindowForTransition\(next, new Date\(\)\);/g) ?? [];
+  assert.equal(windowStageMatches.length, 2, "Both pre-lock and pre-execute window checks must attribute failures to stage=runtime-window");
+  assert(!/\bassertRuntimeWindow\(/.test(runtimeCiSource), "test-runtime-ci.ts must route window checks through assertScheduledJobWindowForTransition");
   for (const outcome of ["preflight","unknown","lost","version","content","migration","ok"]) {
     const events:string[] = [];
     const attempt = withRuntimeLock(async()=>{events.push("unlock");},async()=>{
