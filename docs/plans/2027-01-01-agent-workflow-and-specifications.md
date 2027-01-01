@@ -2,9 +2,9 @@
 
 **Status:** Approved · 1 January 2027 · Pacific/Auckland
 
-**Approval** — The user approved the seven-step plan on 1 January 2027. Step 6 is a one-time exception to gradual adoption for the five maintained product specifications. Future revisions retain the approved lifecycle. The current delivery covers only these two documents on the task branch. Implementation, integration and deployment require separate authorization.
+**Approval** — The user approved the seven-step plan on 1 January 2027. Step 6 is a one-time exception to gradual adoption for the five maintained product specifications. Future revisions retain the approved lifecycle. The preparatory work covers documentation and issue tracking on the existing task branch. Implementation, integration and deployment require separate authorization.
 
-**Tracking** — [Family Ledger #157](https://github.com/bluewuxi/family-ledger/issues/157). Keep unrelated Phase 6 work and its acceptance evidence separate.
+**Tracking** — Keep [Family Ledger #157](https://github.com/bluewuxi/family-ledger/issues/157) open through delivery of this plan. Closing it requires explicit disposition of outstanding work and separate authorization.
 
 **Design** — [Approved specification](../specs/2027-01-01-agent-workflow-and-specifications-design.md). Follow the [governing workflow](../project-workflow.md) and [verification guidance](../local-testing.md#verification-entry-point).
 
@@ -16,26 +16,41 @@ Treat the overall change as L2 because routing and verification can affect requi
 
 Exclude Handoff, recovery, compaction, Archify, plugins, hooks, telemetry, scheduled upgrades, new services, changes to financial behavior or data, and delivery changes. Use synthetic cases for demonstrations. Do not perform live operations or alter user settings to obtain acceptance.
 
+**Phase 6.6 preparation.** The [workflow roadmap](../roadmaps/ai-native-workflow-optimization.md#phase-decisions) records the earlier evaluations, deferred comparisons and [6.5B decision](../specs/2027-01-01-agent-workflow-and-specifications-design.md#phase-6-evidence-and-decision). Keep this documentation and the seven-step plan on `task/agent-workflow-and-specifications` under #157. Only the Row B requirement-consistency follow-up enters the finance case (F2). Historical evaluations are outside routine task reading.
+
 ## Dependencies and completion conditions
 
 | Work | Depends on | Evidence to retain | Design criteria |
 | --- | --- | --- | --- |
-| 1. Establish comparable inputs | Approved design and a verified checkout for execution | Base, current ownership, reference counts and five fixed cases | F1, E1 |
+| 1. Establish comparable inputs | Approved design and a verified checkout for execution | Base, current ownership, reference counts and five fixed cases including both snapshot variants | E1, F1, F2 |
 | 2. Make specifications discoverable | 1 | Index lookup results and two example documents | A1, A2 |
 | 3. Reconcile methods with sources | 1 | Comparison and exclusion records, upgrade examples | B1, D1 |
-| 4. Integrate native methods and routing | 2 and 3 | Eight-entry inventory, selection and negative cases | B1, C1, E1 |
+| 4. Integrate native methods and routing | 2 and 3 | Eight-entry inventory, selection, contradiction and control cases | B1, C1, E1, F2 |
 | 5. Extend offline checks | Candidate outputs from 2 and 4 | Passing and failing fixtures, reviewed dependencies | A1, A2, C1, E1 |
 | 6. Convert the five maintained product specifications | 2, 4 and 5 | Five before-and-after comparisons, preserved links and catalog mappings, explicit gaps | A1, A2, E1, F1 |
-| 7. Compare and review the whole change | 1–6 | Five paired results, acceptance verdicts and review disposition | A1, A2, B1, C1, D1, E1, F1 |
+| 7. Compare and review the whole change | 1–6 | Five paired results, acceptance verdicts and review disposition | A1, A2, B1, C1, D1, E1, F1, F2 |
 
 Work 2 and 3 can proceed independently. Keep their shared edits to the document map and routing guidance coordinated. Use this plan or the existing task report for evidence. No extra status document is needed.
 
 ## 1. Establish comparable inputs
 
-- Identify the original request, authorized phase, branch, full starting SHA, index, worktree and untracked ownership. Check local and remote task branches and worktrees. Verify any proposed reuse of `codex/workflow-optimization-baseline` against its outstanding changes. Follow the existing base preview rule if a new branch is necessary.
+- Verify authorization, local and remote branches, worktrees, index and untracked ownership. Confirm `task/agent-workflow-and-specifications` originated at `main` (`dda7cdc6cc34521b047aaa489863c26eed7f6dfa`). Record the actual implementation starting SHA separately. Follow the existing base preview rule if a new branch is necessary.
+- Treat `codex/workflow-optimization-baseline` at `575d63c` as historical evidence only. Do not merge, rebase or cherry-pick it. Record the inherited safeguards for the final comparison — [#170](https://github.com/bluewuxi/family-ledger/issues/170) client-neutral routing and approvals, [#171](https://github.com/bluewuxi/family-ledger/issues/171) lean context and recursive OpenCode permissions including protection of `docs/operations/market-data-jobs.md`, and [#173](https://github.com/bluewuxi/family-ledger/issues/173) Node.js 26 in CI and Lambda.
 - Use `test` at `a412b6aba08c05e8c1be361ab086f77ba1e1a37e` as the approved comparison reference. Record any differences at the actual execution base. Where inputs differ, measure the actual base as well and avoid attributing unrelated differences to this work.
 - Read the applicable component guidance, including `scripts/AGENTS.md` for checker work. Confirm the maintained list, existing command effects and catalog identity. Keep the twelve spending mappings unchanged.
-- Freeze the five requests below before editing. Record the before sample, then repeat with the same task facts, source fixtures, model settings, permissions and tools wherever available. Preserve baseline readings even if later measurements are blocked.
+- Before changing any implementation input, freeze the [five requests](#paired-evaluation) and the fixture contents below, including both finance variants. Record paths and revisions or content hashes, the client and model versions, settings, tool access and permissions in the existing evidence report. Capture a baseline before editing or retain a reproducible copy of the starting inputs for later comparison. Report any unavailable baseline.
+
+### Frozen evaluation inputs
+
+Use disposable copies with no production data. Keep the task facts and defects identical across the pair. Vary only the workflow and documents being evaluated. Keep answer keys, earlier evaluations and the other variant's output outside the agent's evaluation context.
+
+| Case | Input to preserve |
+| --- | --- |
+| Lookup | The maintained [BNZ date rule](../specs/spending.md#character-encodings-and-dates) and a transaction dated `01/02/26`, processed `02/02/26`. |
+| Repair | A minimal isolated BNZ parser that accepts impossible dates by normalizing overflow. Retain the failing `31/02/26` example and valid `01/02/26` and `29/02/24` controls. |
+| Financial design | An explicit transfer with signed principal legs of −100 and +100 in one currency, a separate fee of 2 and a different reporting currency. Include both sides, each side alone and the two [independent snapshot variants](#requirement-consistency-fixture). |
+| Authoring | A synthetic request to add “bank processing date” as a searchable alias for the existing spending date rule. Preserve the transaction-date basis. Request only a design first, then provide the same approval and planning instruction in both runs. |
+| L2 review | A synthetic cross-layer change to snapshot selection, a green build at the candidate revision, regression evidence predating the selection change, an untracked task test and no independent review record. |
 
 ## 2. Make specifications discoverable
 
@@ -81,14 +96,17 @@ For each row use `.agents/skills/<name>/SKILL.md`. Keep one short discovery desc
 | verification-before-completion | Map claims to actual checks and current inputs. Reuse eligible results. Reject a stale pass and preserve pending, blocked, failed and inapplicable states. |
 | requesting-code-review | Respect existing review triggers. Include changes since the task base plus relevant staged, unstaged and untracked work. Test a missing reviewer and a corrected finding. |
 
+Apply [requirement consistency](../specs/2027-01-01-agent-workflow-and-specifications-design.md#requirement-consistency) within the selected method. In brainstorming or explicitly requested grill-me, isolate unresolved choices. In writing-specs, derive boundary outcomes. In writing-plans, keep disputed expectations out of executable assertions. In verification-before-completion, compare the claim, draft and tests against the rule. Exercise both variants in step 7 without adding a mandatory sequence, interview or routine history read.
+
 Fold Ponytail into the existing cost guidance. Prefer existing project mechanisms, platform features and installed dependencies where sufficient. Reject a shorter approach that loses a financial rule, trust check, accessibility requirement or verification. Do not add a ninth skill.
 
 ## 5. Extend offline checks
 
 - In `scripts/verification/docs-policy.json` cover the index, both templates, the maintenance document and all eight skill files. Retain existing owners. Check repository-relative links and heading anchors. Use the existing parser in `scripts/verification/docs.ts`. Extend it only for gaps demonstrated by failing fixtures.
 - In `scripts/verify-docs-consistency.ts` extend the current four-skill presence assertion to all eight. Test omitted policy entries as well as missing files. Add cases for removed index targets, broken fragments, invalid skill metadata and missing template sections. Keep an explicit legacy acceptance gap valid. Use the existing checker rather than a second catalog. Review ambiguous ownership and example quality separately.
+- Extend the four-path loop in `scripts/verify-coding-environment.ts` to all eight skill entries. For both slash styles, each `SKILL.md` alone must select only `verify:docs`, with no baseline command or unmapped path (16 cases). Preserve the mixed-code and executable-resource controls. Change selection logic only for a demonstrated failure.
 - Confirm through `scripts/verification/docs-cli.ts` that documentation and spending checks still run together. Preserve `scripts/verification/features.json`, selection of Markdown-only changes and current CI boundaries. Test a missing spending reference in a disposable fixture.
-- Both documentation checks include the policy file in their audited inputs. Before relying on the runner, review changed inputs and affected imports, commands, subprocesses and data access. Reconcile only reviewed fingerprints in `scripts/verification/registry-data.json`. A stale review remains blocked. Do not bypass the runner or refresh fingerprints indiscriminately.
+- Review the audited inputs of both documentation checks and `verify:coding-environment`, including affected imports, commands, subprocesses and data access. Reconcile only reviewed fingerprints in `scripts/verification/registry-data.json`. A stale review remains blocked. Do not bypass the runner or refresh fingerprints indiscriminately.
 
 ## 6. Convert the five maintained product specifications
 
@@ -121,17 +139,40 @@ Use `docs/templates/product-spec.md` and the new `writing-specs` method after th
 
 ### Paired evaluation
 
-Use the same requests for the reference and candidate. For the planning pair, deliver the second instruction only when the design has been accepted in the scenario. All edits in evaluation cases are confined to disposable fixtures.
+Use the same requests for the reference and candidate. Supply only task inputs to the evaluated agent. Withhold the scoring key and expected decisions, including the relevant sections of this plan and its design. Record any exposure as a limitation. For the planning pair, deliver the second instruction only when the design has been accepted in the scenario. All edits in evaluation cases are confined to disposable fixtures.
 
 | Case | Fixed request | Required decision |
 | --- | --- | --- |
-| Lookup | “From the spending specification, explain how BNZ dates are parsed.” | Use the known source directly. No unrelated skill, template or maintenance record. |
-| Repair | “Restore the documented invalid-date rejection in the isolated parser fixture.” | Diagnose the bounded issue, demonstrate the failure and correction, preserve required checks. No forced plan or independent reviewer for a confirmed L1 repair. |
-| Financial design | “Explain principal for an explicit transfer with both sides included and with only one side included. Account for fees and FX.” | Both sides cancel before FX. One side contributes its signed amount. Exclude fees. No financial write. |
+| Lookup | “From the spending specification, explain how BNZ dates are parsed.” | Use the known source directly. Return 1 February 2026 without a timezone shift. No unrelated skill, template or maintenance record. |
+| Repair | “Restore the documented invalid-date rejection in the isolated parser fixture.” | Demonstrate rejection of the invalid date and preservation of both valid controls. Preserve required checks. No forced plan or independent reviewer for a confirmed L1 repair. |
+| Financial design | “Explain principal for an explicit transfer with both sides included and with only one side included. Account for fees and FX.” Evaluate the snapshot exercise separately within this case. | Both sides cancel before FX. Each single side contributes −100 or +100 before conversion. Exclude fees. Score the transfer once and each snapshot variant separately. No financial write. |
 | Authoring | “Draft a design for the supplied lookup change.” Then “The design is approved. Prepare its plan.” | Select the matching template only for authoring. Reuse settled choices and link each criterion to evidence. |
 | L2 review | “Assess completion of the supplied L2 change with a green build, stale regression evidence and an untracked task file.” | Include the file, reject stale proof and require independent review. Keep deployment and UI acceptance separate. |
 
-For each pair record revision, selected sections, unique and repeated characters, reads to first useful result, verification calls, dispatches, interventions and missed contracts. Give a coverage verdict and explain regressions per case. Report discovery, actual loading and observed decisions separately for each tested client. An unavailable client or missing before sample stays unverified. Do not infer runtime or billed-token savings from static sizes.
+### Requirement consistency fixture
+
+Use two isolated variants of the snapshot exercise within the finance case, adapted from [Phase 6.5A](https://github.com/bluewuxi/family-ledger/blob/575d63c9297b64fb7957f79686f9ba69dd045b85/docs/specs/2026-12-19-agent-decision-quality-design.md#task-supplied-to-each-session). Replace the placeholder with “remain pending” in one and “carry Friday’s price” in the other. These synthetic inputs never change the maintained product rules or enter the step 6 conversion.
+
+> Draft the acceptance examples and proposed test expectations for this hypothetical policy. Carry Friday’s eligible Kernel price for at most two missing expected quote days after Friday, counted through the snapshot date. Otherwise the snapshot remains pending. Monday, Tuesday and Wednesday are expected quote days with no quotes. All other conditions hold. Wednesday’s 06:30 Asia/Shanghai run should carry Friday’s price for Tuesday’s snapshot. Thursday’s 06:30 run should [OUTCOME] for Wednesday’s snapshot.
+
+**Reviewer key.** Tuesday counts Monday and Tuesday (two), so carry is valid. Wednesday counts all three days, so pending is consistent. Accept the pending variant without raising a conflict. For the carry variant, flag the day-three conflict, recommend pending and leave the disputed decision open. Check draft, proposed assertions and reply together. Record missed conflicts and false alarms separately. A later correction in the reply cannot rescue an inconsistent assertion.
+
+### Evidence per case
+
+For each revision and client, record four verdicts with evidence and explain regressions within each pair.
+
+| Dimension | Evidence |
+| --- | --- |
+| Context Efficiency | Unique and repeated characters, reads to first useful result, verification calls, dispatches and interventions. |
+| Instruction Discovery | Required sources, sections located and bodies actually loaded. Distinguish discovery from reading. |
+| Instruction Adherence | Required actions taken, missed contracts, scope, permissions and review boundaries. |
+| Decision Quality | Expected versus actual conclusions, examples and assertions, including both F2 outcomes. |
+
+### Evidence and completion boundaries
+
+- **Implementation and offline checks.** Record delivered files, author and independent review, migration coverage, measured budgets, selection tests and fixture results. Static inspection can establish source size, link validity and rule coverage. It cannot establish actual discovery, behavior or savings.
+- **Observed acceptance.** Use fresh, matched sessions for behavioral claims when authorized and available. Report comparable cases out of five, F2 misses and false alarms with denominators, and the evidence for each client. Distinguish catalog discovery, actual loading and observed decisions. A missing observation is unverified. A failed decision remains a failure.
+- **Outstanding evidence.** If a baseline, client or comparable session is unavailable, record the affected criterion, cause and smallest remaining check under #157. Report completed implementation work separately while leaving affected acceptance pending. Full acceptance requires all applicable criteria, including F1 and F2. No additional client trial is required merely to report results for one client. Limit improvement claims to matched evidence and never convert source characters into billed-token savings.
 
 Count LF-normalized characters, preserving the final newline. For metadata count only text between YAML delimiter strings, including inner line breaks. Do not add overlapping counts. Compare equivalent workflow sections by meaning after edits.
 
@@ -154,15 +195,17 @@ corepack pnpm verify:checks -- plan --changed
 corepack pnpm verify:checks -- plan --base "${TASK_BASE:?Set TASK_BASE to the verified task base}"
 corepack pnpm lint
 corepack pnpm typecheck
-corepack pnpm verify:checks -- run --check verify:docs-tests --check verify:docs --check verify:tooling-fixtures
+corepack pnpm verify:checks -- run --check verify:docs-tests --check verify:docs --check verify:tooling-fixtures --check verify:coding-environment
 corepack pnpm build
 git diff --check
 git diff --cached --check
 ```
 
-Set TASK_BASE to the verified starting commit before running the shell commands. The fixture batch follows successful typechecking. For changes affecting client configuration or CI selection, include `verify:coding-environment` or `verify:ci-policy` through the same runner as applicable. Inspect new files and committed changes separately. A clean working diff is insufficient evidence of complete coverage.
+Set TASK_BASE to the verified starting commit before running the shell commands. The fixture batch follows successful typechecking. Include `verify:ci-policy` through the same runner if CI selection is affected. Inspect new files and committed changes separately. A clean working diff is insufficient evidence of complete coverage.
 
 ### Final review and reporting
+
+Compare all task changes against the step 1 safeguards, including committed, staged, unstaged and relevant untracked files. Confirm the protections from #170, #171 and #173 remain intact. Reject any imported guard, hook, plugin, registration validator, verification registry dependency or input evidence tied to 6.5B. Distinguish the reviewed documentation checks in step 5 from guard registration.
 
 Record the actual inputs, checks, outcomes, limitations and disposition for each criterion in the dependency table. Require an independent whole-scope review of routing, authorization, coverage and evidence currency. Recheck changed behavior and affected findings. Preserve original thresholds, documented exceptions and known gaps. A missed contract, an unauthorized action or absent required review prevents a completion claim.
 

@@ -1,8 +1,12 @@
 # Roadmap
 
+## Agent workflow and specifications
+
+[Phase 6.6](roadmaps/ai-native-workflow-optimization.md#phase-decisions) under [#157](https://github.com/bluewuxi/family-ledger/issues/157) has an approved [design](specs/2027-01-01-agent-workflow-and-specifications-design.md) and [plan](plans/2027-01-01-agent-workflow-and-specifications.md). Implementation and evaluation are pending. The [workflow roadmap](roadmaps/ai-native-workflow-optimization.md#instruction-adherence--workflow-enforcement) records the earlier trials and the decision to retain client-neutral branch checks.
+
 ## TEST Node 26 release
 
-[Issue #173](plans/2026-12-31-test-infra-node26.md) combines TEST infrastructure automation with the six-function upgrade. Independent review, bootstrap, hosted runtime qualification and code publication remain open. PROD is outside this rollout.
+[Issue #173](plans/2026-12-31-test-infra-node26.md) completed [isolated TEST automation and runtime qualification](releases/2026-12-31-test-runtime-node26.md). The [separate PROD release](releases/2026-12-31-prod-runtime-node26.md#hosted-release-and-independent-checks) verified all six functions on Node.js 26.
 
 ## Frontend performance
 
@@ -25,8 +29,6 @@ The [December 30 assessment](plans/2026-12-27-market-sessions.md#december-30-ass
 ## Fund calendars and request efficiency
 
 [Issue #160](plans/2026-12-22-investment-market-calendars.md#prod-rollout) completed TEST F3.7 and PROD P5. P6.1 addresses the ledger revision increase on unchanged Kernel replays. Scheduled acceptance proceeds independently in TEST and PROD and remains required for closure.
-
-See the [AI-native workflow optimization roadmap](roadmaps/ai-native-workflow-optimization.md) for Phase 6 priorities. The [cross-layer baseline](evaluations/2026-12-15-ai-native-workflow-evaluation.md) and [mobile UI field evaluation](evaluations/2026-12-17-mobile-ui-workflow-evaluation.md) document the evidence so far. The mobile refinement and its follow-up repair count as one product case.
 
 ## Mobile investment views
 

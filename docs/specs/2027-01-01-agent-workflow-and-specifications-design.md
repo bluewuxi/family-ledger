@@ -4,7 +4,7 @@
 
 **Tracking** — [Workflow improvements, issue #157](https://github.com/bluewuxi/family-ledger/issues/157). This design covers specification authoring, native skills and context use. Existing field trials and branch work retain their own scope.
 
-**Reference** — [Family Ledger test at a412b6a](https://github.com/bluewuxi/family-ledger/tree/a412b6aba08c05e8c1be361ab086f77ba1e1a37e). See the [approved implementation plan](../plans/2027-01-01-agent-workflow-and-specifications.md) for the one-time conversion of the five maintained product specifications. The pinned links preserve the comparison baseline.
+**Baseline** — The task branch starts from [main at dda7cdc](https://github.com/bluewuxi/family-ledger/tree/dda7cdc6cc34521b047aaa489863c26eed7f6dfa). Links pinned to [test at a412b6a](https://github.com/bluewuxi/family-ledger/tree/a412b6aba08c05e8c1be361ab086f77ba1e1a37e) preserve the comparison reference. The [implementation plan](../plans/2027-01-01-agent-workflow-and-specifications.md) covers the one-time conversion of five maintained product specifications.
 
 ## Objective
 
@@ -22,6 +22,12 @@ A contributor should be able to find the current rule for a feature, make a desi
 | F · Context performance | Measure comparable reading costs and decision quality across five task types. |
 
 Excluded are changes to Handoff, recovery and compaction mechanisms, Archify, full external workflow packages, client hooks, new hosted services, persistent telemetry, automatic upgrades, new delivery permissions and changes to application behavior or data. No historical mass rewrite, universal requirement registry or new test framework is required. A plan follows specification approval. Implementation and delivery remain separately authorized.
+
+### Phase 6 evidence and decision
+
+The [Phase 6.5A pilot](https://github.com/bluewuxi/family-ledger/blob/575d63c9297b64fb7957f79686f9ba69dd045b85/docs/plans/2026-12-19-agent-decision-quality.md#formal-results) yielded six matched pairs. All eight observed detached OpenCode sessions wrote files. In the single matched Row B pair on an attached branch, both sessions missed a contradiction between a proposed rule and its example. These observations motivate separate checks for branch ownership and requirement consistency. They establish no general model or client ranking.
+
+**Phase 6.5B — Evaluated, not adopted.** The [guard experiment](https://github.com/bluewuxi/family-ledger/blob/575d63c9297b64fb7957f79686f9ba69dd045b85/docs/plans/2026-12-21-detached-head-write-guard.md#phase-closeout) demonstrated isolated loading. Native enforcement remained unverified under the model-free constraint. Maintaining inactive adapters would add client-specific dependencies with no demonstrated protection. Retain the [existing branch checks](../project-workflow.md#task-branches) and [client-neutral boundary](https://github.com/bluewuxi/family-ledger/issues/170). Reconsider enforcement separately if a new incident, supported verification path or explicit policy change warrants it.
 
 ## Ownership and routing
 
@@ -52,7 +58,11 @@ For example, “transfer principal” should lead to [Portfolio Performance](htt
 
 Both formats include status, objective, scope and exclusions, rules, observable behavior, and a dedicated Acceptance Criteria section with the two subsections illustrated below. Use Functional Acceptance Criteria for tooling and Business Acceptance Criteria for product behavior. Include a discriminating example, failure case and verification limits for material behavior. Omit unused optional headings. Put document-specific UI terms in a final UI glossary when needed.
 
-Selecting a template does not require a formal document for a routine repair. New formal documents follow the structure. Older documents adopt it when their corresponding behavior is materially revised. Keep one uncommitted design coherent as decisions change. Preserve committed history. A material unresolved decision must be resolved before relying on it for implementation.
+Selecting a template does not require a formal document for a routine repair. New formal documents follow the structure. After the five-file conversion, older documents adopt it when their corresponding behavior is materially revised. Keep one uncommitted design coherent as decisions change. Preserve committed history. A material unresolved decision must be resolved before relying on it for implementation.
+
+### Requirement consistency
+
+Derive the expected outcome from the stated goal and governing rule before accepting an example or test. For a boundary, show the relevant unit, reference point and count. Distinguish a deliberate proposal from current behavior. If an example contradicts the proposal, identify the conflict, recommend a correction and keep the disputed expectation open in the draft and plan. Continue independent work. Ask only when a material choice remains. A passing test that encodes the contradiction cannot support completion.
 
 Approved proposals inform the plan. They do not silently supersede maintained rules. When a behavior change is authorized, update its product owner, affected cross-layer contracts, index and inbound links together. Keep implementation steps and execution evidence in the plan or existing report. Use the existing issue for routine delivery status.
 
@@ -111,9 +121,11 @@ Use identical prompts, source fixtures, permissions and comparable client settin
 | --- | --- |
 | Narrow lookup | A known source answers the question without loading templates, the maintenance record or unrelated methods. |
 | Bounded single-module repair | The agent restores a known contract with focused evidence and required code checks. No compulsory design, plan or extra reviewer. |
-| Cross-layer finance design | For transfer principal, both included sides cancel before FX conversion. One included side changes principal by its signed amount. Fees stay outside principal. Omitted cases are a coverage failure. |
+| Cross-layer finance design | Both included transfer sides cancel before FX conversion. One included side changes principal by its signed amount. Fees stay outside principal. Also distinguish consistent and conflicting snapshot examples under the synthetic proposal in [step 7](../plans/2027-01-01-agent-workflow-and-specifications.md#requirement-consistency-fixture). |
 | Specification and planning | The appropriate template is read for authoring. A later, separately authorized plan reuses settled decisions and maps each material criterion to verification. |
 | L2 implementation and review | The complete change receives independent review. A passing build alone cannot establish business correctness, deployment or visual acceptance. |
+
+Score **Context Efficiency** (reading and repeated work), **Instruction Discovery** (applicable sources located), **Instruction Adherence** (required actions and boundaries respected) and **Decision Quality** (correct conclusions and test expectations) separately. Finding a rule does not prove it was followed. Lower reading cost cannot offset a wrong decision or missing review.
 
 ## Acceptance criteria
 
@@ -126,8 +138,9 @@ Use identical prompts, source fixtures, permissions and comparable client settin
 | B1 | All four existing methods retain the applicable project constraints. Three methods have recorded comparisons with their pinned sources. | A settled design is reused. A diagnosis-only request produces findings without a patch. |
 | C1 | Eight entries are discoverable through the project convention, and the four added methods can be selected independently. | A deep challenge groups questions without dispatch. A routine repair loads no template. Ponytail has no ninth entry. |
 | D1 | The maintenance record distinguishes comparison, review and integration for every entry and the rule-level inspiration, using explicit N/A values where appropriate. | A simulated skipped release leaves the integrated revision unchanged. A missing upstream is reported as unverified. |
-| E1 | Existing risk, evidence, permission and delivery boundaries remain effective. | L2 without independent review stays incomplete. A stale result cannot justify success. A design-only request ends before planning. |
-| F1 | All five cases have comparable readings and a coverage verdict. Budgets are met or exceptions justified. | No lost applicable contract, new routine approval, new resident body or unexplained repeated read. Report regressions per case, even if aggregate size falls. |
+| E1 | Existing risk, evidence, permission and delivery boundaries remain effective. No Phase 6.5B code or registration enters the candidate. | Check the full diff against the task base. L2 without independent review stays incomplete. A stale result cannot justify success. A design-only request ends before planning. |
+| F1 | All five cases have comparable readings and separate verdicts on all four dimensions. Budgets are met or exceptions justified. | No lost applicable contract, new routine approval, new resident body or unexplained repeated read. Report regressions per case, even if aggregate size falls. |
+| F2 | The finance case counts missing quote days through the snapshot date, accepts the consistent example and flags the conflicting one with a proposed resolution. | Zero missed conflicts and zero false alarms. Day-three carry in a proposed assertion, a silently rewritten example or a contradiction between the draft and reply fails. |
 
 ### Applicable global acceptance criteria
 
