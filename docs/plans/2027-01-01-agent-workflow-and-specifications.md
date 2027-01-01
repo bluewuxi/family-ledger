@@ -214,7 +214,7 @@ Record the actual inputs, checks, outcomes, limitations and disposition for each
 
 ## 8. Add optional specification sync
 
-**Proposed under #157.** Compare with the eight-entry baseline at `1ba40e4` and record the actual starting SHA. Step 8 can proceed once authorized while Step 7 behavioral evidence remains pending. The earlier review and measurements cover the original scope only.
+**Implemented locally under #157 (offline checks passed; behavioral acceptance pending).** Compared against the eight-entry baseline at `1ba40e4` with implementation starting at `54d74aa`. The earlier Steps 1–7 review and measurements cover the eight-entry baseline; Step 8 evidence is recorded below.
 
 1. **Write the local prompt** in `.agents/skills/sync-specs/SKILL.md` using the [closeout design](../specs/2027-01-01-agent-workflow-and-specifications-design.md#synchronize-specifications-at-closeout). Inspect task-owned committed, staged, unstaged and relevant untracked changes against the task base. Reuse the approved change and existing evidence. Support work without a formal plan. Limit reading to affected sections and use `writing-specs` only when formal authoring is warranted.
 2. **Connect the existing owners.** Update `docs/project-workflow.md` and the [selection diagram](../specs/2026-12-09-project-workflow-design.md#selection-flow) together. Place the conditional sync before final verification and review. Update the skill inventory in `docs/operations/coding-environment.md`, `docs/local-testing.md` and `docs/operations/skill-maintenance.md`. Record the pinned OpenSpec reference as inspiration, the local archive policy and excluded automation. Keep root instructions and ordinary task loading unchanged.
@@ -243,7 +243,7 @@ Run the [Step 7 checks](#verification-commands-for-implementation) on final inpu
 ## Step 8 implementation and offline evidence (1 January 2027)
 
 - **Baseline & start:** Compared against the eight-entry baseline at `1ba40e4f8862a5e720c756399df5db1fc10ad338`; Step 8 implementation began at `54d74aaba0e093d4a3c40459a7ae1085f242b7e8`.
-- **Delivered files:** `.agents/skills/sync-specs/SKILL.md` (3,642 LF chars, ≤ 4,000), connected owners (`docs/project-workflow.md`, `docs/specs/2026-12-09-project-workflow-design.md`, `docs/operations/coding-environment.md`, `docs/local-testing.md`, `docs/operations/skill-maintenance.md` with pinned OpenSpec 2.5.0 inspiration `44db134422e9a8e730e00a5c789a6b7d23a57027`), and extended checks (`scripts/verification/docs-policy.json`, `scripts/verify-docs-consistency.ts`, `scripts/verify-coding-environment.ts` covering all 18 Markdown paths across both slash styles, and 3 reviewed fingerprints in `scripts/verification/registry-data.json`). The five-product inventory in `productSpecs` and `expectedProductSpecs` remained unchanged.
+- **Delivered files:** `.agents/skills/sync-specs/SKILL.md` (3,642 LF chars, ≤ 4,000), connected owners (`docs/project-workflow.md`, `docs/specs/2026-12-09-project-workflow-design.md`, `docs/operations/coding-environment.md`, `docs/local-testing.md`, `docs/operations/skill-maintenance.md` with pinned OpenSpec 2.5.0 inspiration `44db134422e9a8e730e00a5c789a6b7d23a57027`), and extended checks (`scripts/verification/docs-policy.json`, `scripts/verification/docs.ts`, `scripts/verify-docs-consistency.ts`, `scripts/verify-coding-environment.ts` covering all 18 Markdown paths across both slash styles, and 4 reviewed fingerprints in `scripts/verification/registry-data.json`). The five-product inventory in `productSpecs` and `expectedProductSpecs` remained unchanged.
 
 ### Step 8 context measurements (LF-normalized characters)
 
@@ -256,24 +256,22 @@ Run the [Step 7 checks](#verification-commands-for-implementation) on final inpu
 | Common entry (`AGENTS.md` + `ledger-workflow` + equivalent lines 1–48 of `project-workflow.md`) | 14,486 | 14,539 | +53 (`[sync-specs](../.agents/skills/sync-specs/SKILL.md)` routing link in `project-workflow.md`; +731 vs original 13,808 reference) | Reported |
 | New mandatory resident skill bodies | 0 | 0 | 0 (no resident body added) | 0 (Passed — static inspection) |
 
-### Step 8 disposable closeout walkthroughs (static / fixture evidence; distinct from observed fresh sessions)
+### Step 8 evidence status and scenario disposition
 
-| Scenario | Verified outcome |
-| --- | --- |
-| Verified limit change from 10 to 12 (G1) | Prompt reconciles affected rule, API and boundary examples (12 succeeds, 13 fails), preserves unrelated limits, and leaves owners unchanged on repeat sync. |
-| New product domain in a disposable fixture (G1, A1) | Exercised in `scripts/verify-docs-consistency.ts`: adding `docs/specs/new-domain.md` to index, acceptance link, `maintained` and `productSpecs` passes; omitting `maintained` fails (`product-spec-scope`) and omitting index entry fails (`spec-index-coverage`). |
-| Rename or approved removal (G1, G2) | Prompt repairs references/index targets while preserving historical rationale, compatible anchors and unresolved work. |
-| Code accepts 13, or verification is missing (G2) | Prompt preserves governing rule (12), flags the mismatch or unverified criterion, and prohibits archiving the task as complete. |
-| Internal refactor, restoring fix or read-only review (G1, G2) | Method skipped for no-contract-impact refactors/restoring fixes (zero spec churn); read-only review mode reports differences without writing. |
-| Obsolete temporary draft alongside a committed plan (G2) | Prompt consolidates unique content into the existing plan, retains committed plan/evidence/unrelated files, and lists unapproved draft cleanup instead of deleting. |
+| Evidence category | Status | Basis |
+| --- | --- | --- |
+| Skill structure, budgets and instruction coverage | Passed — static inspection | `.agents/skills/sync-specs/SKILL.md` (145-char metadata / 1,525 total ≤ 1,600; 3,642-char body ≤ 4,000), connected owners and `#selection-flow`. |
+| Executed documentation & coding-environment fixtures | Passed within demonstrated coverage | `verify:docs-tests`, `verify:docs`, `verify:coding-environment` (18 skill-path checks + disposable new-product-domain positive/negative registration fixtures covering `maintained`, `productSpecs`, index coverage and expanded inventory assertion). |
+| Closeout scenario walkthroughs without recorded file mutations | Reviewed — static walkthrough | Prompt instructions reviewed for 10→12 limit update, rename/removal, code-accepts-13 conflict preservation, internal refactor/read-only non-mutation, and obsolete temporary draft retention. No live owner diffs or second-pass mutation logs were executed. |
+| Actual synchronization and repeat-run idempotency (G1/G2 execution) | Pending until demonstrated | Requires executing disposable file mutations and confirming an empty second-pass diff. |
+| Observed agent behavior (F1/F2 & unnecessary-load checks) | Pending separately authorized sessions | Requires matched fresh-session runs. |
 
 - **Step 8 validation:** Passed (`plan --changed`, `plan --base 54d74aaba0e093d4a3c40459a7ae1085f242b7e8`, `lint`, `typecheck`, `verify:docs-tests`, `verify:docs`, `verify:tooling-fixtures`, `verify:coding-environment`, `verify:ci-policy`, `verify:input-evidence`, `build`, `git diff --check`, `git diff --cached --check`).
-- **Step 8 independent review:** **Approved** (focused independent L2 review of Step 8 routing, retention, checks, audit hashes and context measurements; 0 P1/P2 findings, 2 non-blocking P3 wording nits resolved).
-- **Behavioral acceptance boundary:** Static walkthroughs and offline fixtures verify structure, budgets and check enforcement for G1/G2; observed fresh-session behavioral evidence (including F1/F2 and unnecessary-load checks on repair/authoring) remains **Pending** separately authorized matched sessions.
+- **Step 8 independent review:** Codex review of `c9451d2` requested 2 P2 and 2 P3 fixes (P2-01 `productSpecs` registration enforcement & expanded inventory fixture; P2-02 separating static walkthroughs from executed mutation/behavioral evidence; P3-01 reconciling Step 8 status across design, plan and roadmap; P3-02 removing duplicate fixture write and unescaped pipes in `skill-maintenance.md`). All four findings were resolved and **Approved** in the focused independent L2 follow-up review (0 remaining P1/P2 findings).
 
 ## Implementation, migration and verification evidence (1 January 2027)
 
-The evidence below applies to Steps 1–7 only. G1 and G2 remain unverified.
+The evidence below covers Steps 1–7 (eight-entry baseline). Step 8 offline coverage and pending execution/behavioral items are recorded above.
 
 ### Inherited safeguards and baseline
 

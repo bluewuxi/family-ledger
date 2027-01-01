@@ -1,6 +1,6 @@
 # Family Ledger agent workflow and specifications
 
-**Status** — Original scope A–F approved on 1 January 2027 (Pacific/Auckland). The proposed G extension covers specification sync at closeout. Implementation and delivery of G require separate authorization.
+**Status** — Original scope A–F approved on 1 January 2027 (Pacific/Auckland). Extension G (specification sync at closeout) was subsequently authorized and implemented locally (offline checks passed; behavioral acceptance and delivery remain pending).
 
 **Tracking** — [Workflow improvements, issue #157](https://github.com/bluewuxi/family-ledger/issues/157). This design covers specification authoring, native skills and context use. Existing field trials and branch work retain their own scope.
 

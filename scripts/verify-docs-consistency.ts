@@ -30,11 +30,14 @@ try {
   const expectedSkills=['ledger-workflow','brainstorming','writing-plans','systematic-debugging','writing-specs','grill-me','verification-before-completion','requesting-code-review','sync-specs'];
   for(const name of expectedSkills)assert(repositoryPolicy.maintained.includes(`.agents/skills/${name}/SKILL.md`),`Repository skill must be covered by documentation checks: ${name}`);
   for(const doc of ['docs/specs/README.md','docs/templates/design-spec.md','docs/templates/product-spec.md','docs/operations/skill-maintenance.md'])assert(repositoryPolicy.maintained.includes(doc),`Maintained workflow document must be covered by documentation checks: ${doc}`);
+  const assertProductSpecInventory=(policyToCheck:DocsPolicy,expected:string[])=>{
+    for(const spec of expected){
+      assert(policyToCheck.maintained.includes(spec),`Maintained product spec must be covered by maintained policy: ${spec}`);
+      assert(policyToCheck.productSpecs?.includes(spec),`Converted product spec must be covered by productSpecs policy: ${spec}`);
+    }
+  };
   const expectedProductSpecs=['docs/specs/education-reserve.md','docs/specs/investment-overview.md','docs/specs/spending.md','docs/specs/ui-internationalization.md','docs/specs/market-data-and-snapshot-recovery.md'];
-  for(const spec of expectedProductSpecs){
-    assert(repositoryPolicy.maintained.includes(spec),`Maintained product spec must be covered by maintained policy: ${spec}`);
-    assert(repositoryPolicy.productSpecs?.includes(spec),`Converted product spec must be covered by productSpecs policy: ${spec}`);
-  }
+  assertProductSpecInventory(repositoryPolicy,expectedProductSpecs);
   const indexDoc='docs/specs/README.md',designTpl='docs/templates/design-spec.md',productTpl='docs/templates/product-spec.md',legacySpec='docs/specs/legacy.md',convertedSpec='docs/specs/converted.md';
   mkdirSync(join(root,'docs/specs'),{recursive:true});mkdirSync(join(root,'docs/templates'),{recursive:true});
   writeFileSync(join(root,legacySpec),'# Legacy\n\n## Rules\n\nGap: acceptance pending.\n');
@@ -73,13 +76,20 @@ try {
   writeFileSync(join(root,convertedSpec),validConvertedSpec);
   const newDomain='docs/specs/new-domain.md';
   writeFileSync(join(root,newDomain),validConvertedSpec);
-  writeFileSync(join(root,indexDoc),'# Index\n\n[legacy](legacy.md#rules)\n[converted](converted.md#acceptance-criteria)\n[new](new-domain.md#acceptance-criteria)\n');
+  const indexedWithNew='# Index\n\n## Maintained product specifications\n\n[converted](converted.md#acceptance-criteria)\n[new](new-domain.md#acceptance-criteria)\n\n## Historical\n\n[legacy](legacy.md#rules)\n';
+  writeFileSync(join(root,indexDoc),indexedWithNew);
   const expandedPolicy:DocsPolicy={...specPolicy,maintained:[...specPolicy.maintained,newDomain],productSpecs:[...specPolicy.productSpecs!,newDomain]};
   assert.deepEqual(checkDocumentation(root,expandedPolicy),[],'New product domain registered in index, acceptance link and both policy lists passes');
+  assertProductSpecInventory(expandedPolicy,[convertedSpec,newDomain]);
+  assert.throws(()=>assertProductSpecInventory({...expandedPolicy,productSpecs:specPolicy.productSpecs},[convertedSpec,newDomain]),'Expanded inventory assertion catches missing productSpecs');
+  assert.throws(()=>assertProductSpecInventory({...expandedPolicy,maintained:specPolicy.maintained},[convertedSpec,newDomain]),'Expanded inventory assertion catches missing maintained');
   assert(checkDocumentation(root,{...expandedPolicy,maintained:specPolicy.maintained}).some(d=>d.rule==='product-spec-scope'),'New product domain omitted from maintained fails');
+  assert(checkDocumentation(root,{...expandedPolicy,productSpecs:specPolicy.productSpecs}).some(d=>d.rule==='product-spec-registration'),'New product domain indexed in Maintained product specifications but omitted from productSpecs fails');
+  writeFileSync(join(root,newDomain),'# New\n\n## Acceptance Criteria\n\n### Business Acceptance Criteria\n\n- Pass.\n');
+  assert(checkDocumentation(root,{...expandedPolicy,productSpecs:specPolicy.productSpecs}).some(d=>d.rule==='product-spec-registration'),'Invalid new product domain cannot escape validation by omitting productSpecs');
+  writeFileSync(join(root,newDomain),validConvertedSpec);
   writeFileSync(join(root,indexDoc),'# Index\n\n[legacy](legacy.md#rules)\n[converted](converted.md#acceptance-criteria)\n');
   assert(checkDocumentation(root,expandedPolicy).some(d=>d.rule==='spec-index-coverage'),'New product domain omitted from index fails');
-  writeFileSync(join(root,indexDoc),'# Index\n\n[legacy](legacy.md#rules)\n[converted](converted.md#acceptance-criteria)\n');
   rmSync(join(root,newDomain));
   const skill='.agents/skills/example/SKILL.md',skillPolicy:DocsPolicy={maintained:[skill],legacyPlans:['docs/plans/future.md'],exceptions:[]};
   mkdirSync(join(root,'.agents/skills/example'),{recursive:true});

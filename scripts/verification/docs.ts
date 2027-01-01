@@ -99,7 +99,18 @@ export function checkDocumentation(root:string,policy:DocsPolicy):Diagnostic[]{
       add('command',file,commandText.slice(0,m.index).split('\n').length,name,'Unknown root package script.');
     }
     if(file==='docs/specs/README.md'&&policy.productSpecs?.length){
+      const productSpecs=new Set(policy.productSpecs);
       const indexedTargets=new Set<string>(),indexedAcceptance=new Set<string>();
+      const maintainedSection=text.match(/^##\s+Maintained product specifications\b[\s\S]*?(?=\r?\n##\s|(?![\s\S]))/m)?.[0]??'';
+      const maintainedSectionTargets=new Set<string>();
+      for(const m of maintainedSection.matchAll(/!?\[[^\]\n]*\]\(<?([^\s)>]+)>?(?:\s+["'][^\n]*["'])?\)/g)){
+        if(/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(m[1]))continue;
+        try {
+          const [encodedPath]=m[1].split('#'),path=decodeURIComponent(encodedPath).replaceAll('\\','/');
+          const target=path?relative(root,resolve(root,dirname(file),path)).replaceAll('\\','/'):file;
+          if(/^docs\/specs\/(?!README\.md$)(?!\d{4}-\d{2}-\d{2}-)[^/]+\.md$/.test(target))maintainedSectionTargets.add(target);
+        }catch{/* invalid links already reported above */}
+      }
       for(const link of links){
         if(/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(link.target))continue;
         try {
@@ -109,6 +120,9 @@ export function checkDocumentation(root:string,policy:DocsPolicy):Diagnostic[]{
           indexedTargets.add(target);
           if(['acceptance-criteria','business-acceptance-criteria','applicable-global-acceptance-criteria'].includes(fragment))indexedAcceptance.add(target);
         }catch{/* invalid links already reported above */}
+      }
+      for(const target of maintainedSectionTargets){
+        if(!productSpecs.has(target))add('product-spec-registration',file,1,target,'Maintained product specification in index must also be registered in productSpecs policy.');
       }
       for(const spec of policy.productSpecs){
         if(!indexedTargets.has(spec))add('spec-index-coverage',file,1,spec,'Specification index is missing a registered product specification.');
