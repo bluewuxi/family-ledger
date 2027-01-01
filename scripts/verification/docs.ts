@@ -6,10 +6,29 @@ export interface DocsPolicy { maintained:string[]; productSpecs?:string[]; legac
 export function stripFences(text:string):string {
   let fence='';return text.split('\n').map(line=>{const match=line.match(/^\s*(`{3,}|~{3,})/);if(match){if(!fence)fence=match[1][0];else if(match[1][0]===fence)fence='';return '';}return fence?'':line;}).join('\n');
 }
+function headingSlug(raw:string):string{
+  return raw.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/<[^>]*>/g,'').replace(/[`*_~]/g,'').trim().toLowerCase().replace(/[^\p{L}\p{N}_\-\s]/gu,'').replace(/\s/g,'-');
+}
+function markdownHeadings(text:string):{level:number;slug:string}[]{
+  const headings:{level:number;slug:string}[]=[];
+  for(const match of stripFences(text).matchAll(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/gm)){
+    headings.push({level:match[1].length,slug:headingSlug(match[2])});
+  }
+  return headings;
+}
+function acceptanceSubsections(headings:{level:number;slug:string}[]):Set<string>|null{
+  const start=headings.findIndex(h=>h.level===2&&h.slug==='acceptance-criteria');
+  if(start<0)return null;
+  const subs=new Set<string>();
+  for(let i=start+1;i<headings.length;i++){
+    if(headings[i].level<=2)break;
+    if(headings[i].level===3)subs.add(headings[i].slug);
+  }
+  return subs;
+}
 export function headingAnchors(text:string):Set<string>{
   const anchors=new Set<string>(),counts=new Map<string,number>();
-  for(const match of stripFences(text).matchAll(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/gm)){
-    const slug=match[1].replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/<[^>]*>/g,'').replace(/[`*_~]/g,'').trim().toLowerCase().replace(/[^\p{L}\p{N}_\-\s]/gu,'').replace(/\s/g,'-');
+  for(const {slug} of markdownHeadings(text)){
     let n=counts.get(slug)??0;while(anchors.has(n?`${slug}-${n}`:slug))n++;counts.set(slug,n+1);anchors.add(n?`${slug}-${n}`:slug);
   }
   for(const m of stripFences(text).matchAll(/<(?:a|[a-z][a-z0-9]*)\b[^>]*\b(?:id|name)=["']([^"']+)["'][^>]*>/gi))anchors.add(m[1]);
@@ -34,18 +53,15 @@ export function checkDocumentation(root:string,policy:DocsPolicy):Diagnostic[]{
       }catch{add('skill-metadata',file,1,'frontmatter','Invalid skill YAML metadata.');}
     }
     if(file==='docs/templates/design-spec.md'||file==='docs/templates/product-spec.md'){
-      const anchors=headingAnchors(original);
-      for(const req of ['objective','scope-and-exclusions','rules','observable-behavior','acceptance-criteria','applicable-global-acceptance-criteria']){
-        if(!anchors.has(req))add('template-section',file,1,req,'Specification template is missing a required section heading.');
+      if(!/^\*\*Status:\*\*\s*\S/m.test(text))add('template-metadata',file,1,'Status','Specification template is missing a required Status field.');
+      const headings=markdownHeadings(original),h2=new Set(headings.filter(h=>h.level===2).map(h=>h.slug));
+      for(const req of ['objective','scope-and-exclusions','rules','observable-behavior','acceptance-criteria']){
+        if(!h2.has(req))add('template-section',file,1,req,'Specification template is missing a required H2 section heading.');
       }
-      const hasPrimary=file==='docs/templates/product-spec.md'?anchors.has('business-acceptance-criteria'):(anchors.has('functional-acceptance-criteria')||anchors.has('business-acceptance-criteria'));
-      if(!hasPrimary)add('template-section',file,1,'primary-acceptance-criteria','Specification template is missing its functional or business acceptance subsection.');
-    }
-    if(policy.productSpecs?.includes(file)){
-      const anchors=headingAnchors(original);
-      for(const req of ['acceptance-criteria','business-acceptance-criteria','applicable-global-acceptance-criteria']){
-        if(!anchors.has(req))add('product-spec-acceptance',file,1,req,'Converted product specification is missing a required acceptance heading.');
-      }
+      const subs=acceptanceSubsections(headings);
+      if(!subs||!subs.has('applicable-global-acceptance-criteria'))add('template-section',file,1,'applicable-global-acceptance-criteria','Specification template is missing H3 Applicable Global Acceptance Criteria under Acceptance Criteria.');
+      const hasPrimary=!!subs&&(file==='docs/templates/product-spec.md'?subs.has('business-acceptance-criteria'):(subs.has('functional-acceptance-criteria')||subs.has('business-acceptance-criteria')));
+      if(!hasPrimary)add('template-section',file,1,'primary-acceptance-criteria','Specification template is missing its H3 functional or business acceptance subsection under Acceptance Criteria.');
     }
     for(const m of text.matchAll(/^\s{0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?/gm))refs.set(m[1].trim().toLowerCase(),m[2]);
     const links:{target:string;index:number}[]=[];
@@ -81,6 +97,33 @@ export function checkDocumentation(root:string,policy:DocsPolicy):Diagnostic[]{
     for(const m of commandText.matchAll(/\b(?:corepack\s+)?pnpm\s+(?:run\s+)?([a-z][a-z\d:_-]*|--filter|-r)\b/g)){
       const name=m[1];if(builtins.has(name)||name in scripts)continue;
       add('command',file,commandText.slice(0,m.index).split('\n').length,name,'Unknown root package script.');
+    }
+    if(file==='docs/specs/README.md'&&policy.productSpecs?.length){
+      const indexedTargets=new Set<string>(),indexedAcceptance=new Set<string>();
+      for(const link of links){
+        if(/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(link.target))continue;
+        try {
+          const [encodedPath,encodedFragment]=link.target.split('#'),path=decodeURIComponent(encodedPath).replaceAll('\\','/');
+          const target=path?relative(root,resolve(root,dirname(file),path)).replaceAll('\\','/'):file;
+          const fragment=encodedFragment?decodeURIComponent(encodedFragment):'';
+          indexedTargets.add(target);
+          if(['acceptance-criteria','business-acceptance-criteria','applicable-global-acceptance-criteria'].includes(fragment))indexedAcceptance.add(target);
+        }catch{/* invalid links already reported above */}
+      }
+      for(const spec of policy.productSpecs){
+        if(!indexedTargets.has(spec))add('spec-index-coverage',file,1,spec,'Specification index is missing a registered product specification.');
+        else if(!indexedAcceptance.has(spec))add('spec-index-acceptance',file,1,`${spec}#acceptance-criteria`,'Specification index is missing an acceptance-section link for a registered product specification.');
+      }
+    }
+  }
+  for(const spec of policy.productSpecs??[]){
+    if(!maintained.has(spec))add('product-spec-scope',spec,1,spec,'Registered product specification must also be listed in maintained documentation policy.');
+    if(!safePath(root,spec)||!existsSync(join(root,spec))){add('product-spec-scope',spec,1,spec,'Registered product specification does not exist.');continue;}
+    const subs=acceptanceSubsections(markdownHeadings(readFileSync(join(root,spec),'utf8')));
+    if(!subs)add('product-spec-acceptance',spec,1,'acceptance-criteria','Converted product specification is missing H2 Acceptance Criteria heading.');
+    else {
+      if(!subs.has('business-acceptance-criteria'))add('product-spec-acceptance',spec,1,'business-acceptance-criteria','Converted product specification is missing H3 Business Acceptance Criteria under Acceptance Criteria.');
+      if(!subs.has('applicable-global-acceptance-criteria'))add('product-spec-acceptance',spec,1,'applicable-global-acceptance-criteria','Converted product specification is missing H3 Applicable Global Acceptance Criteria under Acceptance Criteria.');
     }
   }
   for(const file of filesBelow(root,'.agents/skills').filter(p=>/^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(p))){

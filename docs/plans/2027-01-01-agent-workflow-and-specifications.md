@@ -228,7 +228,15 @@ Record the actual inputs, checks, outcomes, limitations and disposition for each
 | Existing method files (`brainstorming` / `writing-plans` / `systematic-debugging`) | 2,343 / 3,647 / 3,593 | 2,451 / 3,772 / 3,593 | ≤ 4,000 each | Passed |
 | New method files (`writing-specs` / `grill-me` / `verification-before-completion` / `requesting-code-review`) | — | 2,493 / 1,849 / 2,135 / 2,137 | ≤ 4,000 each | Passed |
 | Common entry (`AGENTS.md` + `ledger-workflow` + equivalent lines 1–48 of `project-workflow.md`) | 13,808 | 14,486 | Report delta & cause | +678 (4 added conditional method links + Ponytail simplicity principles) |
-| New resident bodies / routine maintenance reads / non-authoring template reads | — | 0 / 0 / 0 | 0 / 0 / 0 | Passed |
+| New mandatory resident skill bodies | 0 | 0 | 0 | Passed — static inspection |
+| Routine maintenance reads | — | Pending | 0 | Pending — behavioral observation |
+| Non-authoring template reads | — | Pending | 0 | Pending — behavioral observation |
+| Actual instruction discovery, adherence and requirement-consistency (F1/F2) | — | Pending | Matched sessions | Pending — matched sessions |
+| Token, latency or overall efficiency improvement | — | Unverified | Matched evidence | Unverified |
+
+**Step 1 frozen evaluation-input reconciliation:**
+- **Captured:** Git comparison reference (`test` at `a412b6aba08c05e8c1be361ab086f77ba1e1a37e`), task branch base (`main` at `dda7cdc6cc34521b047aaa489863c26eed7f6dfa`), implementation starting HEAD (`9e132ff8f96c00a3adcbf284b65f74b2d4041652`), static LF character measurements, and the five fixed prompt/case specifications above.
+- **Outstanding (not yet captured; no behavioral baseline claimed):** Materialized disposable fixture files and their content hashes, runtime client/model versions, settings, tool/permission snapshots, and matched baseline/candidate session observations. Capture these immediately before initiating separately authorized F1/F2 runs.
 
 ### Product specification conversion (5 / 5 converted and offline-verified)
 
@@ -244,9 +252,18 @@ Growth across the five files (+1,975 to +4,712 LF chars each) comes strictly fro
 
 ### Validation, criteria disposition and review
 
-- **Implementation:** Complete locally on `task/agent-workflow-and-specifications` (Steps 1–6 delivered: `docs/specs/README.md`, `docs/templates/design-spec.md`, `docs/templates/product-spec.md`, `docs/operations/skill-maintenance.md`, 8 native skills under `.agents/skills/`, updated routing owners and Mermaid design, extended `docs-policy.json`/`docs.ts`/`verify-docs-consistency.ts`/`verify-coding-environment.ts` + 4 reviewed fingerprints in `registry-data.json`, and 5/5 converted product specs).
-- **Validation:** Passed (`corepack pnpm verify:checks -- plan --changed`, `corepack pnpm verify:checks -- plan --base dda7cdc6cc34521b047aaa489863c26eed7f6dfa`, `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm verify:checks -- run --check verify:docs-tests --check verify:docs --check verify:tooling-fixtures --check verify:coding-environment --check verify:ci-policy --check verify:input-evidence`, `corepack pnpm build`, `git diff --check`, `git diff --cached --check`).
-- **Criteria status:** A1, A2, B1, C1, D1, E1 satisfied offline and verified by fixtures/inspection; F1/F2 static budgets and rule coverage satisfied, while **observed matched fresh-session runs (F1/F2 behavioral acceptance)** remain **Pending** separate authorized sessions.
-- **Independent review:** Approved (whole-scope independent L2 review across committed `dda7cdc..9e132ff`, 20 modified tracked files and 7 untracked files/directories; 0 P1/P2 findings, 2 non-blocking P3 notes recorded).
+- **Implementation:** Complete locally on `task/agent-workflow-and-specifications` (Steps 1–6 delivered plus Codex review remediation: structural H2/H3/Status validation, specification-index coverage checks, static-vs-behavioral evidence separation, roadmap reconciliation, provenance precision, and spending preview wording).
+- **Validation:** Passed (`plan --changed`, `plan --base 9e132ff8f96c00a3adcbf284b65f74b2d4041652`, `lint`, `typecheck`, `verify:docs-tests`, `verify:docs`, `verify:tooling-fixtures`, `verify:coding-environment`, `verify:ci-policy`, `verify:input-evidence`, `build`, `git diff --check`, `git diff --cached --check`).
+- **Criteria status:** A1, A2, B1, C1, D1, E1 satisfied offline and verified by positive/negative fixtures and inspection; F1/F2 static size budgets and rule coverage satisfied, while **routine maintenance/template reads, instruction discovery/adherence, requirement-consistency decisions (F1/F2), and any token/latency/efficiency claim** remain **Pending / Unverified** until separately authorized matched fresh-session runs complete.
+- **Independent review:** Initial whole-scope Codex L2 review of `219815b` requested 3 P2 and 3 P3 changes; all 6 findings were resolved as recorded below and **Approved** in the focused independent L2 follow-up review (0 remaining P1/P2/P3 findings).
 - **Deployment / Visual acceptance:** Not requested / Not applicable (no application runtime or UI changes).
 - **Delivery tracking:** [GitHub Issue #157](https://github.com/bluewuxi/family-ledger/issues/157).
+
+| Codex review finding | Disposition |
+| --- | --- |
+| P2-01 · Structural heading/Status validation in `docs.ts` | Resolved: separated `markdownHeadings`/`acceptanceSubsections` from `headingAnchors`, enforced H2 `Acceptance Criteria`, H3 subsections inside it, and template `**Status:**`; added negative fixtures for HTML-anchor-only, promoted H2, misplaced H3, and missing Status. |
+| P2-02 · Specification index completeness not enforced | Resolved: enforced `productSpecs` membership in `maintained`, index presence (`spec-index-coverage`), acceptance-section link (`spec-index-acceptance`), and 5-spec inventory assertion in `verify-docs-consistency.ts`, with negative fixtures. |
+| P2-03 · Static vs. behavioral context claims & Step 1 inputs | Resolved: split static resident-body check from pending behavioral observations and unverified efficiency claims, and reconciled captured vs. outstanding Step 1 evaluation inputs above. |
+| P3-01 · `docs/roadmap.md` disagreed with workflow roadmap | Resolved: reconciled `docs/roadmap.md` with local implementation, offline checks, addressed review findings, and pending F1/F2/delivery status. |
+| P3-02 · `systematic-debugging` provenance precision | Resolved: preserved `Last integrated: Unknown` for unchanged `systematic-debugging` and documented explicit re-baselining for `brainstorming` and `writing-plans` in `docs/operations/skill-maintenance.md`. |
+| P3-03 · Ambiguous spending preview acceptance wording | Resolved: clarified in `docs/specs/spending.md` that preview inserts no spending transactions while preview metadata and tokens may be persisted against the authorized statement batch. |
