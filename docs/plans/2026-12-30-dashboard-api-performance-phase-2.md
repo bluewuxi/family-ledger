@@ -1,6 +1,6 @@
 # Dashboard API performance, phase 2
 
-**Status:** Approved on 2026-12-30 and revised on 2027-01-01 for [#172](https://github.com/bluewuxi/family-ledger/issues/172) on `task/dashboard-api-performance-phase-2`. [535851d](https://github.com/bluewuxi/family-ledger/commit/535851d) is the retained implementation. [F5](#f5-test-comparison) qualified the retained build on TEST. Both primary targets remain open. No PROD promotion. [F6](#f6-dashboard-route-evaluation) now uses the authenticated root route locally. Deployed comparison is pending.
+**Status:** Approved on 2026-12-30 and revised on 2027-01-01 for [#172](https://github.com/bluewuxi/family-ledger/issues/172) on `task/dashboard-api-performance-phase-2`. [535851d](https://github.com/bluewuxi/family-ledger/commit/535851d) is the retained implementation. [F5](#f5-test-comparison) qualified the retained build on TEST. [F6](#f6-dashboard-route-evaluation) met both primary targets on TEST. [F8](#f8-closeout) retained the root route and deferred F7 on 2027-01-02.
 
 **Goal.** Shorten the time from a normal signed-in reload to populated investment cards and an interactive one-year trend at a cost appropriate for 1–3 household users. Judge success by the [user milestones](#performance-targets) and apply the [cost and benefit criteria](#cost-and-benefit) before adding work.
 
@@ -791,7 +791,7 @@ Retain on TEST. Median cards and both improved by 937.5 and 1,087.1 ms but misse
 
 ### F6 Dashboard route evaluation
 
-**Current decision.** Serve Dashboard at the existing web root through React Router. Replace legacy Dashboard navigation with `/` while retaining search and hash. Keep the API, publisher and distribution unchanged. This supersedes the infrastructure trial below. A first request to an old bookmark still uses the fallback. Client-side login does not reload HTML. Compare ordinary signed-in reloads of the old canonical path and the new root under matched conditions before claiming a saving. Verify group links, navigation, login and history separately.
+**Current decision.** Serve Dashboard at the existing web root through React Router. Replace legacy Dashboard navigation with `/` while retaining search and hash. Keep the API, publisher and distribution unchanged. This supersedes the infrastructure trial below. A first request to an old bookmark still uses the fallback. Client-side login does not reload HTML. See the [signed-in comparison](#f8-closeout) for measured savings and coverage limits.
 
 **Earlier infrastructure evaluation.**
 
@@ -847,3 +847,18 @@ Record F4 observations and each F5–F7 comparison separately, including rejecte
 | F4 · TEST e0a3b08 | [Public deep links](#f4-static-delivery-results), Jan 1 UTC, household frequency unknown | Medium cost, consistent h2 direction, uncertain savings | 89 Node GETs and 66 Chrome document GETs including seeds, no document failures. Matched reload penalty vs index 466.5 / 448.5 ms by block | Mixed protocol inconclusive. Revisit routing after F5. No origin attribution or card timing |
 | F5 · TEST e0a3b08 → 67900b2 | [Jan 1 normal reloads](#f5-test-comparison), 20 per version, household frequency unknown | Existing changes, high confidence in theme reuse, moderate in combined direction, sparse misses | Cards 4,148.6 → 3,211.1 ms, both 4,298.2 → 3,211.1 ms. No observed failures in 240 normal fetches | Keep on TEST. Both targets open. Consider F6 route handling only |
 | F6 · TEST 67900b2 | [Exact Dashboard deep link](#f6-dashboard-route-evaluation), Jan 1 UTC, 2 seeds and 10 conditional pairs | At least medium cost. Repeated document gap, uncertain milestone gain | 458.7 / 471.2 ms paired median excess, 150.6–491.6 ms overall, no failures | Keep fallback. Consider a scoped TEST trial only after operational review and authorization |
+| F6 root route on TEST | [Jan 2 comparison](#f8-closeout), 20 reloads per version | Low recurring cost, household reload frequency unknown | Cards saved 523.5 ms, joint readiness saved 515.5 ms at p50 | Retain. Defer F7 |
+
+## F8 closeout
+
+On 2027-01-02, retain the root route and stop phase 2. [TEST publication](https://github.com/bluewuxi/family-ledger/actions/runs/53253069436) integrated 1c26b1d in 40433a7. The [comparison](https://github.com/bluewuxi/family-ledger/issues/172#issuecomment-8299817397) used the same signed-in Chrome window at 1440 × 1000, with 20 ordinary reloads on each canonical path in consecutive windows. Times are milliseconds from navigation. The first numeric valuation and plotted curve plus one frame approximate paint. Joint readiness takes the later event on each reload.
+
+| Measure | Old /dashboard p50 | New / p50 | Old / new p95 (nearest rank) | New range |
+| --- | ---: | ---: | ---: | ---: |
+| Document response start | 1,057 | 589.5 | 1,073 / 620 | 294–674 |
+| Cards | 3,255.5 | 2,732 | 3,671 / 2,957 | 2,275–3,024 |
+| Joint readiness | 3,285.5 | 2,770 | 4,150 / 3,582 | 2,275–3,642 |
+
+Both medians met the 3,000 and 3,200 ms targets. The 2,500 and 2,700 ms stretch goals remain unmet. All 40 reloads reached both milestones and showed tooltip content. The old link retained its query and fragment and the root menu item was active. No five-viewport sign-off or PROD timing is claimed.
+
+The change reuses existing delivery with no extra edge function, duplicate HTML or publisher changes. The first legacy bookmark request still pays the fallback cost. The comparison does not measure login latency or isolate API, worker and history cache effects. F6 did not remeasure API diagnostics. Defer F7 and config changes. Revisit only if repeated measurements show a material visible regression or costly tail linked to post-quote work or snapshot paging. Preserve the existing observation order and cache rules.
