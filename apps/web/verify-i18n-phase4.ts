@@ -16,6 +16,12 @@ const root = "apps/web/src";
 const read = (file: string) => readFileSync(posix.join(root, file), "utf8");
 assert.deepEqual([...read("App.tsx").matchAll(/<Route path="([^"]+)"/g)].map(match => match[1]), routes,
   "Update the route and browser coverage inventory when routes change.");
+assert.equal(routeTitleKey("/", ""), "dashboard");
+assert.equal(routeTitleKey("/dashboard", "?distribution=groups"), "dashboard");
+assert.ok(read("App.tsx").includes('<Route path="/" element={<DashboardPage />}'));
+assert.ok(read("App.tsx").includes('<Route path="/dashboard" element={<Navigate to={{ pathname: "/", search, hash }} replace />}'));
+assert.ok(read("pages/LoginPage.tsx").includes('navigate(session.mustChangePassword ? "/change-password" : "/"'));
+assert.ok(read("pages/InstrumentsPage.tsx").includes('to="/?distribution=groups"'));
 for (const path of ["/daily-expense", "/daily-expense/import", "/daily-expense/import/fixture", "/data-maintenance", "/settings", "/about"]) {
   const key = routeTitleKey(path, "");
   assert(key, path);

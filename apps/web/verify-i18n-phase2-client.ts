@@ -165,7 +165,7 @@ console.log("Production real-component render honors saved language and persists
   const doc={title:''};globals.document=doc;
   try {
     let session: {mustChangePassword:boolean}|null=null;
-    let pathname='/dashboard',search='';
+    let pathname='/',search='';
     const h=await harness('apps/web/src/components/RouteDocumentTitle.tsx','RouteDocumentTitle',{
       '../lib/authContext':{useAuth:()=>({session})},
       'react-router-dom':{matchPath:require('react-router-dom').matchPath,useLocation:()=>({pathname,search})}
@@ -174,7 +174,7 @@ console.log("Production real-component render honors saved language and persists
     session={mustChangePassword:true};h.render();h.mount();assert.equal(doc.title,'Change login password · Family Ledger');
     for(const language of ['en','zh-CN'] as const) {
       h.switch(language);
-      for(const path of ['/dashboard','/accounts/new','/accounts/id','/holdings/a/i','/daily-expense/import/id','/unknown']) {
+      for(const path of ['/','/dashboard','/accounts/new','/accounts/id','/holdings/a/i','/daily-expense/import/id','/unknown']) {
         pathname=path;h.render();h.mount();assert.equal(doc.title,i18n.getFixedT(language,'auth')('changeTitle')+' · '+i18n.getFixedT(language,'common')('productName'));
       }
       for(const [path,key] of [['/login','login'],['/forgot-password','forgotTitle'],['/reset-password','forgotTitle']] as const) {

@@ -1,6 +1,6 @@
 # Dashboard API performance, phase 2
 
-**Status:** Approved on 2026-12-30 and revised on 2027-01-01 for [#172](https://github.com/bluewuxi/family-ledger/issues/172) on `task/dashboard-api-performance-phase-2`. [535851d](https://github.com/bluewuxi/family-ledger/commit/535851d) is the retained implementation. [F5](#f5-test-comparison) qualified the retained build on TEST. Both primary targets remain open. No PROD promotion. [F6](#f6-dashboard-route-evaluation) evaluated the route candidate without changing delivery.
+**Status:** Approved on 2026-12-30 and revised on 2027-01-01 for [#172](https://github.com/bluewuxi/family-ledger/issues/172) on `task/dashboard-api-performance-phase-2`. [535851d](https://github.com/bluewuxi/family-ledger/commit/535851d) is the retained implementation. [F5](#f5-test-comparison) qualified the retained build on TEST. Both primary targets remain open. No PROD promotion. [F6](#f6-dashboard-route-evaluation) now uses the authenticated root route locally. Deployed comparison is pending.
 
 **Goal.** Shorten the time from a normal signed-in reload to populated investment cards and an interactive one-year trend at a cost appropriate for 1–3 household users. Judge success by the [user milestones](#performance-targets) and apply the [cost and benefit criteria](#cost-and-benefit) before adding work.
 
@@ -790,6 +790,10 @@ Group existing API timing events with Lambda reports in memory. Match each opera
 Retain on TEST. Median cards and both improved by 937.5 and 1,087.1 ms but missed the targets by 211.1 and 11.1 ms. Cached Dashboard met 900 ms. Its start missed 2,000 ms by 270.3 ms. Evaluate only the narrow F6 route rewrite next if separately authorized. F4 provides a repeatable route penalty and document start remains near one second. Require matched evidence of meaningful milestone savings before retention. Defer config publication and F7. No additional infrastructure work or promotion.
 
 ### F6 Dashboard route evaluation
+
+**Current decision.** Serve Dashboard at the existing web root through React Router. Replace legacy Dashboard navigation with `/` while retaining search and hash. Keep the API, publisher and distribution unchanged. This supersedes the infrastructure trial below. A first request to an old bookmark still uses the fallback. Client-side login does not reload HTML. Compare ordinary signed-in reloads of the old canonical path and the new root under matched conditions before claiming a saving. Verify group links, navigation, login and history separately.
+
+**Earlier infrastructure evaluation.**
 
 **Decision.** Keep the existing fallback in service. The only candidate worth a scoped TEST trial is an internal rewrite of the exact web path `/dashboard` to `/index.html`. Do not expand it to every extensionless path. The document penalty repeated after F5, but this comparison measures the opportunity before edge execution. It cannot establish the number of origin lookups, the gain from a deployed function or a new card median.
 

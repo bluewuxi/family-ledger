@@ -19,6 +19,8 @@ Dated implementation, deployment, and visual acceptance evidence is recorded in 
 
 ## Dashboard Composition and Trends
 
+The authenticated Dashboard lives at `/`. Standard login and the Dashboard navigation item target `/`. The legacy `/dashboard` path replaces its history entry with `/`, retaining the query string and fragment. Group configuration links back to `/?distribution=groups`. The API endpoint remains `GET /dashboard`.
+
 - Main cards are current valuation, investment profit with its asset-share ratio, `Current business-day change`, and cash. Daily trade count and account count are secondary statistics.
 - Daily movement includes only instruments with quotes or estimated prices for the current app business day, on current quantities. Eligibility depends on data kind/date, not a market or fund exclusion list. Cash is excluded; older quotes, delayed published fund unit prices, and confirmed historical closes alone do not qualify. Match the provider date to the app business date in all markets, including the US and UK. The 06:00 Shanghai cutoff keeps overnight sessions on their opening date. Retain the latest eligible same-day quote through refresh, failure and market close with its original timestamps. Never roll movement forward.
 - Its percentage is `todayChange / totalAssets * 100`, using current total investment assets in the same reporting currency. The denominator includes cash and instruments excluded from the numerator, valued at their latest available prices. Never replace it with participating instruments, their preceding value, net investment, or a previous snapshot. Missing/non-positive total assets produce an unavailable percentage.

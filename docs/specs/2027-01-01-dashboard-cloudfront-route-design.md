@@ -1,6 +1,6 @@
 # Dashboard document routing on TEST
 
-**Status.** Proposed on 2027-01-01 for [#172](https://github.com/bluewuxi/family-ledger/issues/172). Design and read-only review only. **Hold live execution.** No candidate controls, IAM changes, registration, release, invalidation or rollback are approved. The [phase 2 plan](../plans/2026-12-30-dashboard-api-performance-phase-2.md#f6-dashboard-route-evaluation) owns measurements. [Deployment](../deployment.md#branch-and-release-ownership), [independent changes](../test-auto-deployment.md#independent-changes) and [operator boundaries](../operations/fl-test-rebuild.md#bounded-operation-preparation-and-continuation) govern any future operation.
+**Status.** Superseded by the [client-side root route](investment-overview.md#dashboard-composition-and-trends). Proposed on 2027-01-01 for [#172](https://github.com/bluewuxi/family-ledger/issues/172). Design and read-only review only. **Hold live execution.** No candidate controls, IAM changes, registration, release, invalidation or rollback are approved. The [phase 2 plan](../plans/2026-12-30-dashboard-api-performance-phase-2.md#f6-dashboard-route-evaluation) owns measurements. [Deployment](../deployment.md#branch-and-release-ownership), [independent changes](../test-auto-deployment.md#independent-changes) and [operator boundaries](../operations/fl-test-rebuild.md#bounded-operation-preparation-and-continuation) govern any future operation.
 
 ## Decision and baseline
 
