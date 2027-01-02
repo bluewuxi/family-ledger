@@ -32,10 +32,11 @@ const DailyExpensePage = lazySection(async () => (await import("./pages/DailyExp
 const LegacyCashflowRedirect = lazySection(async () => (await import("./pages/DailyExpensePage")).LegacyCashflowRedirect);
 
 function AppRoutes() {
+  const { search, hash } = useLocation();
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/" element={<DashboardPage />} />
+      <Route path="/dashboard" element={<Navigate to={{ pathname: "/", search, hash }} replace />} />
       <Route path="/accounts" element={<AccountsPage />} />
       <Route path="/accounts/new" element={<AccountCreatePage />} />
       <Route path="/accounts/:accountId" element={<AccountDetailPage />} />

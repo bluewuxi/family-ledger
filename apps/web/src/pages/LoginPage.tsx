@@ -30,7 +30,7 @@ export function LoginPage() {
 
     try {
       const session = await login(email, password);
-      observeAsync(navigate(session.mustChangePassword ? "/change-password" : "/dashboard", { replace: true }));
+      observeAsync(navigate(session.mustChangePassword ? "/change-password" : "/", { replace: true }));
     } catch (reason) {
       setError(describeUiError(reason, "login"));
     } finally { setPassword(""); setLoading(false); }

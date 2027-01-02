@@ -22,7 +22,7 @@ export interface NavigationItem {
 
 export const navigationGroups = ["overview", "investment", "family", "tools"] as const;
 export const navigationItems: NavigationItem[] = [
-  { to: "/dashboard", labelKey: "dashboard", icon: AreaChart, group: "overview" },
+  { to: "/", labelKey: "dashboard", icon: AreaChart, group: "overview" },
   { to: "/reports/monthly-summary", labelKey: "monthly", icon: CalendarRange, group: "overview" },
   { to: "/holdings", labelKey: "holdings", icon: BarChart3, group: "investment" },
   { to: "/transactions", labelKey: "transactions", icon: FileText, group: "investment" },

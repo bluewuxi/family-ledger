@@ -11,7 +11,7 @@ export function routeTitleKey(path: string, search: string): keyof typeof naviga
   if (/^\/holdings\/[^/]+\/[^/]+$/.test(path)) return "holdingDetail";
   if (path === "/daily-expense/import" || /^\/daily-expense\/import\/[^/]+$/.test(path)) return "import";
   if (path === "/instruments" && new URLSearchParams(search).get("tab") === "groups") return "instruments";
-  const routes: Record<string, keyof typeof navigation> = {"/dashboard":"dashboard", "/accounts":"accounts", "/holdings":"holdings", "/instruments":"instruments", "/transactions":"transactions", "/daily-expense":"dailyExpense", "/cashflows":"dailyExpense", "/education":"education", "/reports/monthly-summary":"monthly", "/data-maintenance":"maintenance", "/settings":"settings", "/about":"about"};
+  const routes: Record<string, keyof typeof navigation> = {"/":"dashboard", "/dashboard":"dashboard", "/accounts":"accounts", "/holdings":"holdings", "/instruments":"instruments", "/transactions":"transactions", "/daily-expense":"dailyExpense", "/cashflows":"dailyExpense", "/education":"education", "/reports/monthly-summary":"monthly", "/data-maintenance":"maintenance", "/settings":"settings", "/about":"about"};
   return routes[path] ?? null;
 }
 export function resolveDocumentTitle(pathname: string, search: string, language: UiLanguage, mustChangePassword: boolean): string {

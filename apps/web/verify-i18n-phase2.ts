@@ -34,7 +34,7 @@ for(const [patch,reason,message] of [[{name:"ðŸ˜€".repeat(33)},"invalid_name","å
 assert.deepEqual(navigationGroups,["overview","investment","family","tools"]);
 assert.deepEqual(navigationItems.filter(x=>x.group==="tools").map(x=>x.to),["/data-maintenance","/settings"]);
 assert.equal(navigationItems.find(x=>x.to==="/about")?.group,"about");
-assert.deepEqual(navigationItems.map(x=>x.to),["/dashboard","/reports/monthly-summary","/holdings","/transactions","/instruments","/daily-expense","/accounts","/data-maintenance","/settings","/about"]);
+assert.deepEqual(navigationItems.map(x=>x.to),["/","/reports/monthly-summary","/holdings","/transactions","/instruments","/daily-expense","/accounts","/data-maintenance","/settings","/about"]);
 console.log("Phase 2 namespace mutations, safe reactive descriptors, parser compatibility and navigation identity passed");
 import { resolveDocumentTitle, routeTitleKey } from "./src/components/RouteDocumentTitle";
 for(const [path,search,key] of [["/accounts/new","","accountCreate"],["/accounts/id","","accountDetail"],["/holdings/account/security","","holdingDetail"],["/daily-expense/import/id","","import"],["/instruments","?tab=groups","instruments"],["/unknown","",null]] as const)assert.equal(routeTitleKey(path,search),key);
