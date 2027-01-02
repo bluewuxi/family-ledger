@@ -7,7 +7,7 @@ import { createAwsCommand, createTargetProbe } from "./aws";
 import { approvedMigrations } from "./migration-approval";
 import { collectDeliveryManifest } from "./release-manifest";
 import { createCodeReleaseBackend } from "./release-backend";
-import { assertRuntimePreview, prepareBaseline, runtimeTemplate, readFunctions, assertInstalledDelivery, assertRuntimeWindow, withRuntimeLock, registerVerifiedBaseline } from "./test-infrastructure";
+import { assertRuntimePreview, prepareBaseline, runtimeTemplate, readFunctions, assertInstalledDelivery, assertScheduledJobWindowForTransition, withRuntimeLock, registerVerifiedBaseline } from "./test-infrastructure";
 import { verifyBoundTarget, verifiedContext, parseTarget, type BoundExpectations } from "./target";
 import { acquireNewLock, deploymentPaths, putReleaseState } from "./ssm";
 import { createStateTransport } from "./parameters";
@@ -76,7 +76,8 @@ async function run() {
     await readFunctions(aws,"nodejs26.x",account,region);
     return;
   }
-  assertRuntimeWindow(new Date());
+  stage = "runtime-window";
+  assertScheduledJobWindowForTransition(next, new Date());
   async function guard() {
     head();
     if (await state.get(paths.lock) !== owner || await state.get(paths.migrations) !== migrations || !isDeepStrictEqual(await baseline(),old))
@@ -121,7 +122,8 @@ async function run() {
       if (!isDeepStrictEqual(await original(preview.id),template)) throw new Error("Preview template mismatch.");
       await verify();
       await guard();
-      assertRuntimeWindow(new Date());
+      stage = "runtime-window";
+      assertScheduledJobWindowForTransition(next, new Date());
       stage = "runtime-execute";
       beginMutation();
       await backend.execute(preview.id);

@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { acceptedApplication, verifyPublicationBase } from "./test-publication";
+import { loginImagePaths, verifyTestAsset, verifyTestResponse } from "./publish-web";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fixtureExpectations, fixtureProbe, fixtureStack, fixtureTarget } from "./fixtures";
 import { verifyBoundTarget, type BoundExpectations } from "./target";
 import { releaseNewTestCode, type CodeReleaseDependencies } from "./delivery";
+import { PhaseTimer, computeCriticalPathMs } from "./timing";
 import { assertManifest, parseTemplate, type JsonObject, canonical, sha256, encodeState, decodeState, assertCodeOnlyChanges } from "../deployment-policy";
 import { prepareBaseline, assertRuntimePreview, runtimeTemplate, testFunctions, readFunctions,
-  assertTestCodeRole, assertInstalledDelivery, assertRuntimeWindow, withRuntimeLock, registerVerifiedBaseline } from "./test-infrastructure";
+  assertTestCodeRole, assertInstalledDelivery, assertRuntimeWindow, assertScheduledJobWindowForTransition, withRuntimeLock, registerVerifiedBaseline } from "./test-infrastructure";
 import { verifyDeliveryPolicies } from "./delivery-policy";
 import { candidateControls } from "./test-runtime-ci";
 import { createTargetProbe, matchesConcurrency, type AwsCommand } from "./aws";
@@ -38,8 +41,163 @@ export async function verifyReleaseCorrections(): Promise<void> {
   await assert.rejects(() => verifyBoundTarget({ ...target, domainMode: "generated" }, expectations, probe, "code-release"));
   let unlocked = false;
   const dependencies = { authorize: async () => {}, assertHeadCurrent: async () => {}, manifests: async () => ({ migrations: {}, infrastructure: {}, delivery: {} }), approvals: async () => ({ migrations: {}, infrastructure: {}, delivery: {} }), lock: async () => async () => { unlocked = true; }, liveTemplate: async () => ({ Resources: {} }), package: async () => ({ Resources: {} }), preview: async () => ({ id: "fixture", changes: [] }), execute: async () => { throw new Error("Synthetic lost execution response"); }, assertLiveEquivalent: async () => {}, assertQuiescent: async () => { throw new Error("Synthetic active/unknown stack"); }, publishAndVerify: async () => ({ status: "accepted", commit: "a".repeat(40), digest: "b".repeat(64) }), save: async () => {} } satisfies CodeReleaseDependencies;
-  await assert.rejects(() => releaseNewTestCode(proof, dependencies));
+  const accepted = { status: "accepted", commit: "a".repeat(40), digest: "b".repeat(64) };
+  const receipt = JSON.stringify(accepted);
+  assert.equal(acceptedApplication(receipt, receipt), accepted.commit);
+  assert.equal(acceptedApplication(), undefined);
+  for (const invalid of [undefined, "{}", "{", ...[{ commit: "0".repeat(40) }, { digest: "wrong" }, { status: "failed" }, { extra: true }]
+    .map(change => JSON.stringify({ ...accepted, ...change }))]) {
+    assert.throws(() => acceptedApplication(receipt, invalid));
+    if (invalid) assert.throws(() => acceptedApplication(invalid, invalid));
+  }
+  const stable = {
+    readRelease: async () => ({ success: receipt, status: receipt }),
+    eligible: () => true,
+    verifyLive: async () => {},
+    unchanged: async () => true,
+  };
+  assert.equal(await verifyPublicationBase(stable), accepted.commit);
+  assert.equal(await verifyPublicationBase({ ...stable, eligible: () => false }), undefined);
+  await assert.rejects(() => verifyPublicationBase({ ...stable, unchanged: async () => false }));
+  const preparation = { stackId: app.id, candidate: "c".repeat(40), runId: "42", attempt: "1",
+    approval: { commit: "c".repeat(40), evidence: "CI 42-1" } };
+  const journal = { owner: "test-runtime-42-1", commit: preparation.candidate, phase: "quiescent",
+    stackId: app.id, changeSetName: "release-runtime-42-1" };
+  const prepared = { ...stable, preparation,
+    readRelease: async () => ({ success: receipt, status: JSON.stringify(journal) }) };
+  assert.equal(await verifyPublicationBase(prepared), undefined, "Registered preparation requires publication");
+  assert.equal(await verifyPublicationBase({ ...prepared, preparation: { ...preparation, attempt: "2" } }), undefined);
+  for (const change of [{ runId: "43" }, { approval: { ...preparation.approval, evidence: "CI 42-2" } },
+    { stackId: "unrelated" }, { candidate: accepted.commit }]) {
+    await assert.rejects(() => verifyPublicationBase({ ...prepared, preparation: { ...preparation, ...change } }));
+  }
+  for (const change of [{ owner: "other" }, { phase: "create-intent" }, { changeSetId: "foreign" }]) {
+    await assert.rejects(() => verifyPublicationBase({ ...prepared, readRelease: async () =>
+      ({ success: receipt, status: JSON.stringify({ ...journal, ...change }) }) }));
+  }
+  let reads = 0;
+  await assert.rejects(() => verifyPublicationBase({ ...stable,
+    readRelease: async () => ({ success: receipt, status: reads++ ? "changed" : receipt }),
+  }));
+  const events: string[] = [];
+  const skip = {
+    ...dependencies,
+    verificationBase: async () => { events.push("decide"); return accepted.commit; },
+    assertHeadCurrent: async () => { events.push("head"); },
+    lock: async () => { events.push("lock"); return async () => { events.push("unlock"); }; },
+    assertLiveEquivalent: async () => { events.push("live"); },
+    assertQuiescent: async () => { events.push("quiet"); },
+    save: async () => { events.push("write"); },
+    package: async () => { events.push("package"); throw new Error("Unexpected packaging"); },
+  };
+  assert.equal(await releaseNewTestCode(proof, skip), accepted.commit);
+  assert.deepEqual(events, ["head", "lock", "head", "live", "decide", "head", "quiet", "unlock"]);
+  const fail = async (): Promise<never> => { throw new Error("Synthetic decision or cleanup fault"); };
+  let heads = 0;
+  for (const fault of [{ verificationBase: fail }, { assertLiveEquivalent: fail }, { assertQuiescent: fail },
+    { lock: async () => fail }, { assertHeadCurrent: async () => { if (++heads === 3) await fail(); } }]) {
+    events.length = 0;
+    await assert.rejects(() => releaseNewTestCode(proof, { ...skip, ...fault }));
+    assert(!events.includes("write") && !events.includes("package"));
+    if (fault.assertQuiescent) assert(!events.includes("unlock"));
+  }
+  const images = ["assets/login-tree-01234567.webp", "assets/login-tree-mobile-ABCDEFG_.webp"];
+  const inventory = Object.fromEntries([...images, "assets/unrelated.webp"].map(key => [key, Buffer.alloc(0)]));
+  assert.deepEqual(loginImagePaths(inventory), images.map(key => "/" + key));
+  assert.throws(() => loginImagePaths({}));
+  const asset = (type?: string, redirected = false) => ({ ok: true, redirected, headers: new Headers(type ? { "content-type": type } : {}) });
+  for (const key of images) {
+    verifyTestAsset(key, asset("Image/WebP; charset=UTF-8"));
+    for (const response of [asset(), asset("application/octet-stream"), asset("text/html"), asset("image/webp", true)])
+      assert.throws(() => verifyTestAsset(key, response));
+  }
+  assert.throws(() => verifyTestAsset("asset.xyz", asset("application/octet-stream")));
+  for (const failure of ["invalidation", "bytes", "type"]) {
+    const writes: string[] = [];
+    await assert.rejects(() => releaseNewTestCode(proof, {
+      ...dependencies,
+      lock: skip.lock,
+      execute: async () => {},
+      assertQuiescent: async () => {},
+      publishAndVerify: async () => {
+        if (failure === "invalidation") throw new Error("Synthetic invalidation failure");
+        await verifyTestResponse(images[0], Buffer.from("expected"), new Response(failure === "bytes" ? "bad" : "expected",
+          { headers: { "content-type": failure === "type" ? "application/octet-stream" : "image/webp" } }));
+        return dependencies.publishAndVerify();
+      },
+      save: async (kind, ev) => { writes.push(kind + ":" + ev.status); },
+    }));
+    assert.deepEqual(writes, ["status:attempting", "status:failed"]);
+  }
+  let tick = 1_700_000_000_000;
+  const failureTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 100));
+  await assert.rejects(() => releaseNewTestCode(proof, {
+    ...dependencies,
+    execute: async () => { throw new Error("arn:aws:iam::123456789012:role/secret token=private-leak"); },
+    save: async (kind, ev) => { if (kind === "status" && ev.status === "failed") throw new Error("Synthetic status-write outage"); },
+  }, failureTimer));
   assert.equal(unlocked, false, "Unknown normal-release outcome must retain the owner lock");
+  const failureSummary = failureTimer.summary();
+  assert.equal(failureSummary.firstFailingPhase, "execution", "First failure must be preserved through status-write and cleanup failures");
+  assert.equal(failureSummary.reasonCode, "execution-failed");
+  assert.equal(failureSummary.lockState, "retained-uncertain");
+  assert.match(failureSummary.nextAction, /reconcile/i);
+  assert(!/123456789012|private-leak|arn:aws/.test(JSON.stringify(failureSummary)), "Sanitized timing summary must never leak raw provider errors");
+  assert.equal(computeCriticalPathMs([{ startMs: 0, endMs: 100 }, { startMs: 50, endMs: 150 }, { startMs: 200, endMs: 250 }]), 200, "Overlapping intervals must be counted once");
+
+  const successTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  await releaseNewTestCode(proof, {
+    ...dependencies,
+    verificationBase: async () => undefined,
+    execute: async () => {},
+    assertQuiescent: async () => {},
+  }, successTimer);
+  const successSummary = successTimer.summary();
+  assert.equal(successSummary.firstFailingPhase, null);
+  assert.equal(successSummary.reasonCode, "ok");
+  assert.equal(successSummary.lockState, "released");
+  assert(successSummary.criticalPathMs > 0);
+
+  // H2 regression 1: lock acquisition fails after parameter creation (uncertain ownership must not report not-acquired).
+  const lockFailTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  await assert.rejects(() => releaseNewTestCode(proof, {
+    ...dependencies,
+    lock: async () => { throw new Error("Synthetic ownership readback failure after PutParameter"); },
+  }, lockFailTimer));
+  const lockFailSummary = lockFailTimer.summary();
+  assert.equal(lockFailSummary.firstFailingPhase, "lock-wait");
+  assert.equal(lockFailSummary.reasonCode, "lock-failed");
+  assert.equal(lockFailSummary.lockState, "retained-uncertain", "Failed lock acquisition must report uncertain lock ownership");
+  assert.match(lockFailSummary.nextAction, /reconcile/i);
+
+  // H2 regression 2: release succeeds, but unlock fails (must report lock-release failure and uncertain lock, never ok/none).
+  const unlockFailTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  await assert.rejects(() => releaseNewTestCode(proof, {
+    ...dependencies,
+    lock: async () => async () => { throw new Error("Synthetic DeleteParameter failure"); },
+    execute: async () => {},
+    assertQuiescent: async () => {},
+  }, unlockFailTimer));
+  const unlockFailSummary = unlockFailTimer.summary();
+  assert.equal(unlockFailSummary.firstFailingPhase, "lock-release");
+  assert.equal(unlockFailSummary.reasonCode, "lock-release-failed");
+  assert.equal(unlockFailSummary.lockState, "retained-uncertain", "Failed unlock after publication must report uncertain lock ownership");
+  assert.match(unlockFailSummary.nextAction, /reconcile/i);
+
+  // Follow-up regression: malformed approval decoding during setup + unhandled exception fallback cannot report firstFailure=none/reason=ok.
+  const malformedTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  await assert.rejects(() => malformedTimer.run("setup", async () => { decodeState("not-valid-encoded-approval"); }));
+  const malformedSummary = malformedTimer.summary();
+  assert.equal(malformedSummary.firstFailingPhase, "setup");
+  assert.equal(malformedSummary.reasonCode, "setup-failed");
+  assert.equal(malformedSummary.lockState, "not-acquired");
+
+  const unhandledTimer = new PhaseTimer({ runId: "52904620127", attempt: "1", sha: "a".repeat(40) }, () => (tick += 50));
+  unhandledTimer.recordUnhandledFailure("setup", new Error("arn:aws:ssm::123456789012:parameter/secret"));
+  const unhandledSummary = unhandledTimer.summary();
+  assert.equal(unhandledSummary.firstFailingPhase, "setup");
+  assert.equal(unhandledSummary.reasonCode, "setup-failed");
+  assert(!/123456789012|parameter\/secret/.test(JSON.stringify(unhandledSummary)));
   const backend = await import("./release-backend").catch(() => null);
   assert(backend, "A correlated normal-release backend adapter is required");
   const directory = await mkdtemp(join(tmpdir(), "fl-release-"));
@@ -144,6 +302,58 @@ async function verifyTestRuntime() {
   const alteredToken = structuredClone(next);
   (alteredToken.Resources as Record<string, { Properties: JsonObject }>).ProjectLogRetention.Properties.ServiceToken = "arn:aws:lambda:ap-southeast-2:000000000000:function:foreign";
   assert.throws(() => assertRuntimePreview(withLogRetention, logRetentionIds, alteredToken));
+
+  // Full #173 twelve-change preview: 6 Lambda Runtime updates + 5 Schedule Target reevaluations + 1 ProjectLogRetention ServiceToken reevaluation.
+  const scheduleEntries = Object.entries(next.Resources as Record<string, { Type: string; Properties: { Target?: { Arn?: { "Fn::GetAtt"?: [string, string] } } } }>)
+    .filter(([, r]) => r.Type === "AWS::Scheduler::Schedule");
+  assert.equal(scheduleEntries.length, 5, "Template must define the five expected EventBridge schedules");
+  const twelveIdentities: Record<string, string> = { ...logRetentionIds };
+  const scheduleChanges = scheduleEntries.map(([logicalId, resource]) => {
+    const fnId = resource.Properties.Target?.Arn?.["Fn::GetAtt"]?.[0];
+    assert(fnId, `Schedule ${logicalId} must reference its target Lambda ARN`);
+    twelveIdentities[logicalId] = `fl-test-schedule-${logicalId}`;
+    return {
+      ResourceChange: {
+        LogicalResourceId: logicalId,
+        PhysicalResourceId: twelveIdentities[logicalId],
+        ResourceType: "AWS::Scheduler::Schedule",
+        Action: "Modify",
+        Replacement: "False",
+        Scope: ["Properties"],
+        Details: [{
+          ChangeSource: "ResourceAttribute",
+          Evaluation: "Dynamic",
+          CausingEntity: `${fnId}.Arn`,
+          Target: { Attribute: "Properties", Name: "Target", RequiresRecreation: "Never" },
+        }],
+      },
+    };
+  });
+  const twelveChanges = [...withLogRetention, ...scheduleChanges];
+  assert.equal(twelveChanges.length, 12);
+  assertRuntimePreview(twelveChanges, twelveIdentities, next);
+  for (const mutate of [
+    (x: typeof twelveChanges) => { x[x.length - 1].ResourceChange.Replacement = "Conditional"; },
+    (x: typeof twelveChanges) => { x[x.length - 1].ResourceChange.PhysicalResourceId = "foreign-schedule"; },
+    (x: typeof twelveChanges) => { (x[x.length - 1].ResourceChange.Details[0] as { CausingEntity?: string }).CausingEntity = "ApiFunction.Arn"; },
+    (x: typeof twelveChanges) => {
+      x.push({
+        ResourceChange: {
+          LogicalResourceId: "UnexpectedAddedResource",
+          PhysicalResourceId: "extra",
+          ResourceType: "AWS::S3::Bucket",
+          Action: "Add",
+          Replacement: "False",
+          Scope: ["Properties"],
+          Details: [{ ChangeSource: "DirectModification", Evaluation: "Static", Target: { Attribute: "Properties", Name: "BucketName", RequiresRecreation: "Never" } }],
+        },
+      });
+    },
+  ]) {
+    const copy = structuredClone(twelveChanges);
+    mutate(copy);
+    assert.throws(() => assertRuntimePreview(copy, twelveIdentities, next));
+  }
   const reference = structuredClone(changes);
   reference.find(c=>c.ResourceChange.LogicalResourceId==="ApiFunction")!.ResourceChange.Details.push({
     ...{CausingEntity:"UpdatePricesFunction"}, ChangeSource:"ResourceReference",Evaluation:"Dynamic",
@@ -219,6 +429,49 @@ async function verifyRuntimeSequence(delivery: JsonObject) {
   assert.throws(()=>assertRuntimeWindow(new Date("2026-12-30T22:10:00Z")));
   assert.throws(()=>assertRuntimeWindow(new Date("2026-12-30T07:00:00Z")));
   assertRuntimeWindow(new Date("2026-12-30T15:00:00Z"));
+
+  // Narrowed scheduled-job window coverage: exact boundaries, delivery-only vs runtime transitions, fail-closed unknown transitions, and explicit stage attribution.
+  const windowBoundaries = {
+    shanghaiBeforeStart: new Date("2026-12-30T20:59:59Z"), // 04:59:59 Asia/Shanghai
+    shanghaiAtStart: new Date("2026-12-30T21:00:00Z"),     // 05:00:00 Asia/Shanghai
+    shanghaiBeforeEnd: new Date("2026-12-31T00:59:59Z"),   // 08:59:59 Asia/Shanghai
+    shanghaiAtEnd: new Date("2026-12-31T01:00:00Z"),       // 09:00:00 Asia/Shanghai
+    aucklandBeforeStart: new Date("2026-12-30T05:59:59Z"), // 18:59:59 Pacific/Auckland (NZDT)
+    aucklandAtStart: new Date("2026-12-30T06:00:00Z"),     // 19:00:00 Pacific/Auckland (NZDT)
+    aucklandBeforeEnd: new Date("2026-12-30T08:59:59Z"),   // 21:59:59 Pacific/Auckland (NZDT)
+    aucklandAtEnd: new Date("2026-12-30T09:00:00Z"),       // 22:00:00 Pacific/Auckland (NZDT)
+  };
+  const deliveryOnlyControls = await candidateControls(fixtureTarget);
+  const deliveryOnlyPrior = { commit: "a".repeat(40), confirmedAt: "fixture", evidence: "fixture", ...structuredClone(deliveryOnlyControls) };
+  deliveryOnlyPrior.delivery[".github/workflows/ci.yml"] = sha256("previous-delivery");
+  const deliveryOnlyPrev = encodeState(deliveryOnlyPrior);
+  const deliveryOnlyTransition = prepareBaseline(deliveryOnlyPrev, deliveryOnlyControls, "c".repeat(40), {
+    previous: sha256(deliveryOnlyPrev),
+    candidate: sha256(canonical(deliveryOnlyControls)),
+  }, "124-1")!;
+  assert.equal(deliveryOnlyTransition.runtime, false, "Delivery-only baseline transition must report runtime=false");
+
+  // Delivery-only transitions pass inside and outside both protected windows, including exact boundaries.
+  for (const [label, now] of Object.entries(windowBoundaries)) {
+    assert.doesNotThrow(() => assertScheduledJobWindowForTransition(deliveryOnlyTransition, now), `Delivery-only transition should pass at ${label}`);
+  }
+  // Runtime transitions are blocked inside both windows (inclusive of start, exclusive of end) and allowed outside.
+  const runtimeTransition = { runtime: true };
+  for (const blocked of [windowBoundaries.shanghaiAtStart, windowBoundaries.shanghaiBeforeEnd, windowBoundaries.aucklandAtStart, windowBoundaries.aucklandBeforeEnd]) {
+    assert.throws(() => assertScheduledJobWindowForTransition(runtimeTransition, blocked), /TEST scheduled job window/);
+  }
+  for (const allowed of [windowBoundaries.shanghaiBeforeStart, windowBoundaries.shanghaiAtEnd, windowBoundaries.aucklandBeforeStart, windowBoundaries.aucklandAtEnd]) {
+    assert.doesNotThrow(() => assertScheduledJobWindowForTransition(runtimeTransition, allowed));
+  }
+  // Unknown or ambiguous transition objects must fail closed.
+  for (const invalid of [undefined, null, {}, { runtime: "false" }, { runtime: 0 }]) {
+    assert.throws(() => assertScheduledJobWindowForTransition(invalid as { runtime?: unknown }, windowBoundaries.shanghaiAtEnd), /Unsupported TEST transition/);
+  }
+  // Explicit runtime-window stage attribution in test-runtime-ci.ts (never misattributed to control-digests).
+  const runtimeCiSource = await readFile("scripts/fl-rebuild/test-runtime-ci.ts", "utf8");
+  const windowStageMatches = runtimeCiSource.match(/stage = "runtime-window";\r?\n\s*assertScheduledJobWindowForTransition\(next, new Date\(\)\);/g) ?? [];
+  assert.equal(windowStageMatches.length, 2, "Both pre-lock and pre-execute window checks must attribute failures to stage=runtime-window");
+  assert(!/\bassertRuntimeWindow\(/.test(runtimeCiSource), "test-runtime-ci.ts must route window checks through assertScheduledJobWindowForTransition");
   for (const outcome of ["preflight","unknown","lost","version","content","migration","ok"]) {
     const events:string[] = [];
     const attempt = withRuntimeLock(async()=>{events.push("unlock");},async()=>{

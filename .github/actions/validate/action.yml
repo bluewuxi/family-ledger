@@ -5,42 +5,173 @@ inputs:
     description: Full validation, or conservative event-based narrative selection
     required: false
     default: full
+  test_fast_feedback:
+    description: Enable TEST-only early preflight, per-phase timing and observed completion evidence
+    required: false
+    default: 'false'
+outputs:
+  validated_sha:
+    description: Exact validated commit SHA
+    value: ${{ steps.evidence.outputs.validated_sha }}
+  validated_run_id:
+    description: Producing workflow run ID
+    value: ${{ steps.evidence.outputs.validated_run_id }}
+  validated_attempt:
+    description: Producing workflow run attempt
+    value: ${{ steps.evidence.outputs.validated_attempt }}
+  validation_mode:
+    description: Completed validation mode
+    value: ${{ steps.evidence.outputs.validation_mode }}
+  policy_revision:
+    description: Validation policy revision digest
+    value: ${{ steps.evidence.outputs.policy_revision }}
+  completed_checks:
+    description: Comma-separated completed validation obligations
+    value: ${{ steps.evidence.outputs.completed_checks }}
 runs:
   using: composite
   steps:
     - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      id: pnpm_setup
       with:
         version: 9.15.4
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      id: node_setup
       with:
         node-version: 26
         check-latest: true
         cache: pnpm
+    # Default lane (PRs, main, PROD, manual dispatch): preserve single combined runner and existing behavior.
     - shell: bash
+      if: inputs.test_fast_feedback != 'true'
       run: pnpm install --frozen-lockfile
     - id: selection
+      if: inputs.test_fast_feedback != 'true'
       shell: bash
       env:
         VALIDATION_SELECTION: ${{ inputs.selection }}
       run: pnpm exec tsx scripts/verification/ci-cli.ts "$VALIDATION_SELECTION"
     - shell: bash
-      if: success() && steps.selection.outputs.mode != 'documentation'
+      if: success() && inputs.test_fast_feedback != 'true' && steps.selection.outputs.mode != 'documentation'
       run: pnpm lint
     - shell: bash
-      if: success() && steps.selection.outputs.mode != 'documentation'
+      if: success() && inputs.test_fast_feedback != 'true' && steps.selection.outputs.mode != 'documentation'
       run: pnpm typecheck
     - shell: bash
-      if: success() && steps.selection.outputs.mode != 'documentation'
+      if: success() && inputs.test_fast_feedback != 'true' && steps.selection.outputs.mode != 'documentation'
       run: pnpm build
     - shell: bash
+      if: success() && inputs.test_fast_feedback != 'true'
       run: pnpm verify:docs-tests
     - shell: bash
-      if: success() && steps.selection.outputs.mode != 'documentation'
+      if: success() && inputs.test_fast_feedback != 'true' && steps.selection.outputs.mode != 'documentation'
       run: pnpm verify:checks -- run --check verify:ci-policy --check verify:tooling-fixtures --check verify:input-evidence --check verify:docs --check verify:coding-environment --check verify:fl-targets --check verify:fl-resources --check verify:fl-delivery --profile core
     - shell: bash
-      if: success() && steps.selection.outputs.mode == 'documentation'
+      if: success() && inputs.test_fast_feedback != 'true' && steps.selection.outputs.mode == 'documentation'
       run: pnpm verify:checks -- run --check verify:ci-policy --check verify:docs
     - shell: bash
-      if: success() && steps.selection.outputs.mode == 'documentation'
+      if: success() && inputs.test_fast_feedback != 'true' && steps.selection.outputs.mode == 'documentation'
       run: |
         printf '%s\n' 'Narrative documentation validation completed.' 'Lint, typecheck, build, tooling/input-evidence/coding-environment fixtures and the 15 core checks were intentionally not run.' >> "$GITHUB_STEP_SUMMARY"
+    # Automatic TEST push lane: skip redundant default-full classification, run early preflight, time stages, emit observed evidence.
+    - id: install
+      shell: bash
+      if: inputs.test_fast_feedback == 'true'
+      run: |
+        mkdir -p .local/ci-timing
+        s=$(date +%s%3N)
+        set +e; pnpm install --frozen-lockfile; rc=$?; set -e
+        e=$(date +%s%3N)
+        printf '{"phase":"install","startMs":%s,"endMs":%s}\n' "$s" "$e" >> .local/ci-timing/phases.jsonl
+        exit "$rc"
+    - id: preflight
+      shell: bash
+      if: success() && inputs.test_fast_feedback == 'true'
+      run: |
+        s=$(date +%s%3N)
+        set +e; pnpm verify:checks -- run --json --check verify:ci-policy --check verify:fl-targets --check verify:fl-resources --check verify:fl-delivery > .local/ci-timing/preflight.json; rc=$?; set -e
+        e=$(date +%s%3N)
+        printf '{"phase":"preflight","startMs":%s,"endMs":%s}\n' "$s" "$e" >> .local/ci-timing/phases.jsonl
+        exit "$rc"
+    - id: lint
+      shell: bash
+      if: success() && inputs.test_fast_feedback == 'true'
+      run: |
+        s=$(date +%s%3N)
+        set +e; pnpm lint; rc=$?; set -e
+        e=$(date +%s%3N)
+        printf '{"phase":"lint","startMs":%s,"endMs":%s}\n' "$s" "$e" >> .local/ci-timing/phases.jsonl
+        exit "$rc"
+    - id: typecheck
+      shell: bash
+      if: success() && inputs.test_fast_feedback == 'true'
+      run: |
+        s=$(date +%s%3N)
+        set +e; pnpm typecheck; rc=$?; set -e
+        e=$(date +%s%3N)
+        printf '{"phase":"typecheck","startMs":%s,"endMs":%s}\n' "$s" "$e" >> .local/ci-timing/phases.jsonl
+        exit "$rc"
+    - id: build
+      shell: bash
+      if: success() && inputs.test_fast_feedback == 'true'
+      run: |
+        s=$(date +%s%3N)
+        set +e; pnpm build; rc=$?; set -e
+        e=$(date +%s%3N)
+        printf '{"phase":"build","startMs":%s,"endMs":%s}\n' "$s" "$e" >> .local/ci-timing/phases.jsonl
+        exit "$rc"
+    - id: docs_tests
+      shell: bash
+      if: success() && inputs.test_fast_feedback == 'true'
+      run: |
+        s=$(date +%s%3N)
+        set +e; pnpm verify:docs-tests; rc=$?; set -e
+        e=$(date +%s%3N)
+        printf '{"phase":"docs-tests","startMs":%s,"endMs":%s}\n' "$s" "$e" >> .local/ci-timing/phases.jsonl
+        exit "$rc"
+    - id: checks
+      shell: bash
+      if: success() && inputs.test_fast_feedback == 'true'
+      run: |
+        s=$(date +%s%3N)
+        set +e; pnpm verify:checks -- run --json --check verify:tooling-fixtures --check verify:input-evidence --check verify:docs --check verify:coding-environment --profile core > .local/ci-timing/checks.json; rc=$?; set -e
+        e=$(date +%s%3N)
+        printf '{"phase":"regression-checks","startMs":%s,"endMs":%s}\n' "$s" "$e" >> .local/ci-timing/phases.jsonl
+        exit "$rc"
+    - id: evidence
+      shell: bash
+      if: success() && inputs.test_fast_feedback == 'true'
+      env:
+        OUTCOME_INSTALL: ${{ steps.install.outcome }}
+        OUTCOME_PREFLIGHT: ${{ steps.preflight.outcome }}
+        OUTCOME_LINT: ${{ steps.lint.outcome }}
+        OUTCOME_TYPECHECK: ${{ steps.typecheck.outcome }}
+        OUTCOME_BUILD: ${{ steps.build.outcome }}
+        OUTCOME_DOCS_TESTS: ${{ steps.docs_tests.outcome }}
+        OUTCOME_CHECKS: ${{ steps.checks.outcome }}
+        RUNNER_REPORT_FILES: .local/ci-timing/preflight.json,.local/ci-timing/checks.json
+      run: node --experimental-strip-types scripts/verification/ci-cli.ts emit-test-evidence
+    - id: timing_summary
+      shell: bash
+      if: always() && inputs.test_fast_feedback == 'true'
+      env:
+        OUTCOME_PNPM: ${{ steps.pnpm_setup.outcome }}
+        OUTCOME_NODE: ${{ steps.node_setup.outcome }}
+        TIMING_PHASES_FILE: .local/ci-timing/phases.jsonl
+        RUNNER_REPORT_FILES: .local/ci-timing/preflight.json,.local/ci-timing/checks.json
+        OUTCOME_INSTALL: ${{ steps.install.outcome }}
+        OUTCOME_PREFLIGHT: ${{ steps.preflight.outcome }}
+        OUTCOME_LINT: ${{ steps.lint.outcome }}
+        OUTCOME_TYPECHECK: ${{ steps.typecheck.outcome }}
+        OUTCOME_BUILD: ${{ steps.build.outcome }}
+        OUTCOME_DOCS_TESTS: ${{ steps.docs_tests.outcome }}
+        OUTCOME_CHECKS: ${{ steps.checks.outcome }}
+        OUTCOME_EVIDENCE: ${{ steps.evidence.outcome }}
+      run: |
+        if [[ "$OUTCOME_PNPM" != success || "$OUTCOME_NODE" != success ]]; then
+          first=pnpm-setup
+          if [[ "$OUTCOME_PNPM" == success ]]; then first=node-setup; fi
+          echo "TEST job=$GITHUB_JOB run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT sha=$GITHUB_SHA pnpm=$OUTCOME_PNPM node=$OUTCOME_NODE firstFailure=$first. Inspect tool setup and runner availability." | tee -a "$GITHUB_STEP_SUMMARY"
+        else
+          node --experimental-strip-types scripts/verification/ci-cli.ts summarize-ci-timing
+        fi

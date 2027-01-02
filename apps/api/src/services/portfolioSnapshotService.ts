@@ -26,7 +26,7 @@ import { listManualPrincipalTransactionsUntil } from "../repositories/transactio
 import { ApiRequestError } from "../utils/apiError";
 import { resolveReportingCurrency } from "./reportingCurrencyService";
 import { optionalAccountPurpose } from "./accountPurpose";
-import { calculatePrincipalPoints, getRequiredPrincipalFxCurrencies, toPrincipalEvent } from "./principalService";
+import { preparePrincipal, getRequiredPrincipalFxCurrencies, toPrincipalEvent } from "./principalService";
 export { calculatePrincipalPoints, type PrincipalEvent } from "./principalService";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -195,7 +195,7 @@ export async function buildPortfolioTrend(input: {
       principalEvents.map((event) => event.date),
       getRequiredPrincipalFxCurrencies(principalEvents, input.currency)
     );
-  const principal = calculatePrincipalPoints({
+  const { principal, totalAtClose } = preparePrincipal({
     events: principalEvents,
     exactFxRates,
     currency: input.currency,
@@ -205,15 +205,11 @@ export async function buildPortfolioTrend(input: {
   });
   const principalByDate = new Map(principal.principalPoints.map(point => [point.date, point.totalInvestment]));
   const portfolioPoints = resolveTrendPoints(allSnapshots, rangeStart, rangeEnd, [...principalByDate.keys()]);
-  const principalAtSnapshots = new Map(allSnapshots.map(({ snapshotDate }) => [snapshotDate, calculatePrincipalPoints({
-    events: principalEvents.filter(event => event.date <= snapshotDate), exactFxRates,
-    currency: input.currency, rangeStart: snapshotDate, rangeEnd: snapshotDate, inceptionDate
-  }).currentTotalInvestment]));
   // A carried valuation must carry principal from the same close, even on a cash-flow date.
   const points = portfolioPoints.map(point => ({
     ...point,
     totalInvestment: point.snapshotDate !== null
-      ? principalAtSnapshots.get(point.snapshotDate) ?? null
+      ? totalAtClose(point.snapshotDate)
       : principalByDate.get(point.date) ?? null
   }));
 

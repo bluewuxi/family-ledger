@@ -45,6 +45,7 @@ async function main(): Promise<void> {
   await verifySnapshotScope();
   await verifyDashboardTrendOrder();
   await verifyTrendLookups();
+  await verifyPrincipalAtCloses();
   const carriedTodayCurve = buildTrendChartData([
     { date: "2026-11-03", portfolioValue: 110, totalInvestment: 100, snapshotDate: "2026-11-03" },
     { date: "2026-11-04", portfolioValue: 110, totalInvestment: 100, snapshotDate: "2026-11-03" }
@@ -325,6 +326,41 @@ async function verifyDashboardTrendOrder() {
       assert.equal(buildProfitChartData(chart).at(-1)?.profitValue, profit);
     }
   }
+}
+
+async function verifyPrincipalAtCloses() {
+  const history = [snapshot("2026-03-15", "80"), snapshot("2026-01-15", "100"),
+    snapshot("2026-02-15", null), snapshot("2026-04-01", "0")];
+  const first = transaction("2026-01-15", "deposit", "NZD", "10");
+  const later = { ...first, tradeDate: "2026-02-15", currency: "HKD" as const };
+  const missing = { ...later, tradeDate: "2026-03-01", currency: "CNY" as const };
+  const latest = { ...later, tradeDate: "2026-04-01" };
+  const input = { currency: "NZD" as const, range: "inception" as const, today: "2026-04-01", snapshots: history,
+    principalTransactions: [latest, later, first, missing, missing], exactFxRates: rates };
+  const original = structuredClone(input);
+  const result = await buildPortfolioTrend(input);
+  assert.equal(result.summary.currentTotalInvestment, null);
+  assert.ok(result.principalPoints.every(point => point.totalInvestment === null));
+  assert.deepEqual(result.summary.warnings.map(w => [w.transactionDate, w.currency]), [
+    ["2026-04-01", "HKD"], ["2026-04-01", "NZD"], ["2026-03-01", "CNY"], ["2026-03-01", "NZD"]
+  ]);
+  assert.deepEqual(result.points.map(p => [p.snapshotDate, p.totalInvestment]), [
+    ["2026-01-15", "10.000000"], ["2026-01-15", "10.000000"], ["2026-01-15", "10.000000"],
+    ["2026-03-15", null], ["2026-04-01", null]
+  ]);
+  assert.deepEqual(input, original);
+
+  // Count real FX lookups independently of wall time and the number of stored closes.
+  let indexReads = 0, conversions = 0;
+  const exactFxRates = rates.map(rate => ({
+    ...rate,
+    get rateDate() { indexReads++; return rate.rateDate; },
+    get rate() { conversions++; return rate.rate; }
+  }));
+  const valid = await buildPortfolioTrend({ ...input, exactFxRates, principalTransactions: [later, first] });
+  assert.equal(valid.points.at(-1)?.totalInvestment, "12.133333");
+  assert.equal(indexReads, rates.length, "Build the FX index once per trend");
+  assert.equal(conversions, 2, "Read the source and display rates once for the converted event");
 }
 
 async function verifyTrendLookups() {

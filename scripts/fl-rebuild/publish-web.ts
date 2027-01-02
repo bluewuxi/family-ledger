@@ -20,6 +20,27 @@ export function webContentType(key: string): string {
   return webContentTypes.get(extname(key).toLowerCase()) ?? "application/octet-stream";
 }
 
+export function verifyTestAsset(key: string, response: Pick<Response, "ok" | "redirected" | "headers">): void {
+  const expected = webContentTypes.get(extname(key).toLowerCase());
+  if (!expected || !response.ok || response.redirected ||
+      response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== expected)
+    throw new Error("Invalid TEST asset response or media type.");
+}
+
+export async function verifyTestResponse(key: string, bytes: Buffer, response: Response): Promise<void> {
+  verifyTestAsset(key, response);
+  if (!bytes.equals(Buffer.from(await response.arrayBuffer()))) throw new Error("Incorrect TEST asset bytes.");
+}
+
+// Temporary correction for previously cached binary response headers. Remove after hosted qualification.
+export function loginImagePaths(files: Record<string, Buffer>): string[] {
+  return ["login-tree", "login-tree-mobile"].map(name => {
+    const matches = Object.keys(files).filter(key => new RegExp("^assets/" + name + "-[A-Za-z0-9_-]{8}\\.webp$").test(key));
+    if (matches.length !== 1) throw new Error("Expected one hashed login image per viewport.");
+    return "/" + matches[0];
+  });
+}
+
 export function verifySvgContentType(key: string, contentType: string | null): void {
   if (extname(key).toLowerCase() === ".svg" && contentType?.split(";", 1)[0].trim().toLowerCase() !== "image/svg+xml") {
     throw new Error("Invalid SVG content type in web release.");

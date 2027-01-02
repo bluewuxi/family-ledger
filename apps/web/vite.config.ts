@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -5,7 +7,7 @@ import { fileURLToPath, URL } from "node:url";
 
 export default defineConfig({
   envDir: fileURLToPath(new URL("../..", import.meta.url)),
-  plugins: [react(), reportWebSizes()],
+  plugins: [react(), versionThemeScript(), reportWebSizes()],
   build: {
     rollupOptions: {
       output: {
@@ -33,6 +35,28 @@ export default defineConfig({
     }
   }
 });
+
+// Keep the classic script parser-blocking and the public copy available to older HTML.
+function versionThemeScript(): Plugin {
+  const path = fileURLToPath(new URL("./public/theme-init.js", import.meta.url));
+  let fileName: string;
+  return {
+    name: "version-theme-script",
+    apply: "build",
+    buildStart() {
+      this.addWatchFile(path);
+      const source = readFileSync(path);
+      const hash = createHash("sha256").update(source).digest("hex").slice(0, 20);
+      fileName = `assets/theme-init-${hash}.js`;
+      this.emitFile({ type: "asset", fileName, source });
+    },
+    transformIndexHtml(html) {
+      const script = /<script src="([^"]*\/)theme-init\.js"><\/script>/g;
+      if (html.match(script)?.length !== 1) throw new Error("Expected one blocking theme script in index.html.");
+      return html.replace(script, `<script src="$1${fileName}"></script>`);
+    }
+  };
+}
 
 // Count each emitted file once per route, including shared static imports.
 function reportWebSizes(): Plugin {

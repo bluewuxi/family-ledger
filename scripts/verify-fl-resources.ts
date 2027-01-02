@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseTemplate, type JsonObject } from "./deployment-policy";
+import { canonical, parseTemplate, type JsonObject } from "./deployment-policy";
 
 const template = parseTemplate(readFileSync("infra/aws/template.yaml", "utf8"));
 const parameters = template.Parameters as Record<string, JsonObject>;
@@ -70,4 +70,115 @@ for (const statement of delivery.Resources.ProvisioningRole.Properties.Policies[
 }
 assert(protectedTagDeny, "Preexisting CloudFront distributions must have an explicit tag-mutation deny");
 assert.equal(stageTagCompatibility, 1, "Preserve only the exact region-qualified stage-provider compatibility grant; no global W3037 suppression");
-console.log("FL resources: held defaults, new namespaces, domain conditions and acyclic dependencies passed.");
+
+// Phase 2 offline IAM preflight covering both #173 runtime role contracts (candidate policy only; AWS establishes effective access).
+type PolicyStatement = { Effect?: string; Action?: string | string[]; Resource?: unknown; Condition?: unknown };
+function actionsOf(statement: PolicyStatement): string[] {
+  return Array.isArray(statement.Action) ? statement.Action : typeof statement.Action === "string" ? [statement.Action] : [];
+}
+function resourceList(resource: unknown): unknown[] {
+  return Array.isArray(resource) ? resource : resource === undefined ? [] : [resource];
+}
+function resourceSetEquals(actual: unknown, expected: unknown[]): boolean {
+  const norm = (items: unknown[]) => items.map(item => canonical(item)).sort();
+  const a = norm(resourceList(actual));
+  const b = norm(expected);
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+function assertTestRuntimeRolePolicies(deliveryTemplate: JsonObject): void {
+  const res = deliveryTemplate.Resources as Record<string, { Properties: { Policies: { PolicyDocument: { Statement: PolicyStatement[] } }[] } }>;
+  const deliveryPolicies = res.TestRuntimeDeliveryRole?.Properties?.Policies ?? [];
+  if (deliveryPolicies.length !== 1) throw new Error("TestRuntimeDeliveryRole must contain exactly one inline policy.");
+  const deliveryStatements = deliveryPolicies[0]?.PolicyDocument?.Statement ?? [];
+  const runtimeS3 = deliveryStatements.find(s => s.Effect === "Allow" && resourceSetEquals(s.Resource, [{ "Fn::Sub": "${ArtifactBucket.Arn}/runtime/*" }]));
+  if (!runtimeS3 || !actionsOf(runtimeS3).includes("s3:GetObject") || !actionsOf(runtimeS3).includes("s3:PutObject")) {
+    throw new Error("TestRuntimeDeliveryRole missing required runtime template s3:GetObject/s3:PutObject grant.");
+  }
+  const deliveryPassStatements = deliveryStatements.filter(s => s.Effect === "Allow" && actionsOf(s).includes("iam:PassRole"));
+  if (
+    deliveryPassStatements.length !== 1 ||
+    canonical(deliveryPassStatements[0].Condition) !== canonical({ StringEquals: { "iam:PassedToService": "cloudformation.amazonaws.com" } }) ||
+    !resourceSetEquals(deliveryPassStatements[0].Resource, [{ "Fn::GetAtt": ["TestRuntimeExecutionRole", "Arn"] }])
+  ) {
+    throw new Error("TestRuntimeDeliveryRole missing exact scoped cloudformation iam:PassRole grant for TestRuntimeExecutionRole.");
+  }
+
+  const execPolicies = res.TestRuntimeExecutionRole?.Properties?.Policies ?? [];
+  if (execPolicies.length !== 1) throw new Error("TestRuntimeExecutionRole must contain exactly one inline policy.");
+  const execStatements = execPolicies[0]?.PolicyDocument?.Statement ?? [];
+  const execGetRole = execStatements.find(s => s.Effect === "Allow" && actionsOf(s).includes("iam:GetRole"));
+  const expectedRoles = ["api", "jobs", "log-retention", "scheduler"].map(p => ({ "Fn::Sub": `arn:\${AWS::Partition}:iam::\${AWS::AccountId}:role/fl-test-${p}-role` }));
+  if (!execGetRole || !resourceSetEquals(execGetRole.Resource, expectedRoles)) {
+    throw new Error("TestRuntimeExecutionRole missing required iam:GetRole grant on the four TEST roles.");
+  }
+  const execPassStatements = execStatements.filter(s => s.Effect === "Allow" && actionsOf(s).includes("iam:PassRole"));
+  const execLambdaPass = execPassStatements.find(s =>
+    canonical(s.Condition) === canonical({ StringEquals: { "iam:PassedToService": "lambda.amazonaws.com" } }),
+  );
+  const expectedLambdaRoles = ["api", "jobs", "log-retention"].map(p => ({ "Fn::Sub": `arn:\${AWS::Partition}:iam::\${AWS::AccountId}:role/fl-test-${p}-role` }));
+  if (!execLambdaPass || !resourceSetEquals(execLambdaPass.Resource, expectedLambdaRoles)) {
+    throw new Error("TestRuntimeExecutionRole missing required lambda iam:PassRole grant on the three TEST Lambda roles.");
+  }
+  const execSchedulerPass = execPassStatements.find(s =>
+    canonical(s.Condition) === canonical({ StringEquals: { "iam:PassedToService": "scheduler.amazonaws.com" } }),
+  );
+  const expectedSchedulerRole = [{ "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-test-scheduler-role" }];
+  if (!execSchedulerPass || !resourceSetEquals(execSchedulerPass.Resource, expectedSchedulerRole)) {
+    throw new Error("TestRuntimeExecutionRole missing exact scoped scheduler iam:PassRole grant for fl-test-scheduler-role.");
+  }
+  if (execPassStatements.length !== 2) {
+    throw new Error("TestRuntimeExecutionRole must contain exactly two scoped iam:PassRole statements.");
+  }
+  const execRuntimeS3 = execStatements.find(s => s.Effect === "Allow" && resourceSetEquals(s.Resource, [{ "Fn::Sub": "${ArtifactBucket.Arn}/runtime/*" }]));
+  if (!execRuntimeS3 || !actionsOf(execRuntimeS3).includes("s3:GetObject") || !actionsOf(execRuntimeS3).includes("s3:GetObjectVersion")) {
+    throw new Error("TestRuntimeExecutionRole missing required runtime template s3:GetObject/s3:GetObjectVersion grant.");
+  }
+}
+
+const fullDeliveryTemplate = parseTemplate(readFileSync("infra/aws/rebuild-delivery.yaml", "utf8"));
+assertTestRuntimeRolePolicies(fullDeliveryTemplate);
+
+// Synthetic negative fixtures reproducing the #173 run 52899317829 IAM regressions and PassRole scope violations.
+{
+  const missingS3Read = structuredClone(fullDeliveryTemplate);
+  const stmts = (missingS3Read.Resources as Record<string, { Properties: { Policies: { PolicyDocument: { Statement: PolicyStatement[] } }[] } }>).TestRuntimeDeliveryRole.Properties.Policies[0].PolicyDocument.Statement;
+  const s3Stmt = stmts.find(s => resourceSetEquals(s.Resource, [{ "Fn::Sub": "${ArtifactBucket.Arn}/runtime/*" }]))!;
+  s3Stmt.Action = ["s3:PutObject"];
+  assert.throws(() => assertTestRuntimeRolePolicies(missingS3Read), /TestRuntimeDeliveryRole missing required runtime template s3:GetObject/);
+}
+for (const badResource of ["*", { "Fn::GetAtt": ["CodeExecutionRole", "Arn"] }] as const) {
+  const badDeliveryPass = structuredClone(fullDeliveryTemplate);
+  const stmts = (badDeliveryPass.Resources as Record<string, { Properties: { Policies: { PolicyDocument: { Statement: PolicyStatement[] } }[] } }>).TestRuntimeDeliveryRole.Properties.Policies[0].PolicyDocument.Statement;
+  const passStmt = stmts.find(s => actionsOf(s).includes("iam:PassRole"))!;
+  passStmt.Resource = badResource;
+  assert.throws(() => assertTestRuntimeRolePolicies(badDeliveryPass), /TestRuntimeDeliveryRole missing exact scoped cloudformation iam:PassRole/);
+}
+{
+  const missingGetRole = structuredClone(fullDeliveryTemplate);
+  const stmts = (missingGetRole.Resources as Record<string, { Properties: { Policies: { PolicyDocument: { Statement: PolicyStatement[] } }[] } }>).TestRuntimeExecutionRole.Properties.Policies[0].PolicyDocument.Statement;
+  const idx = stmts.findIndex(s => actionsOf(s).includes("iam:GetRole"));
+  stmts.splice(idx, 1);
+  assert.throws(() => assertTestRuntimeRolePolicies(missingGetRole), /TestRuntimeExecutionRole missing required iam:GetRole/);
+}
+{
+  const missingLambdaPass = structuredClone(fullDeliveryTemplate);
+  const stmts = (missingLambdaPass.Resources as Record<string, { Properties: { Policies: { PolicyDocument: { Statement: PolicyStatement[] } }[] } }>).TestRuntimeExecutionRole.Properties.Policies[0].PolicyDocument.Statement;
+  const idx = stmts.findIndex(s => actionsOf(s).includes("iam:PassRole") && canonical(s.Condition).includes("lambda.amazonaws.com"));
+  stmts.splice(idx, 1);
+  assert.throws(() => assertTestRuntimeRolePolicies(missingLambdaPass), /TestRuntimeExecutionRole missing required lambda iam:PassRole/);
+}
+for (const badResource of ["*", { "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/fl-test-api-role" }] as const) {
+  const badSchedulerPass = structuredClone(fullDeliveryTemplate);
+  const stmts = (badSchedulerPass.Resources as Record<string, { Properties: { Policies: { PolicyDocument: { Statement: PolicyStatement[] } }[] } }>).TestRuntimeExecutionRole.Properties.Policies[0].PolicyDocument.Statement;
+  const passStmt = stmts.find(s => actionsOf(s).includes("iam:PassRole") && canonical(s.Condition).includes("scheduler.amazonaws.com"))!;
+  passStmt.Resource = badResource;
+  assert.throws(() => assertTestRuntimeRolePolicies(badSchedulerPass), /TestRuntimeExecutionRole missing exact scoped scheduler iam:PassRole/);
+}
+{
+  const extraBroadPass = structuredClone(fullDeliveryTemplate);
+  const stmts = (extraBroadPass.Resources as Record<string, { Properties: { Policies: { PolicyDocument: { Statement: PolicyStatement[] } }[] } }>).TestRuntimeDeliveryRole.Properties.Policies[0].PolicyDocument.Statement;
+  stmts.push({ Effect: "Allow", Action: "iam:PassRole", Resource: "*" });
+  assert.throws(() => assertTestRuntimeRolePolicies(extraBroadPass), /TestRuntimeDeliveryRole missing exact scoped cloudformation iam:PassRole/);
+}
+
+console.log("FL resources: held defaults, new namespaces, domain conditions, #173 IAM role preflight and acyclic dependencies passed.");

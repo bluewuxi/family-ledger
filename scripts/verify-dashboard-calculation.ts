@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { calculateHoldings as calculateLedgerHoldings } from "@family-ledger/shared";
 import { calculateInvestmentPerformance } from "../apps/api/src/services/investmentPerformanceService";
 import { buildValuationMetadata } from "../apps/api/src/services/valuationMetadataService";
+import { getNextQuoteRefreshAt } from "../apps/api/src/services/priceAcquisitionService";
 import type {
   ExchangeRateRecord,
   DashboardQuoteRecord,
@@ -474,6 +475,7 @@ const quoteRepository = {
 };
 
 void verifyDashboardQuoteCache()
+  .then(verifyRefreshHintReads)
   .then(() => {
     console.log("Dashboard calculation verification: success");
   })
@@ -481,6 +483,64 @@ void verifyDashboardQuoteCache()
     console.error(error);
     process.exitCode = 1;
   });
+
+async function verifyRefreshHintReads(): Promise<void> {
+  const now = new Date("2026-05-22T08:00:00Z");
+  const cn = instrument("cn", "eastmoney", "510300", "CNY");
+  const second = { ...quoteInstrument, id: "second" };
+  const positions = [usdSecurity, { ...usdSecurity, instrumentId: second.id }, holding("cn", "CN", "etf", "CNY", "1", "1")];
+  const calls: string[] = [];
+  const due = "2026-05-22T08:15:00.000Z";
+  type Reads = NonNullable<Parameters<typeof getNextQuoteRefreshAt>[4]>;
+  const reads: Reads = {
+    async quoteSessions() { calls.push("evidence"); return undefined; },
+    async listPriceAcquisitionDueTimes({ source, instrumentIds, queryKind }) {
+      assert.equal(queryKind, "latest_quote");
+      calls.push(source);
+      if (source === "yahoo_finance") {
+        assert.deepEqual(instrumentIds, [quoteInstrument.id, second.id]);
+        return instrumentIds.map(instrumentId => ({ instrumentId, status: "unsupported", nextAttemptAt: null }));
+      }
+      assert.deepEqual(instrumentIds, [cn.id]);
+      return [{ instrumentId: cn.id, status: "retry", nextAttemptAt: due }];
+    }
+  };
+  const targets = [quoteInstrument, second, cn];
+  assert.equal(await getNextQuoteRefreshAt([], targets, [], now, reads), null);
+  assert.deepEqual(calls, []);
+  assert.equal(await getNextQuoteRefreshAt(positions, [quoteInstrument, second], [], now, reads), null);
+  assert.deepEqual(calls, ["evidence", "yahoo_finance"]);
+  calls.length = 0;
+  assert.equal(await getNextQuoteRefreshAt(positions, targets, [], now, reads), due);
+  assert.deepEqual(calls, ["evidence", "yahoo_finance", "eastmoney"]);
+
+  // Settle in either order. Drain both reads and propagate the first failure in source order.
+  const errors = [new Error("first source"), new Error("second source")];
+  const outcomes = [[errors[0], errors[1]], [errors[0], null], [null, errors[1]]];
+  for (const outcome of outcomes) {
+    for (const first of [0, 1]) await verifySettlement(outcome, first);
+  }
+
+  async function verifySettlement(outcome: (Error | null)[], first: number) {
+    const pending: Array<() => void> = [];
+    let finished = false;
+    const result = getNextQuoteRefreshAt(positions, targets, [], now, {
+      ...reads,
+      listPriceAcquisitionDueTimes: ({ source }) => new Promise((resolve, reject) => {
+        const failure = outcome[source === "yahoo_finance" ? 0 : 1];
+        pending.push(() => failure ? reject(failure) : resolve([]));
+      })
+    }).finally(() => { finished = true; });
+    const rejected = assert.rejects(result, error => error === (outcome[0] ?? outcome[1]));
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(pending.length, 2, "Both independent sources must start before either completes");
+    pending[first]();
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(finished, false);
+    pending[1 - first]();
+    await rejected;
+  }
+}
 
 async function verifyDashboardQuoteCache(): Promise<void> {
   const cachedOnly = await refreshDashboardQuotes({ holdings: [usdSecurity], instruments: [quoteInstrument], now: new Date("2026-05-22T11:02:00.000Z"), quoteMode: "cached", providers: { yahoo_finance: provider }, dashboardQuoteRepository: quoteRepository });
