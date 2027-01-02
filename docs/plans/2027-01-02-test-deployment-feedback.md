@@ -1,12 +1,14 @@
 # TEST deployment feedback implementation plan
 
-**Status:** Implemented locally for Phase 6 and both review fixes (2027-01-02, Pacific/Auckland). Phases 1 and 2 reached TEST through [phase 5](https://github.com/bluewuxi/family-ledger/issues/174). Phases 3 and 4 remain deferred. Hosted qualification is pending. PROD remains outside scope.
+**Status:** Implemented through Phase 6 with Phases 3 and 4 deferred. #174 closed. TEST accepted the single-validation route and the full Phase 6 rollout. See [Phase 6 evidence](https://github.com/bluewuxi/family-ledger/issues/174#issuecomment-8292671345). [#176](https://github.com/bluewuxi/family-ledger/issues/176) owns outstanding qualification and proposed optimizations. PROD is outside scope.
 
 **Tracking:** [#174](https://github.com/bluewuxi/family-ledger/issues/174) · [Design](../specs/2027-01-02-test-deployment-feedback-design.md) · [TEST contract](../test-auto-deployment.md#release-contract) · [Verification contract](../local-testing.md#verification-entry-point)
 
 **Starting point:** Local `task/test-deployment-feedback` from `main` at `e0a3b08b75b2fc02f631cb2bd0fd45c0f985b3d8`. Refresh the integration delta against TEST before delivery. TEST delivery includes only the two TEST runtime digest updates as independent configuration changes. The operator authorized a clean Windows checkout for #174 with exact Git blob and LF verification, independent digest checks and admission testing before configuration changes.
 
 ## Goal and boundaries
+
+**Closeout.** Read the checklists below as the original plan. The first full rollout verified the cache correction and successful setup reporting. The verification-only skip and subsequent full release still need hosted evidence. Follow #176 for those checks, natural failure reporting, retry evidence, cache cleanup and timing comparisons. No measured savings are claimed.
 
 Reduce time to the first actionable AWS deployment error and to an accepted TEST release. Remove repeated validation and measure the remaining critical path before considering test pruning or artifact transfer. Keep the existing GitHub Actions and reviewed verification runner. No product changes, database operations, manual publication, automated recovery, PROD rollout or changes to local code completion requirements. Retain [PROD's current route](../prod-auto-deployment.md#release-route) as a regression constraint.
 
@@ -118,7 +120,7 @@ Independent of 6A. Integrate with 6B before qualification. The correction must t
 
 - [x] In `scripts/fl-rebuild/publish-web.ts` and the TEST adapter in `scripts/deploy-fl-ci.ts`, add strict mapping and response checks specifically for TEST. Preserve other callers and the existing SVG check. Derive exact login image paths from the build inventory. Extend the existing single invalidation request for the corrective rollout, wait, then verify all public files. Keep asset-first and index-last ordering. No unconditional asset wildcard, extra invalidation service or manual purge.
 - [x] Add fixtures to `scripts/fl-rebuild/release-verification.ts` for both login images, matching bytes with stale type, matching type with bad bytes, valid charset parameters, missing type, unknown extension, redirect, HTML fallback, failed invalidation and failure to advance acceptance. Assert exact path selection and ordering. Use `scripts/verify-fl-resources.ts` to check that permissions do not expand.
-- [ ] **Exit** — under later TEST delivery authority, compare the published inventory, normalized response types and aggregate digest. Observe repeat GETs for desktop and mobile WebP and record the available cache evidence. Do not claim worldwide cache convergence. Schedule removal of the temporary invalidation entries after the correction is confirmed.
+- [x] **Exit** — [Phase 6 evidence](https://github.com/bluewuxi/family-ledger/issues/174#issuecomment-8292671345) confirms the inventory, media types, digest and repeat WebP checks at the sampled edge. Temporary invalidation cleanup is tracked in #176.
 
 #### 6D. Cover early setup failures
 
