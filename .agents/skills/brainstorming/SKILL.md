@@ -13,7 +13,7 @@ Repository workflow and maintained contracts govern capability selection, author
 
 Read the affected maintained contracts before asking questions. Reuse approved decisions and current task context. Establish the desired outcome, success criteria, constraints and non-goals; distinguish established facts from proposals and isolate unresolved choices or contradictions between stated goals, rules and examples before proceeding.
 
-Ask a focused question only when its answer would materially change the work. When multiple viable approaches remain, explain their concrete trade-offs and recommend one. Apply [benefit and maintenance cost](../../../docs/project-workflow.md#benefit-and-maintenance-cost): compare material user/correctness/risk-reduction benefits with implementation, verification, recurring maintenance and recovery costs; prefer the simplest sufficient approach. Resolve material uncertainty or a proposed contract change with the user before implementing that change; do not reopen settled choices or require a separate approval for every routine decision.
+Ask only questions that materially affect the work. Apply [benefit and maintenance cost](../../../docs/project-workflow.md#benefit-and-maintenance-cost) before narrowing options. For latency, identify which user actions are affected and which visible milestones are delayed. Base forecasts on evidence of removable delay. Reassess further work when goals are met. When multiple viable approaches remain, explain their concrete trade-offs and recommend one. Resolve material uncertainty or contract changes with the user before implementation. Reuse settled decisions without routine approval requests.
 
 ## Capture the result
 
