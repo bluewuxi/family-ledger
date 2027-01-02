@@ -1,6 +1,6 @@
 # Faster TEST deployment feedback
 
-**Status:** Approved for Phase 6 and both review fixes (2027-01-02, Pacific/Auckland). Phases 1 and 2 reached TEST through [phase 5](https://github.com/bluewuxi/family-ledger/actions/runs/53201864890). Phases 3 and 4 remain deferred. Current release rules remain in force. PROD remains outside scope.
+**Status:** #174 closed. TEST accepted the single-validation route and the full Phase 6 rollout. See [Phase 6 evidence](https://github.com/bluewuxi/family-ledger/issues/174#issuecomment-8292671345). [#176](https://github.com/bluewuxi/family-ledger/issues/176) owns outstanding qualification and proposed optimizations. Phases 3 and 4 remain deferred. PROD is outside scope.
 
 **Tracking:** [Issue #174](https://github.com/bluewuxi/family-ledger/issues/174) · [Implementation plan](../plans/2027-01-02-test-deployment-feedback.md) · [TEST release contract](../test-auto-deployment.md#release-contract) · [Validation](../local-testing.md#verification-entry-point)
 
