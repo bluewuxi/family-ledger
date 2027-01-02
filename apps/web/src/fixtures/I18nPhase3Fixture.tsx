@@ -256,7 +256,7 @@ async function start() {
       <button type="button" disabled={!pending.length} onClick={() => { finishPending("lost"); }}>Lose pending response</button>
       <label>Fixture role<select value={role} onChange={event => { const next = new URL(window.location.href); next.searchParams.set("role", event.target.value); window.location.assign(next); }}><option>admin</option><option>viewer</option></select></label>
       <output data-testid="request-count">Requests: {log.length}; writes: {log.filter(row => row.method !== "GET" && !row.path.startsWith("/auth/")).length}; committed keyed transaction creates: {replays.size}; pending: {pending.length}</output>
-      <nav aria-label="Fixture pages">{[["Dashboard", "/dashboard"], ["Holdings", "/holdings"], ["Holding detail", `/holdings/${accounts[0].id}/${instrument.id}`], ["Monthly review", "/reports/monthly-summary"], ["Accounts", "/accounts"], ["Create account", "/accounts/new"], ["Account detail", `/accounts/${accounts[0].id}`], ["Instruments", "/instruments"], ["Transactions", "/transactions"]].map(([label, path]) => <Link key={path} to={path}>{label}</Link>)}</nav>
+      <nav aria-label="Fixture pages">{[["Dashboard", "/"], ["Holdings", "/holdings"], ["Holding detail", `/holdings/${accounts[0].id}/${instrument.id}`], ["Monthly review", "/reports/monthly-summary"], ["Accounts", "/accounts"], ["Create account", "/accounts/new"], ["Account detail", `/accounts/${accounts[0].id}`], ["Instruments", "/instruments"], ["Transactions", "/transactions"]].map(([label, path]) => <Link key={path} to={path}>{label}</Link>)}</nav>
       <details><summary>Synthetic request log (secret fields excluded)</summary><pre data-testid="request-log">{JSON.stringify(log, null, 2)}</pre></details>
       <p>Use pending → switch language → Lose pending response → explicit retry. Compare the original operation key and payload; only one synthetic create is committed. Native confirmations localize when opened and cannot switch live.</p>
     </aside>;
@@ -274,11 +274,11 @@ async function start() {
   }
   function FixtureShell() { return <AuthProvider><PreferencesProvider><RouteDocumentTitle /><FixtureControls /><FixtureOverlayControls /><Layout><Outlet /></Layout></PreferencesProvider></AuthProvider>; }
   const router = createMemoryRouter([{ element: <FixtureShell />, children: [
-    { path: "/dashboard", element: <DashboardPage /> }, { path: "/holdings", element: <HoldingsPage /> },
+    { path: "/", element: <DashboardPage /> }, { path: "/dashboard", element: <DashboardPage /> }, { path: "/holdings", element: <HoldingsPage /> },
     { path: "/holdings/:accountId/:instrumentId", element: <HoldingDetailPage /> },
     { path: "/reports/monthly-summary", element: <MonthlySummaryPage /> },
     { path: "/accounts", element: <AccountsPage /> }, { path: "/accounts/new", element: <AccountsPage createOnly /> },
     { path: "/accounts/:accountId", element: <AccountDetailPage /> }, { path: "/instruments", element: <InstrumentsPage /> }, { path: "/transactions", element: <TransactionsPage /> }
-  ] }], { initialEntries: [parameters.get("page") ?? "/dashboard"] });
+  ] }], { initialEntries: [parameters.get("page") ?? "/"] });
   createRoot(document.getElementById("root")!).render(<LanguageProvider><RouterProvider router={router} /></LanguageProvider>);
 }

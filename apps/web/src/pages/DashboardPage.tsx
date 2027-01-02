@@ -245,7 +245,7 @@ async function loadActivity(options: { showLoading?: boolean } = {}) {
     <section>
       <header className="page-header account-header dashboard-header">
         <div>
-          <PageTitle route="/dashboard">
+          <PageTitle route="/">
             {copy("title", language)}<span className="dashboard-title-tagline">{copy("tagline", language)}</span>
           </PageTitle>
           <p>{copy("intro", language)}</p>
